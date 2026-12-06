@@ -34,7 +34,7 @@ Open settings with `Cmd/Ctrl+,` and search for `localcode`.
 | `localcode.share.maxConcurrent` | `2` | Requests from other computers answered at the same time when sharing |
 | `localcode.shared.discover` | `true` | Look for computers on the local network that share their models |
 | `localcode.auto.localModels` | `[]` | Local and shared models Auto and Auto (Local) may choose from: `name` for this computer, `name @ computer` for shared (empty: all) |
-| `localcode.auto.onlineModels` | `[]` | Free online models Auto and Auto (Online) may choose from, by name (empty: all) |
+| `localcode.auto.onlineModels` | `[]` | Online models Auto and Auto (Online) may choose from: free models by name, models on your own API key as `provider:name` (e.g. `anthropic:claude-opus-5-5`). Empty: all free models; paid models are never used unless listed |
 | `localcode.chat.answerInfo` | `true` | Show the model, location, time, tokens and data used under each chat answer |
 
 ## Commands
@@ -52,6 +52,8 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 | **LocalCode: Select Autocomplete Model** | Choose the Tab model |
 | **LocalCode: Toggle Tab Autocomplete** | Turn Tab on or off |
 | **LocalCode: Refresh Local Models** | Look for servers and models now |
+| **LocalCode: AI Accounts** | Claude Code, Codex and your own API keys in one menu |
+| **LocalCode: Connect Claude Code** / **Connect Codex** | Install and open Anthropic's / OpenAI's official extension |
 | **LocalCode: Choose Auto Models** | Pick the local and online models Auto may choose from |
 | **LocalCode: Switch Auto Mode** | Switch the chat between Auto, Auto (Local) and Auto (Online) |
 | **LocalCode: Toggle Learn Mode** | Turn Learn mode (AI tutor) on or off |

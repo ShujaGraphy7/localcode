@@ -3,13 +3,14 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { LocalEndpoint, LocalModel } from './localModels';
+import { LocalEndpoint, LocalModel, ProviderKind } from './localModels';
 import { parseParamBillions } from './fim';
 
 /**
  * Free online model providers. Keyless ones work with no account at all (rate-limited per IP);
  * the others have permanent free tiers that need a free API key, which the user adds once.
- * Only free models are listed. No VS Code dependency, so this is unit tested directly.
+ * Only free models are listed, except for the paid providers (`paid: true`), which use the user's
+ * own API key and bill their account. No VS Code dependency, so this is unit tested directly.
  */
 export interface OnlineProviderSpec {
 	readonly id: string;
@@ -19,6 +20,10 @@ export interface OnlineProviderSpec {
 	readonly catalogUrl: string;
 	/** Works without any account or key. */
 	readonly keyless: boolean;
+	/** Uses the user's own paid API key; requests are billed by the provider. Never used by Auto unless chosen. */
+	readonly paid?: boolean;
+	/** API spoken by the provider (default `openai-compatible`). */
+	readonly kind?: ProviderKind;
 	/** Where to get a free key. */
 	readonly keyUrl?: string;
 	/** An endpoint that answers 2xx for a valid key and 401/403 otherwise. */
@@ -37,17 +42,43 @@ export interface OnlineProviderSpec {
 	};
 }
 
+/** What applies to a provider once the presence of a key is known. */
+export interface EffectiveProvider {
+	readonly kind: ProviderKind;
+	readonly baseUrl: string;
+	readonly chatPath?: string;
+	readonly catalogUrl: string;
+	readonly minIntervalMs: number;
+	readonly keyless: boolean;
+	readonly paid: boolean;
+	parseCatalog(body: unknown): OnlineCatalogEntry[];
+}
+
 /** The endpoint, catalog and limits that apply with or without a key. */
-export function effectiveProvider(spec: OnlineProviderSpec, hasKey: boolean): { baseUrl: string; chatPath?: string; catalogUrl: string; minIntervalMs: number; keyless: boolean; parseCatalog(body: unknown): OnlineCatalogEntry[] } {
+export function effectiveProvider(spec: OnlineProviderSpec, hasKey: boolean): EffectiveProvider {
+	const kind = spec.kind ?? 'openai-compatible';
+	const paid = spec.paid === true;
 	if (hasKey && spec.withKey) {
-		return { ...spec.withKey, chatPath: spec.chatPath, keyless: false };
+		return { ...spec.withKey, kind, chatPath: spec.chatPath, keyless: false, paid };
 	}
-	return { baseUrl: spec.baseUrl, chatPath: spec.chatPath, catalogUrl: spec.catalogUrl, minIntervalMs: spec.minIntervalMs, keyless: spec.keyless && !hasKey, parseCatalog: spec.parseCatalog };
+	return { kind, baseUrl: spec.baseUrl, chatPath: spec.chatPath, catalogUrl: spec.catalogUrl, minIntervalMs: spec.minIntervalMs, keyless: spec.keyless && !hasKey, paid, parseCatalog: spec.parseCatalog };
+}
+
+/** Version of the Anthropic API sent with raw requests (key checks). */
+export const ANTHROPIC_VERSION = '2023-06-01';
+
+/** Headers that authenticate a catalog or key-check request with a provider's key. */
+export function authHeaders(spec: OnlineProviderSpec, key: string): Record<string, string> {
+	return spec.kind === 'anthropic'
+		? { 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION }
+		: { 'Authorization': `Bearer ${key}` };
 }
 
 export interface OnlineCatalogEntry {
 	readonly name: string;
 	readonly contextLength?: number;
+	/** Output token limit, when the provider's model list reports it (Anthropic). */
+	readonly maxOutputTokens?: number;
 	readonly toolCalling?: boolean;
 	/** Size in billions when the catalog reveals it another way (e.g. an alias like `gpt-oss-20b`). */
 	readonly sizeB?: number;
@@ -76,6 +107,28 @@ function list(body: unknown): readonly Record<string, unknown>[] {
 
 function num(v: unknown): number | undefined {
 	return typeof v === 'number' && v > 0 ? v : undefined;
+}
+
+/** OpenAI models that are not for chat completions: audio, images, search, embeddings, Responses-only models. */
+const OPENAI_NOT_CHAT = /(audio|realtime|tts|transcribe|image|embed|moderation|search|instruct|deep-research|computer-use|codex|-pro(?:-|$))/i;
+/** A dated snapshot suffix, e.g. `-2024-08-06` or `-0613`. */
+const DATED_SNAPSHOT = /-(?:\d{4}-\d{2}-\d{2}|\d{4})$/;
+
+/**
+ * OpenAI's `GET /v1/models` lists every model; keep the chat models (`gpt-*`, `o1`, `o3`, ...,
+ * `chatgpt-*`) and drop dated snapshots whose undated alias is also listed.
+ */
+function parseOpenAICatalog(body: unknown): OnlineCatalogEntry[] {
+	const ids = list(body).map(m => m.id).filter((id): id is string => typeof id === 'string');
+	const all = new Set(ids);
+	return ids
+		.filter(id => /^(?:gpt-|o\d|chatgpt-)/i.test(id) && !OPENAI_NOT_CHAT.test(id))
+		.filter(id => {
+			const alias = id.replace(DATED_SNAPSHOT, '');
+			return alias === id || !all.has(alias);
+		})
+		.sort()
+		.map(name => ({ name }));
 }
 
 export const ONLINE_PROVIDERS: readonly OnlineProviderSpec[] = [
@@ -185,6 +238,39 @@ export const ONLINE_PROVIDERS: readonly OnlineProviderSpec[] = [
 			.filter(id => /^gemini/i.test(id) && !NOT_CHAT.test(id))
 			.map(name => ({ name })),
 	},
+	// Paid providers: the user's own API key, billed per use. Contacted only once a key is saved,
+	// listed whether or not the free online models are on, and never used by Auto unless chosen.
+	{
+		id: 'anthropic',
+		label: 'Anthropic (Claude)',
+		kind: 'anthropic',
+		paid: true,
+		baseUrl: 'https://api.anthropic.com',
+		// The models come from the Anthropic provider's `listModels`; this parser is a fallback.
+		catalogUrl: 'https://api.anthropic.com/v1/models',
+		keyless: false,
+		keyUrl: 'https://console.anthropic.com/settings/keys',
+		keyCheckUrl: 'https://api.anthropic.com/v1/models',
+		summary: 'Your own API key, paid per use by Anthropic. Claude models in LocalCode\'s chat.',
+		minIntervalMs: 0,
+		parseCatalog: body => list(body)
+			.map(m => m.id)
+			.filter((id): id is string => typeof id === 'string' && /^claude/i.test(id))
+			.map(name => ({ name, toolCalling: true })),
+	},
+	{
+		id: 'openai',
+		label: 'OpenAI',
+		paid: true,
+		baseUrl: 'https://api.openai.com',
+		catalogUrl: 'https://api.openai.com/v1/models',
+		keyless: false,
+		keyUrl: 'https://platform.openai.com/api-keys',
+		keyCheckUrl: 'https://api.openai.com/v1/models',
+		summary: 'Your own API key, paid per use by OpenAI. GPT and o-series models in LocalCode\'s chat.',
+		minIntervalMs: 0,
+		parseCatalog: parseOpenAICatalog,
+	},
 ];
 
 /**
@@ -209,12 +295,12 @@ export function onlineEndpoint(spec: OnlineProviderSpec, apiKey: string | undefi
 	const effective = effectiveProvider(spec, !!apiKey);
 	return {
 		id: `online@${spec.id}`,
-		kind: 'openai-compatible',
+		kind: effective.kind,
 		label: spec.label,
 		baseUrl: effective.baseUrl,
 		chatPath: effective.chatPath,
 		apiKey,
-		online: { providerId: spec.id, minIntervalMs: effective.minIntervalMs, keyless: effective.keyless },
+		online: { providerId: spec.id, minIntervalMs: effective.minIntervalMs, keyless: effective.keyless, ...(effective.paid ? { paid: true } : {}) },
 	};
 }
 
@@ -224,6 +310,7 @@ export function toOnlineModels(endpoint: LocalEndpoint, entries: readonly Online
 		name: e.name,
 		endpoint,
 		contextLength: e.contextLength,
+		...(e.maxOutputTokens ? { maxOutputTokens: e.maxOutputTokens } : {}),
 		toolCalling: e.toolCalling,
 		parameterSize: e.sizeB ? `${e.sizeB}B` : undefined,
 	}));
@@ -310,7 +397,8 @@ export function rankModelsForTask(models: readonly LocalModel[], task: RouteTask
 			s += 4;
 		}
 		if (online) {
-			s += online.keyless ? -6 : 4; // keyless tiers are shared and less reliable
+			// Keyless tiers are shared and less reliable; paid models (only here when chosen) are not penalised.
+			s += online.keyless && !online.paid ? -6 : 4;
 			if (task.manySteps && online.minIntervalMs >= 20_000) {
 				s -= 100;
 			}

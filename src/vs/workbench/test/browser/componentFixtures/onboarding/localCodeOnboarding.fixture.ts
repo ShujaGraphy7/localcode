@@ -8,7 +8,7 @@ import { mock } from '../../../../../base/test/common/mock.js';
 import { ILayoutService } from '../../../../../platform/layout/browser/layoutService.js';
 import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
 import { LocalCodeOnboardingModal } from '../../../../contrib/localCodeOnboarding/browser/localCodeOnboardingModal.js';
-import { DEFAULT_ONBOARDING_SETTINGS, IInstallOutcome, IInstallStatus, IJoinResult, ILocalCodeOnboardingBackend, IOnboardingState, ISettingsPatch, IStartSharingResult } from '../../../../contrib/localCodeOnboarding/common/localCodeOnboarding.js';
+import { DEFAULT_ONBOARDING_SETTINGS, IConnectExtensionResult, IInstallOutcome, IInstallStatus, IJoinResult, ILocalCodeOnboardingBackend, IOnboardingState, ISetApiKeyOutcome, ISettingsPatch, IStartSharingResult } from '../../../../contrib/localCodeOnboarding/common/localCodeOnboarding.js';
 import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup } from '../fixtureUtils.js';
 
 const state: IOnboardingState = {
@@ -26,6 +26,7 @@ const state: IOnboardingState = {
 	sharing: { sharing: false, joinedHosts: [] },
 	nearbyHosts: [],
 	install: { state: 'idle' },
+	accounts: { claudeCode: true, codex: false, anthropicKey: false, openaiKey: true },
 };
 
 class FixtureBackend implements ILocalCodeOnboardingBackend {
@@ -37,6 +38,8 @@ class FixtureBackend implements ILocalCodeOnboardingBackend {
 	async startSharing(): Promise<IStartSharingResult> { return { ok: true, joinCode: 'K7P-4QD', modelCount: 2 }; }
 	async stopSharing(): Promise<void> { }
 	async joinShared(): Promise<IJoinResult> { return { kind: 'wrongCode' }; }
+	async connectExtension(): Promise<IConnectExtensionResult> { return { ok: true }; }
+	async setApiKey(): Promise<ISetApiKeyOutcome> { return { kind: 'ok' }; }
 	async didClose(): Promise<void> { }
 }
 
@@ -50,6 +53,11 @@ export default defineThemedFixtureGroup({ path: 'onboarding/' }, {
 		labels: { kind: 'screenshot' },
 		deferPaint: true,
 		render: context => renderOnboarding(context, 2),
+	}),
+	LocalCodeOnboardingAccounts: defineComponentFixture({
+		labels: { kind: 'screenshot' },
+		deferPaint: true,
+		render: context => renderOnboarding(context, 3),
 	}),
 });
 

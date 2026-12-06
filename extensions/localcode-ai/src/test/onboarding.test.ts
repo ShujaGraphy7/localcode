@@ -6,9 +6,10 @@
 import assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
-import { EXPLANATION_LANGUAGES, IJoinResult, IOnboardingState, OnboardingInputs, buildOnboardingState, joinFailureResult, joinResultMessage, parseJoinTarget, validateSettingsPatch } from '../models/onboarding';
+import { EXPLANATION_LANGUAGES, IJoinResult, IOnboardingState, OnboardingInputs, buildOnboardingState, joinFailureResult, joinResultMessage, normalizeApiKey, parseApiKeyProvider, parseConnectExtensionKind, parseJoinTarget, validateSettingsPatch } from '../models/onboarding';
 
 const noSharing: OnboardingInputs['sharing'] = { sharing: false, joinedHosts: [] };
+const noAccounts: OnboardingInputs['accounts'] = { claudeCode: false, codex: false, anthropicKey: false, openaiKey: false };
 
 function stateFor(totalRamGB: number, ollama: boolean, installedModels: string[] = []): IOnboardingState {
 	return buildOnboardingState({
@@ -20,6 +21,7 @@ function stateFor(totalRamGB: number, ollama: boolean, installedModels: string[]
 		sharing: noSharing,
 		nearbyHosts: [],
 		install: { state: 'idle' },
+		accounts: noAccounts,
 	});
 }
 
@@ -94,15 +96,29 @@ suite('LocalCode - onboarding', () => {
 			sharing: { sharing: true, joinCode: 'K7P-4QD', joinedHosts: [{ id: 'a', name: 'Lab PC' }] },
 			nearbyHosts: [{ id: 'b', name: 'Teacher', address: '192.168.1.20', port: 47610, models: 3, busy: 0, max: 2 }],
 			install: { state: 'downloading', name: 'qwen3:8b', fraction: 0.5, detail: '2.6 of 5.2 GB' },
+			accounts: { claudeCode: true, codex: false, anthropicKey: false, openaiKey: true },
 		});
-		assert.deepStrictEqual({ version: state.version, system: state.system, settings: state.settings, sharing: state.sharing, nearbyHosts: state.nearbyHosts, install: state.install, consent: state.onlineConsent.startsWith('Your prompts') }, {
+		assert.deepStrictEqual({ version: state.version, system: state.system, settings: state.settings, sharing: state.sharing, nearbyHosts: state.nearbyHosts, install: state.install, accounts: state.accounts, consent: state.onlineConsent.startsWith('Your prompts') }, {
 			version: 1,
 			system: { totalRamGB: 16, appleSilicon: true, platform: 'linux' },
 			settings: { explanationLanguage: 'French', onlineEnabled: true, powerSaving: 'auto', lowBandwidthEnabled: true, dailyLimitMB: 50, learnMode: false },
 			sharing: { sharing: true, joinCode: 'K7P-4QD', joinedHosts: [{ id: 'a', name: 'Lab PC' }] },
 			nearbyHosts: [{ id: 'b', name: 'Teacher', address: '192.168.1.20', port: 47610, models: 3, busy: 0, max: 2 }],
 			install: { state: 'downloading', name: 'qwen3:8b', fraction: 0.5, detail: '2.6 of 5.2 GB' },
+			accounts: { claudeCode: true, codex: false, anthropicKey: false, openaiKey: true },
 			consent: true,
+		});
+	});
+
+	test('connectExtension and setApiKey arguments are validated', () => {
+		assert.deepStrictEqual({
+			kinds: ['claude-code', 'codex', 'Claude-Code', 'copilot', '', undefined, 1, {}].map(parseConnectExtensionKind),
+			providers: ['anthropic', 'openai', 'OpenAI', 'gemini', null, ['anthropic']].map(parseApiKeyProvider),
+			keys: ['  sk-ant-abc123\n', 'sk-proj-xyz', '', '   ', 'sk ant', 'sk\tant', undefined, 42, { key: 'sk' }].map(normalizeApiKey),
+		}, {
+			kinds: ['claude-code', 'codex', undefined, undefined, undefined, undefined, undefined, undefined],
+			providers: ['anthropic', 'openai', undefined, undefined, undefined, undefined],
+			keys: ['sk-ant-abc123', 'sk-proj-xyz', undefined, undefined, undefined, undefined, undefined, undefined, undefined],
 		});
 	});
 

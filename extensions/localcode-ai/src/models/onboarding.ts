@@ -25,7 +25,24 @@ export interface IOnboardingState {
 	sharing: { sharing: boolean; joinCode?: string; joinedHosts: { id: string; name: string }[] };
 	nearbyHosts: { id: string; name: string; address: string; port: number; models: number; busy: number; max: number }[];
 	install: IInstallStatus;
+	accounts: IOnboardingAccounts;
 }
+
+/** Which LocalCode connections exist: the official extensions installed, and paid API keys saved. */
+export interface IOnboardingAccounts { claudeCode: boolean; codex: boolean; anthropicKey: boolean; openaiKey: boolean }
+
+/** The official extension to connect: Anthropic's Claude Code or OpenAI's Codex. */
+export type IConnectExtensionKind = 'claude-code' | 'codex';
+
+/** Result of installing (if needed) and opening an official extension. */
+export interface IConnectExtensionResult { ok: boolean; message?: string }
+
+/** A paid provider whose API key the user can save. */
+export type IApiKeyProvider = 'anthropic' | 'openai';
+
+/** Result of saving an API key: checked with the provider (`ok`), refused, or saved but not checkable now. */
+export interface ISetApiKeyResult { kind: 'ok' | 'rejected' | 'unverified' }
+
 
 /** The live state of a model download. */
 export interface IInstallStatus { state: 'idle' | 'downloading' | 'verifying' | 'done' | 'cancelled' | 'failed'; name?: string; fraction?: number; detail?: string; error?: string }
@@ -132,6 +149,7 @@ export interface OnboardingInputs {
 	readonly sharing: { readonly sharing: boolean; readonly joinCode?: string; readonly joinedHosts: readonly { readonly id: string; readonly name: string }[] };
 	readonly nearbyHosts: readonly IOnboardingState['nearbyHosts'][number][];
 	readonly install: IInstallStatus;
+	readonly accounts: IOnboardingAccounts;
 	readonly catalog?: readonly CatalogModel[];
 }
 
@@ -170,7 +188,32 @@ export function buildOnboardingState(input: OnboardingInputs): IOnboardingState 
 		},
 		nearbyHosts: input.nearbyHosts.map(h => ({ id: h.id, name: h.name, address: h.address, port: h.port, models: h.models, busy: h.busy, max: h.max })),
 		install: { ...input.install },
+		accounts: {
+			claudeCode: input.accounts.claudeCode,
+			codex: input.accounts.codex,
+			anthropicKey: input.accounts.anthropicKey,
+			openaiKey: input.accounts.openaiKey,
+		},
 	};
+}
+
+/** Reads the official extension kind sent by the onboarding; `undefined` when unknown. */
+export function parseConnectExtensionKind(value: unknown): IConnectExtensionKind | undefined {
+	return value === 'claude-code' || value === 'codex' ? value : undefined;
+}
+
+/** Reads the paid provider sent by the onboarding; `undefined` when unknown. */
+export function parseApiKeyProvider(value: unknown): IApiKeyProvider | undefined {
+	return value === 'anthropic' || value === 'openai' ? value : undefined;
+}
+
+/** The API key, trimmed; `undefined` when it is not a string, is empty or contains whitespace. */
+export function normalizeApiKey(value: unknown): string | undefined {
+	if (typeof value !== 'string') {
+		return undefined;
+	}
+	const key = value.trim();
+	return key && !/\s/.test(key) ? key : undefined;
 }
 
 /** Reads a join target sent by the onboarding; `undefined` when it is neither shape. */

@@ -118,6 +118,10 @@ Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached,
 
 On first start, LocalCode opens a setup guide over the window: explanation language, theme (with live preview), free online models, installing a recommended model with the download shown in the guide, battery and low-bandwidth mode, Learn mode, classroom sharing and a short shortcuts tour. Open it again with **LocalCode: Set Up LocalCode** or from the Welcome page. Choices are saved as you make them, and every one can be changed later in Settings.
 
+## AI accounts
+
+Connect **Claude Code** (Anthropic's official extension) and **Codex** (OpenAI's official extension) with one click, and sign in inside them with your own Claude or ChatGPT account. Or add your own **Anthropic** and **OpenAI API keys** to use Claude and GPT models in LocalCode's chat, billed to your account. Open it from the person button at the top of the chat panel or **LocalCode: AI Accounts**. See [AI accounts](ai-accounts.md).
+
 ## Look and feel
 
 - **LocalCode Dark** theme with colors from the LocalCode logo and a visible keyboard focus ring.

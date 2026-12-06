@@ -34,7 +34,9 @@
 		"onCommand:localcode.onboarding.startSharing",
 		"onCommand:localcode.onboarding.stopSharing",
 		"onCommand:localcode.onboarding.joinShared",
-		"onCommand:localcode.onboarding.didClose"
+		"onCommand:localcode.onboarding.didClose",
+		"onCommand:localcode.onboarding.connectExtension",
+		"onCommand:localcode.onboarding.setApiKey"
 	],
 	"capabilities": {
 		"virtualWorkspaces": true,
@@ -684,6 +686,22 @@
 				"command": "localcode.retryWithModel",
 				"title": "%command.retryWithModel%",
 				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.connectClaudeCode",
+				"title": "%command.connectClaudeCode%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.connectCodex",
+				"title": "%command.connectCodex%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.aiAccounts",
+				"title": "%command.aiAccounts%",
+				"category": "LocalCode",
+				"icon": "$(account)"
 			}
 		],
 		"keybindings": [
@@ -726,6 +744,11 @@
 					"command": "localcode.showSavings",
 					"when": "view == workbench.panel.chat.view.copilot",
 					"group": "navigation@-1"
+				},
+				{
+					"command": "localcode.aiAccounts",
+					"when": "view == workbench.panel.chat.view.copilot",
+					"group": "navigation@-5"
 				}
 			],
 			"commandPalette": [

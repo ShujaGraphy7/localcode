@@ -19,7 +19,7 @@ function renderRow(list: HTMLElement, label: string, keys: (string | HTMLElement
 	value.append(...keys);
 }
 
-/** Step 7: shortcuts, then Finish opens the chat. */
+/** Step 8: shortcuts, then Finish opens the chat. */
 export const finishStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Finish,
 	needsBackend: false,

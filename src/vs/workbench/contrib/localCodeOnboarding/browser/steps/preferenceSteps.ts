@@ -18,7 +18,7 @@ function powerChoices(): IOnboardingChoice<IOnboardingSettings['powerSaving']>[]
 	];
 }
 
-/** Step 4: battery mode and, with online models on, low bandwidth mode. */
+/** Step 5: battery mode and, with online models on, low bandwidth mode. */
 export const computerStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Computer,
 	needsBackend: true,
@@ -76,7 +76,7 @@ export const computerStep: ILocalCodeOnboardingStep = {
 	},
 };
 
-/** Step 5: normal answers or Learn mode. */
+/** Step 6: normal answers or Learn mode. */
 export const helpStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Help,
 	needsBackend: true,

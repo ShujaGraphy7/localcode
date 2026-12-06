@@ -15,7 +15,7 @@ import { ConnectivityMonitor, isNetworkError } from './connectivity';
 import { SharedModelService } from './sharedModels';
 import { PowerMonitor } from './powerMonitor';
 import { DataLimitError, RequestPipeline } from './requestPipeline';
-import { AutoMode, candidatesFor, filterPool, isStalePool } from './models/autoPools';
+import { AutoMode, candidatesFor, filterPool, isStalePool, poolKey } from './models/autoPools';
 
 interface LocalModelInfo extends vscode.LanguageModelChatInformation {
 	readonly localModelId: string;
@@ -174,9 +174,11 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 					localModelId: m.id,
 					name: m.name,
 					family: m.endpoint.online?.providerId ?? 'online',
-					version: 'free',
-					detail: `${m.endpoint.label} · free`,
-					tooltip: `${m.name} · ${m.endpoint.label} (free${m.endpoint.online?.keyless ? ', no account' : ''}). Your prompt and code are sent to ${m.endpoint.label}.`,
+					version: m.endpoint.online?.paid ? 'your key' : 'free',
+					detail: `${m.endpoint.label} · ${m.endpoint.online?.paid ? 'your API key' : 'free'}`,
+					tooltip: m.endpoint.online?.paid
+						? `${m.name} · ${m.endpoint.label} with your own API key. Your prompt and code are sent to ${m.endpoint.label}, and requests are billed to your account.`
+						: `${m.name} · ${m.endpoint.label} (free${m.endpoint.online?.keyless ? ', no account' : ''}). Your prompt and code are sent to ${m.endpoint.label}.`,
 					maxInputTokens: context,
 					maxOutputTokens: Math.min(8192, Math.floor(context / 2)),
 					capabilities: { toolCalling: m.toolCalling !== false, imageInput: false },
@@ -187,7 +189,9 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		await this.service.whenReady();
 		const contextLength = this.contextSize();
 		const locals = this.localChatModels();
-		const onlineOn = this.online.models.length > 0 || this.shared.models.length > 0;
+		// Online models Auto may use: free ones, plus paid ones only when chosen in the Auto pool.
+		const autoOnline = filterPool(this.online.models, readAutoPools().onlinePool);
+		const onlineOn = autoOnline.length > 0 || this.shared.models.length > 0;
 		const defaultModel = this.service.defaultChatModel();
 		const infos: LocalModelInfo[] = locals.map(m => ({
 			id: m.id,
@@ -225,8 +229,8 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				pools.localPool.length ? `best of ${count} chosen local models` : 'best of your local models',
 				'Picks the best model on this computer or shared on your local network for each request. Nothing is sent to the internet. Choose which models it uses with "LocalCode: Choose Auto Models".'));
 		}
-		if (this.online.models.length) {
-			const count = new Set(filterPool(this.online.models, pools.onlinePool).map(m => m.name)).size;
+		if (autoOnline.length) {
+			const count = new Set(filterPool(this.online.models, pools.onlinePool).map(poolKey)).size;
 			autoEntries.push(autoInfo(AUTO_ONLINE_ID, 'Auto (Online)',
 				pools.onlinePool.length ? `best of ${count} chosen online models` : 'best free online model',
 				'Picks the best free online model for each request and moves on when one is busy. Needs the internet; it never falls back to local models. Choose which models it uses with "LocalCode: Choose Auto Models".'));
@@ -288,7 +292,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	 */
 	private async runAuto(mode: AutoMode, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
 		if (mode === 'online') {
-			if (!this.online.models.length) {
+			if (!filterPool(this.online.models, readAutoPools().onlinePool).length) {
 				throw new Error('Auto (Online) needs free online models. Turn them on with "LocalCode: Enable Free Online Models", or choose Auto or Auto (Local).');
 			}
 			if (!this.connectivity.online && !(await this.connectivity.check())) {
@@ -392,7 +396,10 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		}
 		for (let attempt = 0; ; attempt++) {
 			if (model.endpoint.online && !(await this.online.acquire(model, EXPLICIT_MAX_WAIT_MS, token))) {
-				throw new Error(`${model.name} is at its free limit. Try again ${formatWait(this.online.waitTime(model))}, or choose Auto to use another model.`);
+				const wait = formatWait(this.online.waitTime(model));
+				throw new Error(model.endpoint.online.paid
+					? `${model.endpoint.label} is rate limiting your key. Try again ${wait}, or choose Auto to use another model.`
+					: `${model.name} is at its free limit. Try again ${wait}, or choose Auto to use another model.`);
 			}
 			try {
 				await this.runWithToolFallback(model, messages, tools, progress, token, signal, requestId);
@@ -412,7 +419,10 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 					if (attempt === 0 && e.retryAfterMs <= 20_000) {
 						continue; // short wait: acquire() waits for the cooldown, then retry once
 					}
-					throw new Error(`${model.endpoint.label} is busy (free limit). Try again ${formatWait(e.retryAfterMs)}, or choose Auto to use another model.`);
+					const wait = formatWait(e.retryAfterMs);
+					throw new Error(model.endpoint.online.paid
+						? `${model.endpoint.label} is rate limiting your key. Try again ${wait}, or choose Auto to use another model.`
+						: `${model.endpoint.label} is busy (free limit). Try again ${wait}, or choose Auto to use another model.`);
 				}
 				if (model.endpoint.online && isNetworkError(e)) {
 					this.connectivity.reportNetworkFailure();

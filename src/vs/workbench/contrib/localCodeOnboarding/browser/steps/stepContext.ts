@@ -8,13 +8,14 @@ import { IClipboardService } from '../../../../../platform/clipboard/common/clip
 import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
 import { IOpenerService } from '../../../../../platform/opener/common/opener.js';
 import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
-import { IInstallStatus, ILocalCodeOnboardingBackend, IOnboardingModel, IOnboardingSettings, IOnboardingState, ISettingsPatch } from '../../common/localCodeOnboarding.js';
+import { IApiKeyProvider, IConnectExtensionKind, IInstallStatus, ILocalCodeOnboardingBackend, IOnboardingModel, IOnboardingSettings, IOnboardingState, ISettingsPatch } from '../../common/localCodeOnboarding.js';
 
 /** Steps of the LocalCode onboarding, in order. */
 export const enum LocalCodeOnboardingStepId {
 	Welcome = 'welcome',
 	Theme = 'theme',
 	Models = 'models',
+	Accounts = 'accounts',
 	Computer = 'computer',
 	Help = 'help',
 	Sharing = 'sharing',
@@ -53,6 +54,18 @@ export interface IOnboardingSession {
 	joinHostId: string | undefined;
 	joinAddress: string;
 	joinCode: string;
+	/** The extension whose connect call is in flight (every Connect/Open button is `aria-disabled`). */
+	connectBusy: IConnectExtensionKind | undefined;
+	/** Result of the last connect call, shown in that extension's card, with a Check Again button if `checkAgain`. */
+	connectMessages: { [K in IConnectExtensionKind]?: { readonly text: string; readonly error: boolean; readonly checkAgain?: boolean } };
+	/** A connect call ended before its install finished: the state is refreshed when the user returns to the step. */
+	connectPending: boolean;
+	/** The provider whose key is being saved (every Save button is `aria-disabled`). */
+	apiKeyBusy: IApiKeyProvider | undefined;
+	/** Result of the last save, shown in that provider's row. */
+	apiKeyMessages: { [K in IApiKeyProvider]?: { readonly text: string; readonly error: boolean } };
+	/** Keys typed but not saved yet, so a re-render keeps them. Cleared when saving starts. */
+	apiKeyDrafts: { [K in IApiKeyProvider]: string };
 }
 
 /** Services the steps use, owned by the modal. */

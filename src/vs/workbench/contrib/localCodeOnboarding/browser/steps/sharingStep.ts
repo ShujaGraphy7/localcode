@@ -42,7 +42,7 @@ function hostLabel(host: IOnboardingNearbyHost, joined: boolean): string {
 	return joined ? localize('lco.join.hostJoined', "{0}, Joined", label) : label;
 }
 
-/** Step 6: share this computer's models, join another computer, or skip. */
+/** Step 7: share this computer's models, join another computer, or skip. */
 export const sharingStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Sharing,
 	needsBackend: true,

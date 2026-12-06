@@ -8,6 +8,9 @@ import { toErrorMessage } from '../../../../base/common/errorMessage.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import {
+	IApiKeyProvider,
+	IConnectExtensionKind,
+	IConnectExtensionResult,
 	IDidCloseOnboardingArgs,
 	IInstallOutcome,
 	IInstallStatus,
@@ -15,6 +18,8 @@ import {
 	IJoinTarget,
 	ILocalCodeOnboardingBackend,
 	IOnboardingState,
+	ISetApiKeyOutcome,
+	ISetApiKeyResult,
 	ISettingsPatch,
 	IStartSharingResult,
 	LocalCodeOnboardingCommands,
@@ -24,6 +29,13 @@ const GET_STATE_TIMEOUT = 15_000;
 const SETTINGS_TIMEOUT = 10_000;
 const SHORT_TIMEOUT = 5_000;
 const JOIN_TIMEOUT = 30_000;
+/**
+ * Installing an extension from Open VSX can take minutes on a slow network. The extension stops
+ * waiting after 150 s and answers with a message; this is longer so its answer arrives first.
+ */
+const CONNECT_EXTENSION_TIMEOUT = 170_000;
+/** Saving a key and checking it with the provider. */
+const SET_API_KEY_TIMEOUT = 30_000;
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
@@ -138,6 +150,67 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			return { kind: 'error', message: '' };
 		} catch (error) {
 			return { kind: 'error', message: toErrorMessage(error) };
+		}
+	}
+
+	async connectExtension(kind: IConnectExtensionKind): Promise<IConnectExtensionResult> {
+		const id = LocalCodeOnboardingCommands.ConnectExtension;
+		let timedOut = false;
+		try {
+			const result = await raceTimeout(
+				this.commandService.executeCommand<IConnectExtensionResult>(id, kind),
+				CONNECT_EXTENSION_TIMEOUT,
+				() => {
+					timedOut = true;
+					this.logService.warn(`[LocalCode onboarding] ${id} timed out after ${CONNECT_EXTENSION_TIMEOUT} ms`);
+				},
+			);
+			if (timedOut) {
+				// The install may still finish; the refreshed state shows it.
+				return { ok: false, pending: true };
+			}
+			if (isObject(result) && typeof result.ok === 'boolean') {
+				return { ok: result.ok, message: typeof result.message === 'string' && result.message ? result.message : undefined };
+			}
+			this.logService.warn(`[LocalCode onboarding] ${id} returned no usable result`);
+			return { ok: false };
+		} catch (error) {
+			this.logService.warn(`[LocalCode onboarding] ${id} failed: ${toErrorMessage(error)}`);
+			return { ok: false };
+		}
+	}
+
+	/**
+	 * Mapping: the extension checks the key with the provider before saving it, so a timeout, a
+	 * failed command or an unusable answer becomes `failed`: the key was most likely not saved (the
+	 * step's saved badge, refreshed from the state, shows if it was after all). The key is never
+	 * logged, and is removed from logged error messages.
+	 */
+	async setApiKey(provider: IApiKeyProvider, key: string): Promise<ISetApiKeyOutcome> {
+		const id = LocalCodeOnboardingCommands.SetApiKey;
+		let timedOut = false;
+		try {
+			const result = await raceTimeout(
+				this.commandService.executeCommand<ISetApiKeyResult>(id, provider, key),
+				SET_API_KEY_TIMEOUT,
+				() => {
+					timedOut = true;
+					this.logService.warn(`[LocalCode onboarding] ${id} timed out after ${SET_API_KEY_TIMEOUT} ms`);
+				},
+			);
+			if (timedOut) {
+				return { kind: 'failed' };
+			}
+			const kind = isObject(result) ? result.kind : undefined;
+			if (kind === 'ok' || kind === 'rejected' || kind === 'unverified') {
+				return { kind };
+			}
+			this.logService.warn(`[LocalCode onboarding] ${id} returned no usable result`);
+			return { kind: 'failed' };
+		} catch (error) {
+			const message = key ? toErrorMessage(error).split(key).join('***') : toErrorMessage(error);
+			this.logService.warn(`[LocalCode onboarding] ${id} failed: ${message}`);
+			return { kind: 'failed' };
 		}
 	}
 

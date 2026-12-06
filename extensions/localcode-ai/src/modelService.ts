@@ -13,6 +13,7 @@ import { ShareHost } from './shareHost';
 import { SharedModelService } from './sharedModels';
 import { StatsStore } from './stats';
 import { savingsSummary } from './savingsView';
+import { AiAccounts } from './aiAccounts';
 
 /**
  * Owns the list of locally available models. Polls the configured/default endpoints so that
@@ -125,6 +126,7 @@ export interface StatusExtras {
 	readonly shareHost: ShareHost;
 	readonly shared: SharedModelService;
 	readonly stats: StatsStore;
+	readonly accounts: AiAccounts;
 }
 
 /**
@@ -147,6 +149,7 @@ export class LocalModelStatus implements vscode.Disposable {
 			extras.shareHost.onDidChange(update),
 			extras.shared.onDidChangeModels(update),
 			extras.stats.onDidChange(update),
+			extras.accounts.onDidChange(update),
 			vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('localcode') && update()),
 		);
 		this.update();
@@ -166,7 +169,7 @@ export class LocalModelStatus implements vscode.Disposable {
 		const icons = `${learn ? '$(mortar-board) ' : ''}${policy.lowPower ? '$(zap) ' : ''}${host.sharing ? '$(broadcast) ' : ''}`;
 		if (!models.length && !onlineCount && !sharedModels.length) {
 			this.item.text = `${icons}$(circle-slash) No local models`;
-			this.item.tooltip = new vscode.MarkdownString('No local model server found.\n\nStart **Ollama** or **LM Studio**, add a server in the `localcode.endpoints` setting, or join a shared computer with **LocalCode: Join Shared Computer**.');
+			this.item.tooltip = new vscode.MarkdownString(`No local model server found.\n\nStart **Ollama** or **LM Studio**, add a server in the \`localcode.endpoints\` setting, or join a shared computer with **LocalCode: Join Shared Computer**.\n\n${this.accountsLine()}`);
 			this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
 			return;
 		}
@@ -189,7 +192,15 @@ export class LocalModelStatus implements vscode.Disposable {
 		if (offline) {
 			lines.push('', '**Offline:** using local models until the connection returns.');
 		} else if (onlineCount) {
-			lines.push('', `**Free online models:** ${onlineCount} (${[...new Set(this.online.models.map(m => m.endpoint.label))].join(', ')})`);
+			const providers = (models: readonly LocalModel[]) => [...new Set(models.map(m => m.endpoint.label))].join(', ');
+			const free = this.online.models.filter(m => !m.endpoint.online?.paid);
+			const paid = this.online.models.filter(m => m.endpoint.online?.paid);
+			if (free.length) {
+				lines.push('', `**Free online models:** ${free.length} (${providers(free)})`);
+			}
+			if (paid.length) {
+				lines.push('', `**Your API keys:** ${paid.length} model${paid.length === 1 ? '' : 's'} (${providers(paid)})`);
+			}
 		}
 		if (host.sharing) {
 			lines.push('', `**Sharing this computer's models** · join code \`${host.joinCode ?? ''}\` · ${host.activeClients} using now`);
@@ -210,7 +221,18 @@ export class LocalModelStatus implements vscode.Disposable {
 		if (savings) {
 			lines.push('', savings);
 		}
+		lines.push('', this.accountsLine());
 		this.item.tooltip = new vscode.MarkdownString(lines.join('\n'));
+	}
+
+	/** One line on the official extensions and paid API keys, or a hint when nothing is connected. */
+	private accountsLine(): string {
+		const { claudeCode, codex, anthropicKey, openaiKey } = this.extras.accounts.status;
+		if (!claudeCode && !codex && !anthropicKey && !openaiKey) {
+			return 'Connect Claude Code or Codex: **LocalCode: AI Accounts**';
+		}
+		const keys = [anthropicKey ? 'Anthropic' : '', openaiKey ? 'OpenAI' : ''].filter(Boolean).join(', ');
+		return `**AI accounts:** Claude Code: ${claudeCode ? 'installed' : 'not installed'} · Codex: ${codex ? 'installed' : 'not installed'} · API keys: ${keys || 'none'}`;
 	}
 
 	dispose(): void {

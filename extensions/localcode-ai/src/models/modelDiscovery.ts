@@ -6,6 +6,7 @@
 import { FetchLike, LocalEndpoint, LocalModel, ModelProvider, ProviderKind, endpointId, normalizeBaseUrl } from './localModels';
 import { OllamaProvider } from './providers/ollama';
 import { OpenAICompatibleProvider } from './providers/openaiCompatible';
+import { AnthropicProvider } from './providers/anthropic';
 import { autocompleteScore, parseParamBillions } from './fim';
 
 export interface EndpointConfig {
@@ -39,6 +40,7 @@ export class ModelRegistry {
 		this.providers = {
 			'ollama': new OllamaProvider(fetchFn),
 			'openai-compatible': new OpenAICompatibleProvider(fetchFn),
+			'anthropic': new AnthropicProvider(),
 		};
 	}
 

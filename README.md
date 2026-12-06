@@ -56,6 +56,7 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Secret guard** | automatic | Removes API keys, passwords and `.env` values before anything is sent to an online model or shared computer. |
 | **Low-bandwidth mode** | `localcode.lowBandwidth.enabled` | Sends less data to online models and enforces an optional daily data limit. |
 | **Savings meter** | `LocalCode: Show Savings` | Shows how much LocalCode saved you compared with paid AI tools. |
+| **AI accounts** | `LocalCode: AI Accounts` | One click to Anthropic's official Claude Code and OpenAI's official Codex extensions (sign in with your own account), or add your own Anthropic and OpenAI API keys to use Claude and GPT in LocalCode's chat. |
 
 <p align="center">
   <img src="docs/images/chat.jpg" alt="LocalCode chat explaining the open file with a local model" width="49%">
@@ -106,6 +107,7 @@ Full walkthrough: **[Getting started](docs/getting-started.md)**.
 - [Settings](docs/settings.md) — every LocalCode setting and command
 - [Learn mode](docs/learn-mode.md) — the AI tutor for students and teachers
 - [Classroom sharing](docs/classroom.md) — share one strong computer's models over your network
+- [AI accounts](docs/ai-accounts.md) — Claude Code, Codex, and your own Anthropic and OpenAI API keys
 - [Privacy](docs/privacy.md) — what stays on your computer and what does not
 - [Building from source](docs/building.md) — macOS, Windows, Linux; project layout
 - [Troubleshooting & FAQ](docs/troubleshooting.md)

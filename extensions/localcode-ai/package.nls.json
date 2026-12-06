@@ -71,9 +71,12 @@
 	"command.slash.simplify": "Make the selected code simpler and easier to read without changing what it does",
 	"command.slash.commit": "Write a commit message for your uncommitted changes",
 	"config.auto.localModels": "Local and shared models that **Auto** and **Auto (Local)** may choose from: a model on this computer by name (e.g. `qwen3:14b`), a shared model as `name @ computer` (e.g. `qwen3:14b @ Lab-PC`). Empty: all suitable models. Choose them with **LocalCode: Choose Auto Models**.",
-	"config.auto.onlineModels": "Free online models that **Auto** and **Auto (Online)** may choose from, by name. Empty: all available free models. Choose them with **LocalCode: Choose Auto Models**.",
+	"config.auto.onlineModels": "Online models that **Auto** and **Auto (Online)** may choose from: free models by name, and models on your own API key as `provider:name` (for example `openai:gpt-5-mini`). Empty: all available free models. Choose them with **LocalCode: Choose Auto Models**.",
 	"config.chat.answerInfo": "Show a line under each chat answer with the model that answered, where it ran, the time taken, tokens and data used.",
 	"command.chooseAutoModels": "Choose Auto Models",
 	"command.switchAutoMode": "Switch Auto Mode",
-	"command.retryWithModel": "Retry with Another Model"
+	"command.retryWithModel": "Retry with Another Model",
+	"command.connectClaudeCode": "Connect Claude Code",
+	"command.connectCodex": "Connect Codex",
+	"command.aiAccounts": "AI Accounts"
 }

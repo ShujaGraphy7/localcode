@@ -21,6 +21,7 @@ import { IOpenerService } from '../../../../platform/opener/common/opener.js';
 import { IWorkbenchThemeService } from '../../../services/themes/common/workbenchThemeService.js';
 import { DEFAULT_ONBOARDING_SETTINGS, IInstallOutcome, ILocalCodeOnboardingBackend, IOnboardingModel, IOnboardingSettings, ISettingsPatch } from '../common/localCodeOnboarding.js';
 import { finishStep } from './steps/finishStep.js';
+import { accountsStep } from './steps/accountsStep.js';
 import { isInstallRunning, modelsStep } from './steps/modelsStep.js';
 import { themeStep, welcomeStep } from './steps/personalizeSteps.js';
 import { computerStep, helpStep } from './steps/preferenceSteps.js';
@@ -38,13 +39,13 @@ function revertSetting<K extends keyof IOnboardingSettings>(chosen: ISettingsPat
 	settings[key] = previousSettings[key];
 }
 
-const STEPS: readonly ILocalCodeOnboardingStep[] = [welcomeStep, themeStep, modelsStep, computerStep, helpStep, sharingStep, finishStep];
+const STEPS: readonly ILocalCodeOnboardingStep[] = [welcomeStep, themeStep, modelsStep, accountsStep, computerStep, helpStep, sharingStep, finishStep];
 
 /** Command run by Finish. */
 export const LOCAL_CODE_ONBOARDING_FINISH_COMMAND = 'workbench.action.chat.open';
 
 /**
- * The LocalCode onboarding: a centered modal with progress dots and seven steps. Modelled on
+ * The LocalCode onboarding: a centered modal with progress dots and eight steps. Modelled on
  * upstream's `OnboardingVariationA` (welcomeOnboarding), without sign-in or telemetry.
  * One instance is shown once; open a new instance to show the onboarding again.
  */
@@ -94,6 +95,12 @@ export class LocalCodeOnboardingModal extends Disposable {
 		joinHostId: undefined,
 		joinAddress: '',
 		joinCode: '',
+		connectBusy: undefined,
+		connectMessages: {},
+		connectPending: false,
+		apiKeyBusy: undefined,
+		apiKeyMessages: {},
+		apiKeyDrafts: { anthropic: '', openai: '' },
 	};
 
 	constructor(
@@ -402,6 +409,11 @@ export class LocalCodeOnboardingModal extends Disposable {
 
 	private onStepChanged(): void {
 		this.session.settingsError = undefined;
+		if (this.session.connectPending && STEPS[this.currentStepIndex].id === LocalCodeOnboardingStepId.Accounts) {
+			// An extension may have finished installing since the user left the step.
+			this.session.connectPending = false;
+			this.loadState(true);
+		}
 		this.renderStep();
 		this.renderProgress();
 		this.updateButtonStates();

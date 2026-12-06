@@ -28,16 +28,21 @@ export async function showSavings(stats: StatsStore): Promise<void> {
 	const tokens = (estimate.promptTokens + estimate.completionTokens).toLocaleString();
 	const detail = [
 		vscode.l10n.t('Days used: {0}', estimate.days),
-		vscode.l10n.t('AI requests: {0}', estimate.requests.toLocaleString()),
+		estimate.paidRequests
+			? vscode.l10n.t('AI requests: {0}, {1} with your own API keys', estimate.requests.toLocaleString(), estimate.paidRequests.toLocaleString())
+			: vscode.l10n.t('AI requests: {0}', estimate.requests.toLocaleString()),
 		vscode.l10n.t('Answered on this computer: {0}%', estimate.percent.local),
 		vscode.l10n.t('Answered by shared computers: {0}%', estimate.percent.shared),
 		vscode.l10n.t('Answered by free online models: {0}%', estimate.percent.online),
 		vscode.l10n.t('Answered while offline: {0}%', estimate.percent.offline),
-		vscode.l10n.t('Tokens: {0} ({1} in, {2} out)', tokens, estimate.promptTokens.toLocaleString(), estimate.completionTokens.toLocaleString()),
+		estimate.paidRequests
+			? vscode.l10n.t('Tokens on free models (estimated): {0} ({1} in, {2} out)', tokens, estimate.promptTokens.toLocaleString(), estimate.completionTokens.toLocaleString())
+			: vscode.l10n.t('Tokens: {0} ({1} in, {2} out)', tokens, estimate.promptTokens.toLocaleString(), estimate.completionTokens.toLocaleString()),
 		'',
 		vscode.l10n.t('The same tokens on a paid AI API: about {0}', formatMoney(estimate.apiCost)),
 		vscode.l10n.t('A paid AI editor plan for {0} month(s): about {1}', estimate.months, formatMoney(estimate.subscriptionCost)),
 		'',
+		...(estimate.paidRequests ? [vscode.l10n.t('Requests on your own API keys are paid, so they are not counted as savings.')] : []),
 		vscode.l10n.t('These numbers are estimates. They stay on this computer and are never sent anywhere.'),
 	].join('\n');
 

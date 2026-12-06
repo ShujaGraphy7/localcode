@@ -10,6 +10,7 @@ import { AutoCandidateInput, candidatesFor, filterPool, isStalePool, poolKey } f
 const localEndpoint: LocalEndpoint = { id: 'ollama@x', kind: 'ollama', label: 'Ollama', baseUrl: 'http://x' };
 const sharedEndpoint: LocalEndpoint = { id: 'shared@y', kind: 'openai-compatible', label: 'Lab PC', baseUrl: 'http://y', shared: { hostId: 'y', hostName: 'Lab PC' } };
 const onlineEndpoint: LocalEndpoint = { id: 'online@z', kind: 'openai-compatible', label: 'Pollinations', baseUrl: 'https://z', online: { providerId: 'pollinations', minIntervalMs: 0, keyless: true } };
+const paidEndpoint: LocalEndpoint = { id: 'online@anthropic', kind: 'anthropic', label: 'Anthropic (Claude)', baseUrl: 'https://api.anthropic.com', online: { providerId: 'anthropic', minIntervalMs: 0, keyless: false, paid: true } };
 const model = (endpoint: LocalEndpoint, name: string): LocalModel => ({ id: `${endpoint.id}/${name}`, name, endpoint });
 
 const local = [model(localEndpoint, 'qwen3:8b'), model(localEndpoint, 'llama3.2:3b')];
@@ -40,6 +41,31 @@ suite('LocalCode - Auto model pools', () => {
 		assert.deepStrictEqual(
 			[ids(filterPool(online, ['gone-model'])), isStalePool(online, ['gone-model']), isStalePool(online, ['mistral']), isStalePool(online, []), isStalePool([], ['x'])],
 			[ids(online), true, false, false, false]);
+	});
+
+	test('paid models (your own API key) are used only when chosen by provider-qualified key; an empty, stale or bare-name pool means all free models', () => {
+		const claude = model(paidEndpoint, 'claude-opus-5-5');
+		const withPaid = input({ online: [...online, claude] });
+		assert.deepStrictEqual({
+			empty: ids(candidatesFor('online', withPaid)),
+			stale: ids(candidatesFor('online', { ...withPaid, onlinePool: ['gone-model'] })),
+			chosen: ids(candidatesFor('hybrid', { ...withPaid, onlinePool: ['mistral', 'anthropic:claude-opus-5-5'], localPool: ['qwen3:8b'] })),
+			onlyPaid: ids(candidatesFor('online', { ...withPaid, onlinePool: ['anthropic:claude-opus-5-5'] })),
+			bareName: ids(candidatesFor('online', { ...withPaid, onlinePool: ['claude-opus-5-5'] })),
+			key: poolKey(claude),
+		}, {
+			empty: ids(online),
+			stale: ids(online),
+			chosen: ['online@z/mistral', 'online@anthropic/claude-opus-5-5', 'ollama@x/qwen3:8b'],
+			onlyPaid: [claude.id],
+			bareName: ids(online),
+			key: 'anthropic:claude-opus-5-5',
+		});
+	});
+
+	test('a bare name picks only the free model when a paid model shares it', () => {
+		const paidMistral = model(paidEndpoint, 'mistral');
+		assert.deepStrictEqual(ids(filterPool([...online, paidMistral], ['mistral'])), ['online@z/mistral']);
 	});
 
 	test('each mode has its own candidates; shared models count as local', () => {

@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { FetchLike, LocalEndpoint, LocalModel, isNetworkError, toRateLimitedError } from '../models/localModels';
-import { ONLINE_PROVIDERS, estimateBillions, formatWait, onlineEndpoint, rankModelsForTask, toOnlineModels } from '../models/online';
+import { ONLINE_PROVIDERS, authHeaders, estimateBillions, formatWait, onlineEndpoint, rankModelsForTask, toOnlineModels } from '../models/online';
 import { FreeImageGenerator } from '../models/imageGen';
 
 const spec = (id: string) => ONLINE_PROVIDERS.find(p => p.id === id)!;
@@ -86,6 +86,29 @@ suite('LocalCode - free online models', () => {
 			baseUrl: 'https://gen.pollinations.ai',
 			keyless: false,
 			anonymousBase: 'https://text.pollinations.ai',
+		});
+	});
+
+	test('paid providers: OpenAI keeps chat models, endpoints are paid and use the right API', () => {
+		const openai = spec('openai').parseCatalog({
+			data: ['gpt-5', 'gpt-5-2025-08-07', 'gpt-4.1-mini', 'gpt-4-0613', 'gpt-4o-audio-preview', 'gpt-4o-realtime-preview', 'gpt-4o-mini-tts', 'gpt-4o-transcribe', 'gpt-image-1',
+				'text-embedding-3-large', 'omni-moderation-latest', 'gpt-4o-search-preview', 'gpt-3.5-turbo-instruct', 'o3', 'o4-mini', 'o1-pro', 'chatgpt-4o-latest', 'gpt-5-codex', 'dall-e-3', 'whisper-1', 'gpt-4o-2024-05-13']
+				.map(id => ({ id, object: 'model' })),
+		});
+		const anthropic = onlineEndpoint(spec('anthropic'), 'sk-ant');
+		const openaiEndpoint = onlineEndpoint(spec('openai'), 'sk');
+		assert.deepStrictEqual({
+			openai: openai.map(e => e.name),
+			anthropic: [anthropic.kind, anthropic.baseUrl, anthropic.online],
+			openaiEndpoint: [openaiEndpoint.kind, openaiEndpoint.baseUrl, openaiEndpoint.online],
+			headers: [authHeaders(spec('anthropic'), 'a'), authHeaders(spec('openai'), 'o')],
+			keyed: ONLINE_PROVIDERS.filter(p => p.paid).map(p => [p.id, p.keyless]),
+		}, {
+			openai: ['chatgpt-4o-latest', 'gpt-4-0613', 'gpt-4.1-mini', 'gpt-4o-2024-05-13', 'gpt-5', 'o3', 'o4-mini'],
+			anthropic: ['anthropic', 'https://api.anthropic.com', { providerId: 'anthropic', minIntervalMs: 0, keyless: false, paid: true }],
+			openaiEndpoint: ['openai-compatible', 'https://api.openai.com', { providerId: 'openai', minIntervalMs: 0, keyless: false, paid: true }],
+			headers: [{ 'x-api-key': 'a', 'anthropic-version': '2023-06-01' }, { 'Authorization': 'Bearer o' }],
+			keyed: [['anthropic', false], ['openai', false]],
 		});
 	});
 

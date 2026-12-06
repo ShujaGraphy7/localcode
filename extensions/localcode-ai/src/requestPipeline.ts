@@ -38,7 +38,7 @@ function messageChars(messages: readonly ChatMessage[]): number {
 }
 
 function kindOf(model: LocalModel): RequestKind {
-	return model.endpoint.online ? 'online' : model.endpoint.shared ? 'shared' : 'local';
+	return model.endpoint.online ? (model.endpoint.online.paid ? 'paid' : 'online') : model.endpoint.shared ? 'shared' : 'local';
 }
 
 /** Name of where `model` runs, as the user knows it. */
@@ -174,7 +174,7 @@ export class RequestPipeline {
 			offline,
 		};
 		this.stats.recordRequest(record);
-		if (config().get<boolean>('lowBandwidth.enabled', false) && kind === 'online') {
+		if (config().get<boolean>('lowBandwidth.enabled', false) && (kind === 'online' || kind === 'paid')) {
 			const today = this.stats.today();
 			const kb = (n: number) => (n / 1000).toFixed(1);
 			this.log.info(`Low-bandwidth mode: ${model.name} used ${kb(record.bytesSent)} KB sent, ${kb(record.bytesReceived)} KB received; ${((today.bytesSent + today.bytesReceived) / 1_000_000).toFixed(2)} MB today`);

@@ -23,6 +23,7 @@ suite('LocalCode - savings meter', () => {
 			days: 45,
 			months: 2,
 			requests: 400,
+			paidRequests: 0,
 			percent: { local: 75, shared: 5, online: 20, offline: 10 },
 			promptTokens: 4_000_000,
 			completionTokens: 500_000,
@@ -35,6 +36,20 @@ suite('LocalCode - savings meter', () => {
 	test('first day counts as one day and one month; heavy use is priced by tokens', () => {
 		const estimate = estimateSavings({ firstUse: now - 1000, requests: { local: 1, shared: 0, online: 0 }, offlineRequests: 0, promptTokens: 10_000_000, completionTokens: 1_000_000 }, now);
 		assert.deepStrictEqual([estimate.days, estimate.months, estimate.apiCost, estimate.saved], [1, 1, 45, 45]);
+	});
+
+	test('requests on your own API keys count as requests but not as savings', () => {
+		const estimate = estimateSavings({
+			firstUse: now - 45 * DAY,
+			requests: { local: 60, shared: 0, online: 20, paid: 20 },
+			offlineRequests: 0,
+			promptTokens: 10_000_000,
+			completionTokens: 1_000_000,
+		}, now);
+		const allPaid = estimateSavings({ firstUse: now - 45 * DAY, requests: { local: 0, shared: 0, online: 0, paid: 5 }, offlineRequests: 0, promptTokens: 1_000_000, completionTokens: 100_000 }, now);
+		assert.deepStrictEqual(
+			{ requests: estimate.requests, paid: estimate.paidRequests, tokens: [estimate.promptTokens, estimate.completionTokens], apiCost: estimate.apiCost, allPaid: [allPaid.apiCost, allPaid.subscriptionCost, allPaid.saved] },
+			{ requests: 100, paid: 20, tokens: [8_000_000, 800_000], apiCost: 36, allPaid: [0, 0, 0] });
 	});
 
 	test('money formatting', () => {

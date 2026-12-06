@@ -33,10 +33,11 @@ When LocalCode opens for the first time, the **setup guide** opens over the wind
 1. **Welcome and language.** Choose the language for AI explanations: English, Urdu, Hindi, Bengali, Arabic, Spanish and more. Code stays in English.
 2. **Theme.** Pick LocalCode Dark or another theme; it changes as you click, so you can compare.
 3. **AI models.** Turn free online models on (your prompts and shared code are then sent to the free providers; the guide shows exactly what that means) or keep everything local. Install a recommended model for your computer and watch the download right in the guide. If Ollama isn't running yet, the guide links to the download and checks again.
-4. **Your computer.** Battery and heat mode (**Auto** is recommended), and, if you use online models, low-bandwidth mode with an optional daily data limit.
-5. **How you want help.** **Normal** answers, or **Learn mode**, which gives hints instead of finished code ([Learn mode](learn-mode.md)).
-6. **Classroom sharing (optional).** Share this computer's models and get a join code, or join a computer nearby ([Classroom sharing](classroom.md)).
-7. **Shortcuts.** The keys worth knowing: `Cmd/Ctrl+L` chat, `Cmd/Ctrl+I` agent, `Cmd/Ctrl+K` inline edit, `Tab` autocomplete, and `/` commands. **Finish** opens the chat.
+4. **Your AI accounts (optional).** Connect Claude Code or Codex (official extensions; sign in with your Claude or ChatGPT account inside them), or add your own Anthropic or OpenAI API key ([AI accounts](ai-accounts.md)).
+5. **Your computer.** Battery and heat mode (**Auto** is recommended), and, if you use online models, low-bandwidth mode with an optional daily data limit.
+6. **How you want help.** **Normal** answers, or **Learn mode**, which gives hints instead of finished code ([Learn mode](learn-mode.md)).
+7. **Classroom sharing (optional).** Share this computer's models and get a join code, or join a computer nearby ([Classroom sharing](classroom.md)).
+8. **Shortcuts.** The keys worth knowing: `Cmd/Ctrl+L` chat, `Cmd/Ctrl+I` agent, `Cmd/Ctrl+K` inline edit, `Tab` autocomplete, and `/` commands. **Finish** opens the chat.
 
 Choices are saved as you make them, so closing the guide early keeps what you picked. Change anything later in Settings (search for `localcode`).
 

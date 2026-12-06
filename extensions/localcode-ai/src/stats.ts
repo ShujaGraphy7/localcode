@@ -7,7 +7,8 @@ import * as vscode from 'vscode';
 import { addDailyUsage, rollDaily } from './models/bandwidth';
 
 /** Where a request was answered. */
-export type RequestKind = 'local' | 'shared' | 'online';
+/** Where a request was answered; `paid` is an online model on the user's own API key. */
+export type RequestKind = 'local' | 'shared' | 'online' | 'paid';
 
 /** One answered AI request. */
 export interface UsageRecord {
@@ -65,7 +66,7 @@ function normalizeConcept(name: string): string {
 }
 
 function emptyTotals(now: number): UsageTotals {
-	return { firstUse: now, requests: { local: 0, shared: 0, online: 0 }, offlineRequests: 0, promptTokens: 0, completionTokens: 0 };
+	return { firstUse: now, requests: { local: 0, shared: 0, online: 0, paid: 0 }, offlineRequests: 0, promptTokens: 0, completionTokens: 0 };
 }
 
 /** Usage counters kept in global state. They never leave this computer. */
@@ -96,7 +97,7 @@ export class StatsStore implements vscode.Disposable {
 	}
 
 	/**
-	 * Counts an answered request. Totals are kept only while the savings meter is on; online
+	 * Counts an answered request. Totals are kept only while the savings meter is on; online and paid
 	 * traffic is always counted for today, because the daily data limit depends on it.
 	 */
 	recordRequest(record: UsageRecord): void {
@@ -105,14 +106,14 @@ export class StatsStore implements vscode.Disposable {
 			const t = this.storedTotals ?? emptyTotals(now);
 			this.storedTotals = {
 				firstUse: t.firstUse,
-				requests: { ...t.requests, [record.kind]: t.requests[record.kind] + (record.newTurn ? 1 : 0) },
+				requests: { ...t.requests, [record.kind]: (t.requests[record.kind] ?? 0) + (record.newTurn ? 1 : 0) },
 				offlineRequests: t.offlineRequests + (record.offline && record.newTurn ? 1 : 0),
 				promptTokens: t.promptTokens + record.promptTokens,
 				completionTokens: t.completionTokens + record.completionTokens,
 			};
 			this.dirty.add(TOTALS_KEY);
 		}
-		if (record.kind === 'online') {
+		if (record.kind === 'online' || record.kind === 'paid') {
 			this.daily = addDailyUsage(this.daily, new Date(now), record.bytesSent, record.bytesReceived);
 			this.dirty.add(DAILY_KEY);
 		}

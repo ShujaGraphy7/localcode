@@ -19,11 +19,17 @@ export interface AutoDeps {
 	readonly shared: SharedModelService;
 }
 
-type Section = 'local' | 'online';
+/** Quick pick sections: local and shared, free online, and paid (the user's own API keys). */
+type Section = 'local' | 'online' | 'paid';
 
 interface ModelItem extends vscode.QuickPickItem {
 	readonly section: Section;
 	readonly modelName: string;
+}
+
+/** True for online models on the user's own paid API key. */
+function isPaid(m: LocalModel): boolean {
+	return m.endpoint.online?.paid === true;
 }
 
 /** Local chat-capable models plus shared ones (they count as local). */
@@ -32,15 +38,15 @@ function localAndShared(deps: AutoDeps): LocalModel[] {
 }
 
 /**
- * One item per pool key: a model on this computer (or online) by name, and each shared copy
- * separately (`name @ host`). The description lists where it runs and its size.
+ * One item per pool key: a model on this computer (or free online) by name, each shared copy
+ * separately (`name @ host`), and each paid model by provider (`providerId:name`). The description lists where it runs and its size. `chosen` is what
+ * the pool currently selects (paid models only when named explicitly).
  */
-function itemsFor(section: Section, models: readonly LocalModel[], pool: readonly string[]): ModelItem[] {
+function itemsFor(section: Section, models: readonly LocalModel[], chosen: ReadonlySet<string>): ModelItem[] {
 	const byKey = new Map<string, LocalModel[]>();
 	for (const m of models) {
 		byKey.set(poolKey(m), [...(byKey.get(poolKey(m)) ?? []), m]);
 	}
-	const chosen = new Set(filterPool(models, pool).map(poolKey));
 	return [...byKey].map(([key, group]) => ({
 		label: group[0].name,
 		description: [...new Set(group.map(where))].join(', '),
@@ -64,10 +70,13 @@ function countNames(models: readonly LocalModel[], pool: readonly string[]): num
 export async function chooseAutoModels(deps: AutoDeps): Promise<void> {
 	const pools = readAutoPools();
 	const locals = localAndShared(deps);
-	const online = deps.online.enabled ? deps.online.models : [];
-	const localItems = itemsFor('local', locals, pools.localPool);
-	const onlineItems = itemsFor('online', online, pools.onlinePool);
-	if (!localItems.length && !onlineItems.length) {
+	const online = deps.online.models;
+	const chosenOnline = new Set(filterPool(online, pools.onlinePool).map(poolKey));
+	const localItems = itemsFor('local', locals, new Set(filterPool(locals, pools.localPool).map(poolKey)));
+	const onlineItems = itemsFor('online', online.filter(m => !isPaid(m)), chosenOnline);
+	// Paid models stay unticked until the user ticks them, even when the pool is empty.
+	const paidItems = itemsFor('paid', online.filter(isPaid), chosenOnline);
+	if (!localItems.length && !onlineItems.length && !paidItems.length) {
 		vscode.window.showInformationMessage(vscode.l10n.t('No models found yet. Start Ollama or LM Studio, or enable free online models, then choose the models Auto uses.'));
 		return;
 	}
@@ -79,12 +88,17 @@ export async function chooseAutoModels(deps: AutoDeps): Promise<void> {
 	if (onlineItems.length) {
 		items.push({ label: vscode.l10n.t('Free Online Models'), kind: vscode.QuickPickItemKind.Separator }, ...onlineItems);
 	}
+	if (paidItems.length) {
+		items.push({ label: vscode.l10n.t('Your API Keys (Paid)'), kind: vscode.QuickPickItemKind.Separator }, ...paidItems);
+	}
 	const usesAll = (localItems.length > 0 && !pools.localPool.length) || (onlineItems.length > 0 && !pools.onlinePool.length);
 
 	const selected = await vscode.window.showQuickPick(items, {
 		title: vscode.l10n.t('Choose Auto Models'),
 		placeHolder: usesAll
-			? vscode.l10n.t('Select the models Auto may use. All models are used until you narrow them down.')
+			? paidItems.length
+				? vscode.l10n.t('Select the models Auto may use. All free models are used until you narrow them down; paid models only when ticked.')
+				: vscode.l10n.t('Select the models Auto may use. All models are used until you narrow them down.')
 			: vscode.l10n.t('Select the models Auto may use'),
 		canPickMany: true,
 		matchOnDescription: true,
@@ -93,23 +107,33 @@ export async function chooseAutoModels(deps: AutoDeps): Promise<void> {
 		return;
 	}
 	const picked = selected.filter((i): i is ModelItem => 'section' in i);
+	const pickedIn = (section: Section) => picked.filter(i => i.section === section).map(i => i.modelName);
 	const cfg = vscode.workspace.getConfiguration('localcode');
-	const write = async (section: Section, sectionItems: readonly ModelItem[], key: string): Promise<readonly string[]> => {
-		if (!sectionItems.length) {
-			return section === 'local' ? pools.localPool : pools.onlinePool;
-		}
-		const names = picked.filter(i => i.section === section).map(i => i.modelName);
-		// All (or none) selected: store [] so models installed later join automatically.
-		const value = names.length === sectionItems.length || names.length === 0 ? [] : names;
-		await cfg.update(key, value, vscode.ConfigurationTarget.Global);
-		return value;
-	};
-	const localPool = await write('local', localItems, 'auto.localModels');
-	const onlinePool = await write('online', onlineItems, 'auto.onlineModels');
+	// All (or none) selected: [] so models installed later join automatically.
+	const poolOf = (names: readonly string[], sectionItems: readonly ModelItem[]): readonly string[] =>
+		names.length === sectionItems.length || names.length === 0 ? [] : names;
+
+	let localPool = pools.localPool;
+	if (localItems.length) {
+		localPool = poolOf(pickedIn('local'), localItems);
+		await cfg.update('auto.localModels', localPool, vscode.ConfigurationTarget.Global);
+	}
+	let onlinePool = pools.onlinePool;
+	if (onlineItems.length || paidItems.length) {
+		const paid = pickedIn('paid');
+		const paidKeys = new Set(paidItems.map(i => i.modelName));
+		// Explicit free names, or [] for all free models. When the free models are off (not listed),
+		// keep their earlier choice.
+		const free = onlineItems.length ? poolOf(pickedIn('online'), onlineItems) : pools.onlinePool.filter(n => !paidKeys.has(n));
+		// [] means all free models, so once a paid model is ticked the pool must be an explicit
+		// list: the chosen free models (all listed ones when there was no narrower choice), then the paid ones.
+		onlinePool = !paid.length ? free : [...(free.length ? free : onlineItems.map(i => i.modelName)), ...paid];
+		await cfg.update('auto.onlineModels', onlinePool, vscode.ConfigurationTarget.Global);
+	}
 
 	const localCount = countNames(locals, localPool);
 	const onlineCount = countNames(online, onlinePool);
-	vscode.window.showInformationMessage(online.length
+	vscode.window.showInformationMessage(onlineCount
 		? vscode.l10n.t('Auto uses {0} local and {1} online models.', localCount, onlineCount)
 		: vscode.l10n.t('Auto uses {0} local models.', localCount));
 }
@@ -122,15 +146,16 @@ interface ModeItem extends vscode.QuickPickItem {
 export async function switchAutoMode(deps: AutoDeps): Promise<void> {
 	const pools = readAutoPools();
 	const locals = localAndShared(deps);
-	const online = deps.online.enabled ? deps.online.models : [];
+	const online = deps.online.models;
 	const localCount = countNames(locals, pools.localPool);
+	// Paid models count only when chosen, so a paid key alone does not offer Auto (Online).
 	const onlineCount = countNames(online, pools.onlinePool);
 
 	const items: ModeItem[] = [];
-	if (locals.length || online.length) {
+	if (locals.length || onlineCount) {
 		items.push({
 			label: vscode.l10n.t('Auto'),
-			description: online.length ? vscode.l10n.t('{0} local and {1} online models', localCount, onlineCount) : vscode.l10n.t('{0} local models', localCount),
+			description: onlineCount ? vscode.l10n.t('{0} local and {1} online models', localCount, onlineCount) : vscode.l10n.t('{0} local models', localCount),
 			detail: vscode.l10n.t('Best quality: local, shared and online models, with fallback when one is busy or offline.'),
 			autoId: AUTO_MODEL_ID,
 		});
@@ -143,11 +168,11 @@ export async function switchAutoMode(deps: AutoDeps): Promise<void> {
 			autoId: AUTO_LOCAL_ID,
 		});
 	}
-	if (online.length) {
+	if (onlineCount) {
 		items.push({
 			label: vscode.l10n.t('Auto (Online)'),
 			description: vscode.l10n.t('{0} online models', onlineCount),
-			detail: vscode.l10n.t('Only free online models. Needs the internet.'),
+			detail: vscode.l10n.t('Only online models: the free ones, and paid ones you chose. Needs the internet.'),
 			autoId: AUTO_ONLINE_ID,
 		});
 	}

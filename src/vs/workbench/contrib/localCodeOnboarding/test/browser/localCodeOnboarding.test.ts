@@ -18,7 +18,7 @@ import { IWorkbenchThemeService } from '../../../../services/themes/common/workb
 import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
 import { LocalCodeOnboardingModal } from '../../browser/localCodeOnboardingModal.js';
 import { LocalCodeOnboardingService } from '../../browser/localCodeOnboardingService.js';
-import { DEFAULT_ONBOARDING_SETTINGS, IDidCloseOnboardingArgs, IInstallOutcome, IInstallStatus, IJoinResult, IJoinTarget, ILocalCodeOnboardingBackend, IOnboardingState, ISettingsPatch, IStartSharingResult, LOCAL_CODE_ONBOARDING_SHOWN_KEY } from '../../common/localCodeOnboarding.js';
+import { DEFAULT_ONBOARDING_SETTINGS, IApiKeyProvider, IConnectExtensionKind, IConnectExtensionResult, IDidCloseOnboardingArgs, IInstallOutcome, IInstallStatus, IJoinResult, IJoinTarget, ILocalCodeOnboardingBackend, IOnboardingState, ISetApiKeyOutcome, ISettingsPatch, IStartSharingResult, LOCAL_CODE_ONBOARDING_SHOWN_KEY } from '../../common/localCodeOnboarding.js';
 
 function createState(overrides: Partial<IOnboardingState> = {}): IOnboardingState {
 	return {
@@ -35,6 +35,7 @@ function createState(overrides: Partial<IOnboardingState> = {}): IOnboardingStat
 		sharing: { sharing: false, joinedHosts: [] },
 		nearbyHosts: [],
 		install: { state: 'idle' },
+		accounts: { claudeCode: false, codex: false, anthropicKey: false, openaiKey: false },
 		...overrides,
 	};
 }
@@ -48,6 +49,8 @@ class FakeBackend implements ILocalCodeOnboardingBackend {
 	saveSettings = true;
 	joinResult: IJoinResult = { kind: 'wrongCode' };
 	getStateCalls = 0;
+	setApiKeyResult: ISetApiKeyOutcome = { kind: 'ok' };
+	connectResult: IConnectExtensionResult = { ok: true };
 
 	constructor(private readonly state: IOnboardingState | undefined) { }
 
@@ -59,6 +62,20 @@ class FakeBackend implements ILocalCodeOnboardingBackend {
 	async startSharing(): Promise<IStartSharingResult> { return { ok: true, joinCode: 'K7P4QD', modelCount: 1 }; }
 	async stopSharing(): Promise<void> { }
 	async joinShared(target: IJoinTarget, code: string): Promise<IJoinResult> { this.calls.push({ joinShared: target, code }); return this.joinResult; }
+	async connectExtension(kind: IConnectExtensionKind): Promise<IConnectExtensionResult> {
+		this.calls.push({ connectExtension: kind });
+		if (this.connectResult.ok && this.state?.accounts) {
+			this.state.accounts = { ...this.state.accounts, claudeCode: this.state.accounts.claudeCode || kind === 'claude-code', codex: this.state.accounts.codex || kind === 'codex' };
+		}
+		return this.connectResult;
+	}
+	async setApiKey(provider: IApiKeyProvider, key: string): Promise<ISetApiKeyOutcome> {
+		this.calls.push({ setApiKey: provider, key });
+		if (this.setApiKeyResult.kind !== 'rejected' && this.setApiKeyResult.kind !== 'failed' && this.state?.accounts) {
+			this.state.accounts = { ...this.state.accounts, [provider === 'anthropic' ? 'anthropicKey' : 'openaiKey']: true };
+		}
+		return this.setApiKeyResult;
+	}
 	async didClose(args: IDidCloseOnboardingArgs): Promise<void> { this.calls.push({ didClose: args }); }
 }
 
@@ -103,16 +120,16 @@ suite('LocalCode onboarding', () => {
 		await timeout(0);
 		const visited: (string | undefined)[] = [];
 		const labels: (string | null | undefined)[] = [];
-		for (let i = 0; i < 7; i++) {
+		for (let i = 0; i < 8; i++) {
 			visited.push(stepId(container));
 			labels.push(query(container, '.lco-step-label')?.textContent);
 			next(container);
 		}
 		await timeout(0);
-		assert.deepStrictEqual({ visited, first: labels[0], last: labels[6], closed: !query(container, '.lco-overlay'), commands, calls: backend.calls }, {
-			visited: ['welcome', 'theme', 'models', 'computer', 'help', 'sharing', 'finish'],
-			first: 'Step 1 of 7',
-			last: 'Step 7 of 7',
+		assert.deepStrictEqual({ visited, first: labels[0], last: labels[7], closed: !query(container, '.lco-overlay'), commands, calls: backend.calls }, {
+			visited: ['welcome', 'theme', 'models', 'accounts', 'computer', 'help', 'sharing', 'finish'],
+			first: 'Step 1 of 8',
+			last: 'Step 8 of 8',
 			closed: true,
 			commands: ['workbench.action.chat.open'],
 			calls: [{ didClose: { completed: true, installedModel: false } }],
@@ -124,7 +141,7 @@ suite('LocalCode onboarding', () => {
 		for (const onlineEnabled of [false, true]) {
 			const { container, backend, open } = setup(createState({ settings: { ...DEFAULT_ONBOARDING_SETTINGS, onlineEnabled } }));
 			const modal = open();
-			await goTo(container, 3);
+			await goTo(container, 4);
 			const before = { switch: !!query(container, '.lco-bandwidth .lco-switch'), limit: !!query(container, '.lco-daily-limit') };
 			query(container, '.lco-bandwidth .lco-switch')?.click();
 			observed.push({ onlineEnabled, before, after: { limit: !!query(container, '.lco-daily-limit') }, calls: backend.calls });
@@ -160,7 +177,7 @@ suite('LocalCode onboarding', () => {
 	test('Escape closes the join form before the modal', async () => {
 		const { container, open } = setup();
 		open();
-		await goTo(container, 5);
+		await goTo(container, 6);
 		query(container, '.lco-choice-card[data-value="join"]')!.click();
 		const formOpen = !!query(container, '.lco-code-input');
 		keydown(query(container, '.lco-code-input')!, 'Escape', 27);
@@ -252,7 +269,7 @@ suite('LocalCode onboarding', () => {
 		const host = { id: 'h1', name: 'Teacher', address: '192.168.1.20', port: 47610, models: 2, busy: 0, max: 4 };
 		const { container, backend, open } = setup(createState({ nearbyHosts: [host] }));
 		open();
-		await goTo(container, 5);
+		await goTo(container, 6);
 		query(container, '.lco-choice-card[data-value="join"]')!.click();
 		query(container, '.lco-segment[data-value="h1"]')!.click();
 		const label = query(container, '.lco-segment[data-value="h1"]')?.textContent;
@@ -279,6 +296,90 @@ suite('LocalCode onboarding', () => {
 		});
 	});
 
+	test('Install and Open installs an official extension and shows its new status', async () => {
+		const { container, backend, open } = setup();
+		open();
+		await goTo(container, 3);
+		const card = () => query(container, '.lco-account-card[data-kind="claude-code"]')!;
+		const before = { status: card().querySelector('.lco-not-installed')?.textContent, button: card().querySelector('.lco-btn')?.textContent };
+		card().querySelector<HTMLElement>('.lco-btn')!.click();
+		const busy = { text: card().querySelector('.lco-busy')?.textContent, disabled: [...container.querySelectorAll('.lco-account-card .lco-btn')].map(button => button.getAttribute('aria-disabled')) };
+		await timeout(0);
+		await timeout(0);
+		assert.deepStrictEqual({
+			before,
+			busy,
+			after: { status: card().querySelector('.lco-installed')?.textContent, button: card().querySelector('.lco-btn')?.textContent, message: card().querySelector('.lco-message')?.textContent, busy: !!card().querySelector('.lco-busy') },
+			calls: backend.calls,
+		}, {
+			before: { status: 'Not Installed', button: 'Install and Open' },
+			busy: { text: 'Installing…', disabled: ['true', 'true'] },
+			after: { status: 'Installed', button: 'Open', message: 'Claude Code is ready. Sign in inside it to start.', busy: false },
+			calls: [{ connectExtension: 'claude-code' }],
+		});
+	});
+
+	test('an install still running shows its message and refreshes the state on return and Check Again', async () => {
+		const observed = [];
+		for (const result of [{ ok: false, pending: true }, { ok: false, message: 'Still installing…' }]) {
+			const { container, backend, open } = setup();
+			open();
+			await goTo(container, 3);
+			backend.connectResult = result;
+			const card = () => query(container, '.lco-account-card[data-kind="codex"]')!;
+			card().querySelector<HTMLElement>('.lco-btn')!.click();
+			await timeout(0);
+			await timeout(0);
+			const message = card().querySelector('.lco-message')?.textContent;
+			const afterConnect = backend.getStateCalls;
+			query(container, '.lco-footer-right .lco-btn-secondary')!.click();
+			next(container);
+			await timeout(0);
+			const afterReturn = backend.getStateCalls;
+			card().querySelector<HTMLElement>('.lco-account-check-again')!.click();
+			await timeout(0);
+			observed.push({ message, button: card().querySelector('.lco-account-button')?.textContent, refreshedOnReturn: afterReturn > afterConnect, refreshedOnCheckAgain: backend.getStateCalls > afterReturn });
+		}
+		assert.deepStrictEqual(observed, [
+			{ message: 'Still installing. It will appear in the side bar when the download finishes.', button: 'Install and Open', refreshedOnReturn: true, refreshedOnCheckAgain: true },
+			{ message: 'Still installing…', button: 'Install and Open', refreshedOnReturn: true, refreshedOnCheckAgain: true },
+		]);
+	});
+
+	test('saving an API key sends it, clears the input and shows the result', async () => {
+		const observed = [];
+		for (const result of [{ kind: 'ok' as const }, { kind: 'rejected' as const }]) {
+			const { container, backend, open } = setup();
+			const modal = open();
+			await goTo(container, 3);
+			backend.setApiKeyResult = result;
+			const row = () => query(container, '.lco-key-row[data-provider="anthropic"]')!;
+			const input = row().querySelector<HTMLInputElement>('.lco-key-input')!;
+			const attributes = { type: input.type, autocomplete: input.autocomplete, spellcheck: input.spellcheck };
+			input.value = ' sk-ant-test ';
+			input.dispatchEvent(new Event('input'));
+			keydown(input, 'Enter', 13);
+			keydown(row().querySelector<HTMLInputElement>('.lco-key-input')!, 'Enter', 13); // ignored while saving
+			await timeout(0);
+			await timeout(0);
+			const after = row().querySelector<HTMLInputElement>('.lco-key-input')!;
+			observed.push({
+				attributes,
+				value: after.value,
+				placeholder: after.placeholder,
+				saved: !!row().querySelector('.lco-key-saved'),
+				message: row().querySelector('.lco-message')?.textContent,
+				calls: backend.calls,
+			});
+			modal.close(false);
+		}
+		const attributes = { type: 'password', autocomplete: 'off', spellcheck: false };
+		assert.deepStrictEqual(observed, [
+			{ attributes, value: '', placeholder: 'Saved. Enter a new key to replace it', saved: true, message: 'Key saved and checked', calls: [{ setApiKey: 'anthropic', key: 'sk-ant-test' }, { didClose: { completed: false, installedModel: false } }] },
+			{ attributes, value: '', placeholder: 'Paste your Anthropic API key', saved: false, message: 'The key was rejected', calls: [{ setApiKey: 'anthropic', key: 'sk-ant-test' }, { didClose: { completed: false, installedModel: false } }] },
+		]);
+	});
+
 	test('extension-backed steps show unavailable and Ollama-missing states', async () => {
 		const observed = [];
 		for (const state of ['unavailable' as const, createState({ ollamaRunning: false })]) {
@@ -296,5 +397,17 @@ suite('LocalCode onboarding', () => {
 			{ unavailable: true, ollamaMissing: false, installEnabled: 0 },
 			{ unavailable: false, ollamaMissing: true, installEnabled: 0 },
 		]);
+	});
+
+	test('the accounts step shows the unavailable state without the extension', async () => {
+		const { container, backend, open } = setup('unavailable');
+		const modal = open();
+		await goTo(container, 3);
+		const observed = { step: stepId(container), unavailable: !!query(container, '.lco-unavailable'), cards: container.querySelectorAll('.lco-account-card').length, keys: container.querySelectorAll('.lco-key-input').length };
+		modal.close(false);
+		assert.deepStrictEqual({ observed, calls: backend.calls }, {
+			observed: { step: 'accounts', unavailable: true, cards: 0, keys: 0 },
+			calls: [{ didClose: { completed: false, installedModel: false } }],
+		});
 	});
 });

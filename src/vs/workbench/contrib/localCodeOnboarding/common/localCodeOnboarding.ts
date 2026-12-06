@@ -24,7 +24,34 @@ export interface IOnboardingState {
 	sharing: { sharing: boolean; joinCode?: string; joinedHosts: { id: string; name: string }[] };
 	nearbyHosts: IOnboardingNearbyHost[];
 	install: IInstallStatus;
+	/** Missing when an older extension answers. */
+	accounts?: IOnboardingAccounts;
 }
+
+/** Which LocalCode connections exist: the official extensions installed, and paid API keys saved. */
+export interface IOnboardingAccounts { claudeCode: boolean; codex: boolean; anthropicKey: boolean; openaiKey: boolean }
+
+/** The official extension to connect: Anthropic's Claude Code or OpenAI's Codex. */
+export type IConnectExtensionKind = 'claude-code' | 'codex';
+
+/**
+ * Result of installing (if needed) and opening an official extension. `message` is the
+ * extension's own text for the user. `pending` is set by the core, never by the extension, when
+ * its own wait ended first: the install may still finish.
+ */
+export interface IConnectExtensionResult { ok: boolean; message?: string; pending?: boolean }
+
+/** A paid provider whose API key the user can save. */
+export type IApiKeyProvider = 'anthropic' | 'openai';
+
+/** Result of saving an API key: checked with the provider (`ok`), refused, or saved but not checkable now. */
+export interface ISetApiKeyResult { kind: 'ok' | 'rejected' | 'unverified' }
+
+/**
+ * How saving an API key from the onboarding ended (core only): the extension's result, or
+ * `failed` when the extension did not answer usefully and the key was most likely not saved.
+ */
+export type ISetApiKeyOutcome = ISetApiKeyResult | { kind: 'failed' };
 
 /** The `localcode.*` settings the onboarding changes. */
 export interface IOnboardingSettings { explanationLanguage: string; onlineEnabled: boolean; powerSaving: 'auto' | 'on' | 'off'; lowBandwidthEnabled: boolean; dailyLimitMB: number; learnMode: boolean }
@@ -77,6 +104,8 @@ export const enum LocalCodeOnboardingCommands {
 	StopSharing = 'localcode.onboarding.stopSharing',
 	JoinShared = 'localcode.onboarding.joinShared',
 	DidClose = 'localcode.onboarding.didClose',
+	ConnectExtension = 'localcode.onboarding.connectExtension',
+	SetApiKey = 'localcode.onboarding.setApiKey',
 }
 
 /** APPLICATION storage key, set when the onboarding first opens. */
@@ -115,5 +144,9 @@ export interface ILocalCodeOnboardingBackend {
 	startSharing(): Promise<IStartSharingResult>;
 	stopSharing(): Promise<void>;
 	joinShared(target: IJoinTarget, code: string): Promise<IJoinResult>;
+	/** Installs (if needed) and opens an official extension. Resolves when that has finished. */
+	connectExtension(kind: IConnectExtensionKind): Promise<IConnectExtensionResult>;
+	/** Saves (and checks) a paid API key. The key is never logged. */
+	setApiKey(provider: IApiKeyProvider, key: string): Promise<ISetApiKeyOutcome>;
 	didClose(args: IDidCloseOnboardingArgs): Promise<void>;
 }

@@ -5,7 +5,8 @@
 
 import * as vscode from 'vscode';
 import { LocalModel } from './models/localModels';
-import { ONLINE_PROVIDERS, OnlineCatalogEntry, OnlineProviderSpec, effectiveProvider, onlineEndpoint, toOnlineModels } from './models/online';
+import { ModelRegistry } from './models/modelDiscovery';
+import { ONLINE_PROVIDERS, OnlineCatalogEntry, OnlineProviderSpec, authHeaders, effectiveProvider, onlineEndpoint, toOnlineModels } from './models/online';
 
 /** Catalogs change rarely: refresh each provider's list at most once a day. */
 const CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -24,6 +25,9 @@ interface CachedCatalog {
  * sent anywhere while it is off. Catalogs are cached in global state and refreshed in the
  * background at most daily (with ETags, so an unchanged list costs a few hundred bytes); keyed
  * providers are only contacted once their free key has been added.
+ *
+ * Paid providers (the user's own Anthropic or OpenAI key) are separate from that switch: their
+ * models are listed whenever a key is saved, whether or not the free online models are on.
  */
 export class OnlineModelService implements vscode.Disposable {
 	private readonly disposables: vscode.Disposable[] = [];
@@ -35,6 +39,8 @@ export class OnlineModelService implements vscode.Disposable {
 	private readonly cooldown = new Map<string, number>();
 	private refreshing: Promise<void> | undefined;
 	private startupTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Lists models for providers that have no JSON catalog (Anthropic, through its provider). */
+	private readonly registry = new ModelRegistry(fetch);
 
 	constructor(private readonly context: vscode.ExtensionContext, private readonly log: vscode.LogOutputChannel) {
 		this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => {
@@ -48,12 +54,14 @@ export class OnlineModelService implements vscode.Disposable {
 		this.startupTimer = setTimeout(() => this.refresh(false), STARTUP_DELAY_MS);
 	}
 
+	/** The free online models switch; paid providers do not depend on it. */
 	get enabled(): boolean {
 		return vscode.workspace.getConfiguration('localcode').get<boolean>('online.enabled', false);
 	}
 
+	/** Free online models while they are on, plus the models of paid providers that have a key. */
 	get models(): readonly LocalModel[] {
-		return this.enabled ? this._models : [];
+		return this.enabled ? this._models : this._models.filter(m => m.endpoint.online?.paid);
 	}
 
 	get cooldowns(): ReadonlyMap<string, number> {
@@ -111,15 +119,17 @@ export class OnlineModelService implements vscode.Disposable {
 
 	private async doRefresh(force: boolean, cacheOnly: boolean): Promise<void> {
 		const models: LocalModel[] = [];
-		if (this.enabled) {
-			for (const spec of this.providers()) {
-				const key = await this.getKey(spec.id);
-				if (!spec.keyless && !key) {
-					continue; // keyed provider without a key: never contacted
-				}
-				const entries = await this.catalog(spec, key, force, cacheOnly);
-				models.push(...toOnlineModels(onlineEndpoint(spec, key), entries));
+		const enabled = this.enabled;
+		for (const spec of this.providers()) {
+			if (!enabled && !spec.paid) {
+				continue; // free online models are off: nothing is sent
 			}
+			const key = await this.getKey(spec.id);
+			if (!spec.keyless && !key) {
+				continue; // keyed provider without a key: never contacted
+			}
+			const entries = await this.catalog(spec, key, force, cacheOnly);
+			models.push(...toOnlineModels(onlineEndpoint(spec, key), entries));
 		}
 		const before = this._models.map(m => m.id).join('|');
 		this._models = models;
@@ -138,11 +148,11 @@ export class OnlineModelService implements vscode.Disposable {
 		if (cacheOnly || (fresh && !force)) {
 			return cached?.entries ?? [];
 		}
+		if (effective.kind === 'anthropic') {
+			return this.providerCatalog(spec, key, cacheKey, cached);
+		}
 		try {
-			const headers: Record<string, string> = { 'Accept': 'application/json' };
-			if (key) {
-				headers['Authorization'] = `Bearer ${key}`;
-			}
+			const headers: Record<string, string> = { 'Accept': 'application/json', ...(key ? authHeaders(spec, key) : {}) };
 			if (cached?.etag) {
 				headers['If-None-Match'] = cached.etag;
 			}
@@ -157,12 +167,30 @@ export class OnlineModelService implements vscode.Disposable {
 			}
 			const entries = effective.parseCatalog(await res.json());
 			await this.context.globalState.update(cacheKey, { fetchedAt: Date.now(), etag: res.headers.get('etag') ?? undefined, entries } satisfies CachedCatalog);
-			this.log.info(`${spec.label}: ${entries.length} free model${entries.length === 1 ? '' : 's'}`);
+			this.log.info(`${spec.label}: ${entries.length} ${spec.paid ? '' : 'free '}model${entries.length === 1 ? '' : 's'}`);
 			return entries;
 		} catch (e) {
 			this.log.warn(`${spec.label}: could not refresh the model list (${e instanceof Error ? e.message : e})`);
 			return cached?.entries ?? [];
 		}
+	}
+
+	/** Models from the provider's own `listModels` (Anthropic), cached like the JSON catalogs. */
+	private async providerCatalog(spec: OnlineProviderSpec, key: string | undefined, cacheKey: string, cached: CachedCatalog | undefined): Promise<OnlineCatalogEntry[]> {
+		let models: readonly LocalModel[] = [];
+		try {
+			models = (await this.registry.discover([onlineEndpoint(spec, key)], AbortSignal.timeout(CATALOG_TIMEOUT_MS))).models;
+		} catch (e) {
+			this.log.warn(`${spec.label}: could not refresh the model list (${e instanceof Error ? e.message : e})`);
+		}
+		if (!models.length) {
+			this.log.warn(`${spec.label}: model list unavailable`);
+			return cached?.entries ?? [];
+		}
+		const entries: OnlineCatalogEntry[] = models.map(m => ({ name: m.name, contextLength: m.contextLength, ...(m.maxOutputTokens ? { maxOutputTokens: m.maxOutputTokens } : {}), toolCalling: m.toolCalling }));
+		await this.context.globalState.update(cacheKey, { fetchedAt: Date.now(), entries } satisfies CachedCatalog);
+		this.log.info(`${spec.label}: ${entries.length} model${entries.length === 1 ? '' : 's'}`);
+		return entries;
 	}
 
 	/** Checks a key against the provider before it is saved. */
@@ -171,7 +199,7 @@ export class OnlineModelService implements vscode.Disposable {
 			return 'unknown';
 		}
 		try {
-			const res = await fetch(spec.keyCheckUrl, { headers: { 'Authorization': `Bearer ${key}` }, signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS) });
+			const res = await fetch(spec.keyCheckUrl, { headers: authHeaders(spec, key), signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS) });
 			return res.ok ? 'ok' : res.status === 401 || res.status === 403 ? 'rejected' : 'unknown';
 		} catch {
 			return 'unknown';

@@ -749,6 +749,78 @@
 	text-transform: uppercase;
 }
 
+/* Accounts */
+.lco-account-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--vscode-spacing-size80);
+}
+
+.lco-account-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--vscode-spacing-size60);
+	padding: var(--vscode-spacing-size120) var(--vscode-spacing-size160);
+	border-radius: var(--vscode-cornerRadius-medium);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	background: var(--vscode-editorWidget-background);
+}
+
+.lco-account-header,
+.lco-key-header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size80);
+	width: 100%;
+}
+
+.lco-account-name,
+.lco-key-label {
+	font-size: var(--vscode-fontSize-body1);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+.lco-account-header .lco-installed,
+.lco-account-header .lco-not-installed {
+	margin-left: auto;
+}
+
+.lco-not-installed {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size40);
+	font-size: var(--vscode-fontSize-body2);
+	white-space: nowrap;
+	color: var(--vscode-descriptionForeground);
+}
+
+.lco-account-button {
+	margin-top: auto;
+}
+
+.lco-key-list,
+.lco-key-row {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size60);
+}
+
+.lco-key-list {
+	gap: var(--vscode-spacing-size120);
+}
+
+.lco-key-form {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lco-key-input {
+	font-family: var(--monaco-monospace-font);
+}
+
 /* Shortcuts */
 .lco-shortcuts {
 	display: flex;
@@ -790,7 +862,8 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.lco-choice-grid.lco-two-up {
+	.lco-choice-grid.lco-two-up,
+	.lco-account-grid {
 		grid-template-columns: 1fr;
 	}
 

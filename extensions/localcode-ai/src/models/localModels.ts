@@ -9,7 +9,7 @@
  * electron-main, and can be unit tested with a fake `fetch`.
  */
 
-export type ProviderKind = 'ollama' | 'openai-compatible';
+export type ProviderKind = 'ollama' | 'openai-compatible' | 'anthropic';
 
 export interface LocalEndpoint {
 	/** Stable id, e.g. `ollama@http://127.0.0.1:11434` */
@@ -41,6 +41,8 @@ export interface OnlineEndpointInfo {
 	readonly minIntervalMs: number;
 	/** True for providers that work without any account or key. */
 	readonly keyless: boolean;
+	/** True for paid providers that use the user's own API key (Anthropic, OpenAI); never free. */
+	readonly paid?: boolean;
 }
 
 export interface LocalModel {
@@ -55,6 +57,8 @@ export interface LocalModel {
 	readonly sizeBytes?: number;
 	/** Context window advertised by the server, when known (online catalogs report it). */
 	readonly contextLength?: number;
+	/** Largest output the model can produce in one reply, when the server reports it (Anthropic's model list does). */
+	readonly maxOutputTokens?: number;
 	/** False when the catalog says the model cannot call tools. Unknown (undefined) is treated as yes. */
 	readonly toolCalling?: boolean;
 }

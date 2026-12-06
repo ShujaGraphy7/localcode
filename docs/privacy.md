@@ -34,6 +34,11 @@ Before anything is sent to a free online model or a shared computer, Secret guar
 
 The savings meter and Learn-mode progress are stored only on your computer and are never sent anywhere. Turn the savings meter off with `localcode.savings.enabled`.
 
+## Claude Code, Codex and paid API keys
+
+- **Claude Code and Codex** are Anthropic's and OpenAI's own extensions. You sign in inside them; they send your code to their providers under their own terms, and LocalCode doesn't see your sign-in.
+- **Your Anthropic or OpenAI API key**: when you use those models in LocalCode chat, your prompt and the code included go to Anthropic or OpenAI under your account, after Secret guard removes secrets. Requests are billed to you.
+
 ## API keys
 
 Keys you add in **Manage Free AI Providers** are stored in your operating system's secure storage (macOS Keychain, Windows Credential Manager, Linux Secret Service), not in settings files. Remove them from the same screen.

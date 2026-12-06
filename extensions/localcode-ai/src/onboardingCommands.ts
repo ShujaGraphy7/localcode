@@ -4,9 +4,10 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
+import { AiAccounts } from './aiAccounts';
 import { LocalModelInstaller, installedOllamaModels, ollamaRunning, systemInfo } from './localInstaller';
 import { LocalModelService } from './modelService';
-import { IInstallOutcome, IInstallStatus, IJoinResult, IOnboardingState, ISettingsPatch, IStartSharingResult, ONBOARDING_SETTING_KEYS, buildOnboardingState, parseJoinTarget, validateSettingsPatch } from './models/onboarding';
+import { IConnectExtensionResult, IInstallOutcome, IInstallStatus, IJoinResult, IOnboardingState, ISetApiKeyResult, ISettingsPatch, IStartSharingResult, ONBOARDING_SETTING_KEYS, buildOnboardingState, normalizeApiKey, parseApiKeyProvider, parseConnectExtensionKind, parseJoinTarget, validateSettingsPatch } from './models/onboarding';
 import { OnlineModelService } from './onlineModels';
 import { SharedModelService } from './sharedModels';
 import { ShareHost } from './shareHost';
@@ -19,6 +20,7 @@ export interface OnboardingDeps {
 	readonly installer: LocalModelInstaller;
 	readonly shared: SharedModelService;
 	readonly shareHost: ShareHost;
+	readonly accounts: AiAccounts;
 	readonly log: vscode.LogOutputChannel;
 }
 
@@ -33,14 +35,14 @@ function config(): vscode.WorkspaceConfiguration {
  * calls. They show no UI of their own; the modal shows every choice and result.
  */
 export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposable {
-	const { context, service, online, installer, shared, shareHost, log } = deps;
+	const { context, service, online, installer, shared, shareHost, accounts, log } = deps;
 	let suggestedInstall = false;
 
 	const getState = async (options?: { refresh?: boolean }): Promise<IOnboardingState> => {
 		if (options?.refresh) {
 			await service.refresh();
 		}
-		const [running, installedModels] = await Promise.all([ollamaRunning(), installedOllamaModels()]);
+		const [running, installedModels, anthropicKey, openaiKey] = await Promise.all([ollamaRunning(), installedOllamaModels(), accounts.hasApiKey('anthropic'), accounts.hasApiKey('openai')]);
 		const cfg = config();
 		const settings: Record<string, unknown> = {};
 		for (const [key, setting] of Object.entries(ONBOARDING_SETTING_KEYS)) {
@@ -55,6 +57,7 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 			sharing: { sharing: shareHost.sharing, joinCode: shareHost.joinCode, joinedHosts: shared.joinedHosts },
 			nearbyHosts: shared.nearbyHosts,
 			install: installer.status(),
+			accounts: { claudeCode: accounts.isInstalled('claude-code'), codex: accounts.isInstalled('codex'), anthropicKey, openaiKey },
 		});
 	};
 
@@ -101,6 +104,30 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 		}
 	};
 
+	const connectExtension = async (kind: unknown): Promise<IConnectExtensionResult> => {
+		const parsed = parseConnectExtensionKind(kind);
+		if (!parsed) {
+			return { ok: false, message: 'Unknown extension.' };
+		}
+		// The onboarding asked for consent already.
+		return accounts.connect(parsed, { confirm: false });
+	};
+
+	const setApiKey = async (provider: unknown, key: unknown): Promise<ISetApiKeyResult> => {
+		const parsedProvider = parseApiKeyProvider(provider);
+		const parsedKey = normalizeApiKey(key);
+		if (!parsedProvider || !parsedKey) {
+			return { kind: 'rejected' };
+		}
+		try {
+			return await accounts.setApiKey(parsedProvider, parsedKey);
+		} catch (e) {
+			// Never log the key itself.
+			log.warn(`Onboarding: couldn't save the ${parsedProvider} API key: ${e instanceof Error ? e.message : String(e)}`);
+			return { kind: 'rejected' };
+		}
+	};
+
 	const didClose = (result?: { completed?: boolean; installedModel?: boolean }): void => {
 		const downloading = (['downloading', 'verifying'] as IInstallStatus['state'][]).includes(installer.status().state);
 		if (result?.installedModel || downloading || suggestedInstall || !config().get<boolean>('localModels.suggestOnStartup', true)) {
@@ -120,6 +147,8 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 		vscode.commands.registerCommand('localcode.onboarding.startSharing', (): Promise<IStartSharingResult> => shareHost.startWithoutPrompt()),
 		vscode.commands.registerCommand('localcode.onboarding.stopSharing', (): Promise<void> => shareHost.stopWithoutMessage()),
 		vscode.commands.registerCommand('localcode.onboarding.joinShared', joinShared),
+		vscode.commands.registerCommand('localcode.onboarding.connectExtension', connectExtension),
+		vscode.commands.registerCommand('localcode.onboarding.setApiKey', setApiKey),
 		vscode.commands.registerCommand('localcode.onboarding.didClose', didClose),
 	);
 }
