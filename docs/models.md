@@ -73,6 +73,8 @@ Free services change their models and limits without notice. LocalCode handles t
 
 ## Auto, online and offline
 
+There are three Auto modes: **Auto** (local, shared and online models), **Auto (Local)** (this computer and shared computers only) and **Auto (Online)** (free online models only). Choose the models each may use with **LocalCode: Choose Auto Models**; see [Auto models](features.md#auto-models).
+
 With **Auto** selected in the model picker:
 
 - **Online:** the strongest suitable free online model; agent and edit work avoids providers that allow only a request or two per minute.

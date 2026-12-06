@@ -8,15 +8,17 @@ import { StatsStore } from './stats';
 import { SharedModelService } from './sharedModels';
 import { RequestPipeline } from './requestPipeline';
 import * as os from 'os';
+import * as cp from 'child_process';
 import { extractCode, findEditRange } from './models/edits';
 import { READ_ONLY_TOOL_NAMES, displayPath, readText, resolveWorkspacePath } from './workspaceTools';
 import { LocalModelService } from './modelService';
 import { OnlineModelService } from './onlineModels';
 import { PromptRefiner } from './promptRefiner';
-import { AUTO_MODEL_ID, RouteNotifier } from './lmProvider';
+import { AnswerInfo, RouteNotifier, isAutoModelId } from './lmProvider';
 import { FreeImageGenerator } from './models/imageGen';
 import { explanationLanguage, languageInstruction } from './models/language';
 import { ConceptTrailerFilter, tutorInstructions } from './models/learn';
+import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
 
@@ -72,6 +74,7 @@ const imageTool: vscode.LanguageModelChatTool = {
 };
 
 export class LocalChatParticipants implements vscode.Disposable {
+	private readonly requestIds = new WeakMap<vscode.ChatRequest, string>();
 	private readonly disposables: vscode.Disposable[] = [];
 	private readonly images = new FreeImageGenerator(fetch);
 
@@ -97,8 +100,22 @@ export class LocalChatParticipants implements vscode.Disposable {
 			p.iconPath = new vscode.ThemeIcon('sparkle');
 			p.titleProvider = { provideChatTitle: ctx => titleFrom(ctx) };
 			p.helpTextPrefix = 'LocalCode runs entirely on models installed on this machine. Pick a model in the model picker below the input.';
+			if (mode === 'ask' || mode === 'edit' || mode === 'agent') {
+				p.followupProvider = { provideFollowups: result => followupsFor(id, result) };
+				p.additionalWelcomeMessage = starterPrompts();
+			}
 			this.disposables.push(p);
 		}
+	}
+
+	/** A stable id per chat request, sent to the model provider so its events can be matched to this request. */
+	private requestIdFor(request: vscode.ChatRequest): string {
+		let id = this.requestIds.get(request);
+		if (!id) {
+			id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+			this.requestIds.set(request, id);
+		}
+		return id;
 	}
 
 	private async handle(mode: Mode, request: vscode.ChatRequest, context: vscode.ChatContext, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
@@ -125,12 +142,13 @@ export class LocalChatParticipants implements vscode.Disposable {
 			}
 			return await this.chatLoop(mode, request, context, stream, token);
 		} catch (e) {
+			const info: ChatResultInfo = { mode, command: request.command, learn: isLearnMode(mode, request) };
 			if (token.isCancellationRequested) {
-				return {};
+				return { metadata: { ...info, stopped: true } };
 			}
 			const message = e instanceof Error ? e.message : String(e);
 			this.log.error(`[${mode}] ${message}`);
-			return { errorDetails: { message: friendlyError(message, request.model.name) } };
+			return { errorDetails: { message: friendlyError(message, request.model.name) }, metadata: { ...info, failed: true } };
 		}
 	}
 
@@ -142,9 +160,31 @@ export class LocalChatParticipants implements vscode.Disposable {
 
 	private async chatLoop(mode: Mode, request: vscode.ChatRequest, context: vscode.ChatContext, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
 		const learn = isLearnMode(mode, request);
-		const tools = this.toolsFor(mode, request, learn);
+		const command = mode !== 'terminal' && isSlashCommand(request.command) ? request.command : undefined;
+		// /explain, /review and /commit answer only: no edit or terminal tools, even in edit or agent mode.
+		const answerOnly = !!command && isAnswerOnlyCommand(command);
+		const tools = this.toolsFor(mode, request, learn || answerOnly);
 		let prompt = request.prompt;
-		if (mode !== 'terminal') {
+		let includeActiveFile = mode !== 'terminal';
+		if (command) {
+			const slash = await this.slashCommandContext(command, request, tools, learn, token);
+			if (token.isCancellationRequested) {
+				return { metadata: { mode, command, learn } satisfies ChatResultInfo };
+			}
+			if (slash.untrusted) {
+				stream.markdown('This folder is not trusted, so LocalCode does not run git here (a repository can be set up to run programs). Trust the folder (**Workspaces: Manage Workspace Trust**), or select the code to review.');
+				return { metadata: { mode, command, learn } satisfies ChatResultInfo };
+			}
+			if (slash.noChanges) {
+				stream.markdown(command === 'commit'
+					? 'There are no staged or uncommitted changes to write a commit message for (or this folder is not a git repository).'
+					: 'There is nothing to review: no code is selected, no file is open and there are no uncommitted changes.');
+				return { metadata: { mode, command, learn } satisfies ChatResultInfo };
+			}
+			prompt = slashCommandPrompt(command, slash.context);
+			// The commit message is about the diff, not the open file.
+			includeActiveFile = includeActiveFile && command !== 'commit';
+		} else if (mode !== 'terminal') {
 			const active = implicitActiveEditor(request);
 			if (this.refiner.wouldRefine(prompt)) {
 				stream.progress('Refining your request…');
@@ -152,27 +192,94 @@ export class LocalChatParticipants implements vscode.Disposable {
 			}
 		}
 		const messages: vscode.LanguageModelChatMessage[] = [
-			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(mode, tools.map(t => t.name), learn))),
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn))),
 			...historyToMessages(context),
-			vscode.LanguageModelChatMessage.User(withLanguageReminder(await buildUserPrompt(request, mode !== 'terminal', prompt))),
+			vscode.LanguageModelChatMessage.User(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, prompt))),
 		];
-		// Show which model "Auto" chose (once per model, as progress text).
+		const listeners: vscode.Disposable[] = [];
+		// Show which model Auto (any of the Auto modes) chose (once per model, as progress text).
 		let lastRouted: string | undefined;
-		const routeListener = request.model.id === AUTO_MODEL_ID ? this.routes.onDidRoute(m => {
-			if (m.id !== lastRouted) {
-				lastRouted = m.id;
-				const where = m.endpoint.shared ? `shared from ${m.endpoint.shared.hostName}` : m.endpoint.online ? `${m.endpoint.label}, online` : m.endpoint.label;
-				stream.progress(`Auto: ${m.name} (${where})`);
-			}
-		}) : undefined;
+		// Events carry the request id we send in the model options, so other chats' calls are ignored.
+		const requestId = this.requestIdFor(request);
+		if (isAutoModelId(request.model.id)) {
+			listeners.push(this.routes.onDidRoute(({ model: m, requestId: id }) => {
+				if (id === requestId && m.id !== lastRouted) {
+					lastRouted = m.id;
+					const where = m.endpoint.shared ? `shared from ${m.endpoint.shared.hostName}` : m.endpoint.online ? `${m.endpoint.label}, online` : m.endpoint.label;
+					stream.progress(`Auto: ${m.name} (${where})`);
+				}
+			}));
+		}
+		// Every model call of this request (an agent run makes many), for the answer info line.
+		const answers: AnswerSample[] = [];
+		listeners.push(this.routes.onDidAnswer(info => info.requestId === requestId && answers.push(toAnswerSample(info))));
 		try {
-			return await this.runSteps(mode, request, prompt, tools, messages, stream, token, learn);
+			const result = command === 'commit' && !learn
+				? await this.writeCommitMessage(mode, request, messages, stream, token)
+				: await this.runSteps(mode, request, prompt, tools, messages, stream, token, learn, command);
+			const info = (result.metadata ?? {}) as ChatResultInfo;
+			if (token.isCancellationRequested) {
+				return result;
+			}
+			if ((mode === 'ask' || mode === 'agent') && !info.failed && !info.stopped) {
+				// Keep any slash command, including /learn, so a retry stays in the same mode.
+				const original = request.command ? `/${request.command} ${request.prompt}`.trim() : request.prompt;
+				stream.button({ title: vscode.l10n.t('Retry with Another Model'), command: 'localcode.retryWithModel', arguments: [original] });
+			}
+			const details = vscode.workspace.getConfiguration('localcode').get<boolean>('chat.answerInfo', true) ? formatAnswerInfo(answers) : undefined;
+			return details ? { ...result, details } : result;
 		} finally {
-			routeListener?.dispose();
+			listeners.forEach(l => l.dispose());
 		}
 	}
 
-	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean): Promise<vscode.ChatResult> {
+	/** Builds what a slash command prompt needs: edit ability, selection, git diff, test framework. */
+	private async slashCommandContext(command: SlashCommand, request: vscode.ChatRequest, tools: vscode.LanguageModelChatTool[], learn: boolean, token: vscode.CancellationToken): Promise<{ context: SlashCommandContext; noChanges?: boolean; untrusted?: boolean }> {
+		const active = implicitActiveEditor(request);
+		const hasSelection = (!!active && !active.selection.isEmpty) || request.references.some(r => r.value instanceof vscode.Location && !r.value.range.isEmpty);
+		const hasCode = !!active || request.references.some(r => r.value instanceof vscode.Uri || r.value instanceof vscode.Location);
+		const base = { userText: request.prompt, canEdit: tools.some(t => t.name === EDIT_TOOL), learn, hasSelection };
+		const folder = workspaceFolderFor(active);
+		// A repository's git config can run programs (fsmonitor, external diff): only in trusted folders.
+		const usesGit = command === 'commit' || (command === 'review' && !hasSelection);
+		if (usesGit && folder && !vscode.workspace.isTrusted) {
+			return command === 'review' && hasCode ? { context: base } : { context: base, untrusted: true };
+		}
+		if (command === 'commit') {
+			const staged = folder ? await gitDiff(folder, ['--cached'], token) : undefined;
+			const diff = staged?.trim() ? staged : folder ? await gitDiff(folder, ['HEAD'], token) : undefined;
+			return diff?.trim() ? { context: { ...base, diff: capDiff(diff) } } : { context: base, noChanges: true };
+		}
+		if (command === 'review' && !hasSelection) {
+			const diff = folder ? await gitDiff(folder, ['HEAD'], token) : undefined;
+			if (diff?.trim()) {
+				return { context: { ...base, diff: capDiff(diff) } };
+			}
+			return hasCode ? { context: base } : { context: base, noChanges: true };
+		}
+		if (command === 'tests' && folder) {
+			return { context: { ...base, ...await findTestSetup(folder) } };
+		}
+		return { context: base };
+	}
+
+	/** `/commit`: one model call, then the cleaned message in a fenced block (it has a copy button). */
+	private async writeCommitMessage(mode: Mode, request: vscode.ChatRequest, messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
+		stream.progress('Writing a commit message…');
+		const response = await request.model.sendRequest(messages, { justification: 'LocalCode chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
+		let reply = '';
+		for await (const chunk of response.text) {
+			reply += chunk;
+		}
+		const message = formatCommitMessage(reply);
+		if (!token.isCancellationRequested) {
+			const fence = message.includes('```') ? '````' : '```';
+			stream.markdown(message ? `${fence}text\n${message}\n${fence}\n` : 'The model did not return a commit message. Try again or pick another model.');
+		}
+		return { metadata: { mode, command: 'commit', stopped: token.isCancellationRequested } satisfies ChatResultInfo };
+	}
+
+	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean, command?: SlashCommand): Promise<vscode.ChatResult> {
 
 		const maxSteps = mode === 'agent' ? vscode.workspace.getConfiguration('localcode').get<number>('agent.maxSteps', 25) : 8;
 		const editedFiles = new Set<string>();
@@ -181,6 +288,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		const readFiles = new Set<string>(attachedFiles(request, mode !== 'terminal'));
 		let nudges = 0;
 		let verified = false;
+		let stopped = false;
 		// While true, the model's text is not shown: it is answering the completeness check below.
 		let checking = false;
 		// Learn mode: hides the trailing "Concepts: …" line of each model turn and collects the concepts.
@@ -192,7 +300,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		for (let step = 0; step < maxSteps; step++) {
-			const response = await request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat' }, token);
+			const response = await request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
 			const textParts: vscode.LanguageModelTextPart[] = [];
 			const calls: vscode.LanguageModelToolCallPart[] = [];
 			const trailer = learn ? new ConceptTrailerFilter() : undefined;
@@ -214,6 +322,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 				rest.concepts.forEach(c => concepts.add(c));
 			}
 			if (token.isCancellationRequested) {
+				stopped = true;
 				break;
 			}
 			if (!calls.length) {
@@ -258,13 +367,14 @@ export class LocalChatParticipants implements vscode.Disposable {
 			messages.push(vscode.LanguageModelChatMessage.User(results));
 
 			if (step === maxSteps - 1) {
+				stopped = true;
 				stream.warning(`Stopped after ${maxSteps} tool steps. Send "continue" to keep going, or raise \`localcode.agent.maxSteps\`.`);
 			}
 		}
 		if (concepts.size) {
 			this.stats.recordConcepts([...concepts]);
 		}
-		return { metadata: { mode, editedFiles: [...editedFiles] } };
+		return { metadata: { mode, command, learn, stopped, editedFiles: [...editedFiles] } satisfies ChatResultInfo };
 	}
 
 	/** Tools for a mode. Learn mode keeps only the read and search tools: the student writes the code. */
@@ -688,6 +798,96 @@ function titleFrom(ctx: vscode.ChatContext): string {
 	const first = ctx.history.find(t => t instanceof vscode.ChatRequestTurn) as vscode.ChatRequestTurn | undefined;
 	const words = (first?.prompt ?? 'New chat').replace(/\s+/g, ' ').trim().split(' ');
 	return words.slice(0, 7).join(' ') + (words.length > 7 ? '…' : '');
+}
+
+/** Follow-up buttons for a response of the participant `participant`, from its result metadata. */
+function followupsFor(participant: string, result: vscode.ChatResult): vscode.ChatFollowup[] {
+	const info = (result.metadata ?? {}) as ChatResultInfo;
+	const allowSolutions = vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.allowSolutions', true);
+	// The core sends a follow-up for the default participant as plain text and ignores `command`,
+	// so the command is part of the prompt ("/tests ...").
+	return selectFollowups(info, allowSolutions).map(f => ({ label: f.label, prompt: f.prompt, participant }));
+}
+
+/** Starter prompts shown in an empty chat: links that send a common request. */
+function starterPrompts(): vscode.MarkdownString {
+	const link = (label: string, query: string) => `[${label}](command:workbench.action.chat.open?${encodeURIComponent(JSON.stringify({ query }))})`;
+	const md = new vscode.MarkdownString(`Try: ${[
+		link('Explain This File', '/explain'),
+		link('Find Bugs', 'Find bugs in the current file and explain how to fix each one.'),
+		link('Write Tests', '/tests'),
+		link('Review My Changes', '/review'),
+		link('Write a Commit Message', '/commit'),
+	].join(' · ')}`);
+	md.isTrusted = { enabledCommands: ['workbench.action.chat.open'] };
+	return md;
+}
+
+function toAnswerSample(info: AnswerInfo): AnswerSample {
+	const endpoint = info.model.endpoint;
+	return {
+		model: info.model.name,
+		location: endpoint.shared ? { kind: 'shared', host: endpoint.shared.hostName } : endpoint.online ? { kind: 'online', provider: endpoint.label } : { kind: 'local' },
+		promptTokens: info.promptTokens,
+		completionTokens: info.completionTokens,
+		bytesSent: info.bytesSent,
+		bytesReceived: info.bytesReceived,
+		durationMs: info.durationMs,
+	};
+}
+
+/** The workspace folder of the active file, else the first one. Undefined without a local folder. */
+function workspaceFolderFor(active: vscode.TextEditor | undefined): string | undefined {
+	const folder = (active && vscode.workspace.getWorkspaceFolder(active.document.uri)) || vscode.workspace.workspaceFolders?.[0];
+	return folder?.uri.scheme === 'file' ? folder.uri.fsPath : undefined;
+}
+
+/**
+ * `git diff <args>` for the folder `cwd` only (`-- .`, so a parent repository's other files are
+ * left out), with external diff and text conversion programs and fsmonitor turned off. Reads at
+ * most a little more than the diff cap and stops git there, so a huge diff is shortened instead
+ * of failing. Undefined when git fails (no repository, no git, timeout) or is cancelled.
+ */
+function gitDiff(cwd: string, args: string[], token: vscode.CancellationToken): Promise<string | undefined> {
+	return new Promise(resolve => {
+		const child = cp.spawn('git', ['-c', 'core.fsmonitor=false', '--no-pager', 'diff', '--no-ext-diff', '--no-textconv', '--no-color', ...args, '--', '.'], { cwd, windowsHide: true });
+		let out = '';
+		let truncated = false;
+		const finish = (value: string | undefined) => {
+			clearTimeout(timer);
+			sub.dispose();
+			resolve(value);
+		};
+		const timer = setTimeout(() => { child.kill(); finish(out || undefined); }, 10_000);
+		const sub = token.onCancellationRequested(() => { child.kill(); finish(undefined); });
+		child.stdout.setEncoding('utf8');
+		child.stdout.on('data', (chunk: string) => {
+			out += chunk;
+			if (out.length > MAX_DIFF_CHARS + 2_000 && !truncated) {
+				truncated = true;
+				child.kill();
+			}
+		});
+		child.on('error', () => finish(undefined));
+		child.on('close', code => finish(code === 0 || truncated ? out : undefined));
+	});
+}
+
+/** The project's test framework and a few existing test files, for `/tests`. */
+async function findTestSetup(folder: string): Promise<{ testFramework?: string; testFiles?: string[] }> {
+	const root = vscode.Uri.file(folder);
+	let dependencies: string[] = [];
+	try {
+		const pkg = JSON.parse(await readText(vscode.Uri.joinPath(root, 'package.json'))) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+		dependencies = [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})];
+	} catch {
+		// no or invalid package.json
+	}
+	const pattern = new vscode.RelativePattern(root, '{**/*.test.*,**/*.spec.*,**/test_*.py,**/*_test.py,**/*_test.go,**/*Test.java,**/conftest.py,pytest.ini,Cargo.toml}');
+	const found = await vscode.workspace.findFiles(pattern, '{**/node_modules/**,**/out/**,**/dist/**,**/.git/**}', 30);
+	const names = found.map(u => displayPath(u));
+	const testFiles = names.filter(n => !/(^|[\\/])(conftest\.py|pytest\.ini|Cargo\.toml)$/.test(n)).slice(0, 3);
+	return { testFramework: detectTestFramework(dependencies, names), testFiles: testFiles.length ? testFiles : undefined };
 }
 
 function noModelsMessage(): string {

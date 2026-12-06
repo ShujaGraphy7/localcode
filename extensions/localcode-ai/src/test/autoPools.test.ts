@@ -1,0 +1,66 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import assert from 'assert';
+import { LocalEndpoint, LocalModel } from '../models/localModels';
+import { AutoCandidateInput, candidatesFor, filterPool, isStalePool, poolKey } from '../models/autoPools';
+
+const localEndpoint: LocalEndpoint = { id: 'ollama@x', kind: 'ollama', label: 'Ollama', baseUrl: 'http://x' };
+const sharedEndpoint: LocalEndpoint = { id: 'shared@y', kind: 'openai-compatible', label: 'Lab PC', baseUrl: 'http://y', shared: { hostId: 'y', hostName: 'Lab PC' } };
+const onlineEndpoint: LocalEndpoint = { id: 'online@z', kind: 'openai-compatible', label: 'Pollinations', baseUrl: 'https://z', online: { providerId: 'pollinations', minIntervalMs: 0, keyless: true } };
+const model = (endpoint: LocalEndpoint, name: string): LocalModel => ({ id: `${endpoint.id}/${name}`, name, endpoint });
+
+const local = [model(localEndpoint, 'qwen3:8b'), model(localEndpoint, 'llama3.2:3b')];
+const shared = [model(sharedEndpoint, 'qwen3:8b'), model(sharedEndpoint, 'gemma3:12b')];
+const online = [model(onlineEndpoint, 'openai-fast'), model(onlineEndpoint, 'mistral')];
+const ids = (models: readonly LocalModel[]) => models.map(m => m.id);
+const input = (overrides: Partial<AutoCandidateInput> = {}): AutoCandidateInput => ({ local, shared, online, localPool: [], onlinePool: [], onlineAvailable: true, ...overrides });
+
+suite('LocalCode - Auto model pools', () => {
+
+	test('an empty pool means all models', () => {
+		assert.deepStrictEqual(ids(filterPool(local, [])), ids(local));
+	});
+
+	test('a chosen pool keeps those models; a shared copy is chosen separately as "name @ host"', () => {
+		assert.deepStrictEqual(
+			[ids(filterPool([...local, ...shared], ['qwen3:8b', 'not-installed'])), ids(filterPool([...local, ...shared], ['qwen3:8b @ Lab PC'])), poolKey(shared[0])],
+			[['ollama@x/qwen3:8b'], ['shared@y/qwen3:8b'], 'qwen3:8b @ Lab PC']);
+	});
+
+	test('for tool requests, models that cannot call tools are left out before the pool applies', () => {
+		const noTools = { ...model(onlineEndpoint, 'tiny'), toolCalling: false };
+		const pooled = input({ online: [noTools, ...online], onlinePool: ['tiny'], needsTools: true });
+		assert.deepStrictEqual([ids(candidatesFor('online', pooled)), ids(candidatesFor('online', { ...pooled, needsTools: false }))], [ids(online), [noTools.id]]);
+	});
+
+	test('a stale pool (no chosen model available) falls back to all models', () => {
+		assert.deepStrictEqual(
+			[ids(filterPool(online, ['gone-model'])), isStalePool(online, ['gone-model']), isStalePool(online, ['mistral']), isStalePool(online, []), isStalePool([], ['x'])],
+			[ids(online), true, false, false, false]);
+	});
+
+	test('each mode has its own candidates; shared models count as local', () => {
+		const pooled = input({ localPool: ['qwen3:8b', 'gemma3:12b @ Lab PC'], onlinePool: ['mistral'] });
+		assert.deepStrictEqual({
+			hybrid: ids(candidatesFor('hybrid', pooled)),
+			local: ids(candidatesFor('local', pooled)),
+			online: ids(candidatesFor('online', pooled)),
+			allLocal: ids(candidatesFor('local', input())),
+		}, {
+			hybrid: ['online@z/mistral', 'shared@y/gemma3:12b', 'ollama@x/qwen3:8b'],
+			local: ['shared@y/gemma3:12b', 'ollama@x/qwen3:8b'],
+			online: ['online@z/mistral'],
+			allLocal: ['shared@y/qwen3:8b', 'shared@y/gemma3:12b', 'ollama@x/qwen3:8b', 'ollama@x/llama3.2:3b'],
+		});
+	});
+
+	test('without the internet, hybrid uses only local models and online mode has none', () => {
+		const offline = input({ onlineAvailable: false });
+		assert.deepStrictEqual(
+			{ hybrid: ids(candidatesFor('hybrid', offline)), online: ids(candidatesFor('online', offline)) },
+			{ hybrid: [...ids(shared), ...ids(local)], online: [] });
+	});
+});

@@ -33,15 +33,31 @@ Ghost-text suggestions as you type; press `Tab` to accept.
 - Tuned for speed: the model is kept loaded, suggestions stream and stop within the editor's time budget, so they appear while you type.
 - Change the model from the status bar (`Tab: …`) or with `localcode.autocomplete.model`; turn it off with **LocalCode: Toggle Tab Autocomplete**.
 
-## Auto model
+## Auto models
 
-Choose **Auto** in the model picker and LocalCode picks a model for every request:
+There are three Auto entries at the top of the model picker. Each picks a model for every request:
+
+| Auto mode | Chooses from | Use it when |
+|---|---|---|
+| **Auto** | your local, shared and free online models | you want the best answer: online models when connected, local models offline |
+| **Auto (Local)** | models on this computer and shared computers | your code must stay on your computer or local network, or you're offline |
+| **Auto (Online)** | free online models | your laptop is slow and you have internet (shown when online models are on) |
 
 - **Online and enabled:** the strongest free online model suited to the task. Agent and edit work, which needs many calls, goes to models without tight rate limits.
-- **Offline:** your local models, automatically. The status bar shows `offline`.
-- **Busy or rate limited:** the next model in line; a local model is always the last fallback.
+- **Offline:** **Auto** uses your local models automatically (the status bar shows `offline`); **Auto (Online)** says it needs the internet instead of switching to local.
+- **Busy or rate limited:** the next model in line; for **Auto**, a local model is always the last fallback.
+
+**Choose which models Auto uses** with **LocalCode: Choose Auto Models** (or the list button at the top of the chat panel): tick the local and online models Auto may pick from. A model shared by another computer is listed separately from the same model on your computer, so choosing your own copy keeps your code on your computer. Until you narrow it down, Auto uses all suitable models, and new models join automatically. For agent and edit requests, models that can't use tools are skipped even if you chose them. Switch between the Auto modes with the sparkle button at the top of the chat panel or **LocalCode: Switch Auto Mode**.
 
 While Auto is working, the progress line shows which model it picked.
+
+## Chat quick actions
+
+- **Slash commands.** Type `/` in chat: `/explain`, `/fix`, `/tests`, `/doc`, `/review`, `/simplify`, `/commit`, `/learn`. They work on your selection or the current file even without more text. `/review` without a selection reviews your uncommitted changes in this folder, and `/commit` writes a commit message for them (in trusted folders only, because a repository can be set up to run programs when git runs). Very large diffs are shortened. In Agent or Edit mode, `/fix`, `/doc`, `/simplify` and `/tests` change your files (with Keep and Undo as usual).
+- **Follow-up buttons** under each answer suggest the next step, such as **Write Tests**, **Review the Changes**, **Explain in More Detail** or **Continue**. In Learn mode they offer **Give Me Another Hint** and **Check My Solution**.
+- **Answer info.** Under each answer: the model that answered, where it ran (this computer, a shared computer or online), the time taken, tokens and, for online models, the data used. Turn it off with `localcode.chat.answerInfo`.
+- **Retry with Another Model.** A button under the answer sends the same request again with a model you pick.
+- **Chat toolbar.** Buttons at the top of the chat panel: switch Auto mode, choose Auto models, Learn mode on or off, and savings.
 
 ## Prompt refinement
 

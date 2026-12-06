@@ -33,6 +33,9 @@ Open settings with `Cmd/Ctrl+,` and search for `localcode`.
 | `localcode.share.port` | `47610` | Port used when sharing this computer's models |
 | `localcode.share.maxConcurrent` | `2` | Requests from other computers answered at the same time when sharing |
 | `localcode.shared.discover` | `true` | Look for computers on the local network that share their models |
+| `localcode.auto.localModels` | `[]` | Local and shared models Auto and Auto (Local) may choose from: `name` for this computer, `name @ computer` for shared (empty: all) |
+| `localcode.auto.onlineModels` | `[]` | Free online models Auto and Auto (Online) may choose from, by name (empty: all) |
+| `localcode.chat.answerInfo` | `true` | Show the model, location, time, tokens and data used under each chat answer |
 
 ## Commands
 
@@ -49,6 +52,8 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 | **LocalCode: Select Autocomplete Model** | Choose the Tab model |
 | **LocalCode: Toggle Tab Autocomplete** | Turn Tab on or off |
 | **LocalCode: Refresh Local Models** | Look for servers and models now |
+| **LocalCode: Choose Auto Models** | Pick the local and online models Auto may choose from |
+| **LocalCode: Switch Auto Mode** | Switch the chat between Auto, Auto (Local) and Auto (Online) |
 | **LocalCode: Toggle Learn Mode** | Turn Learn mode (AI tutor) on or off |
 | **LocalCode: Show Learning Progress** | Concepts practiced in Learn mode |
 | **LocalCode: Show Savings** | Requests, where they ran, and the estimated money saved |

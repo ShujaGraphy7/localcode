@@ -264,6 +264,25 @@ def progress_content_part(text):
 edit('src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatProgressContentPart.ts', progress_content_part)
 
 
+# Show the response details line (which model answered, where, time, tokens) on every finished
+# response instead of only on hover: LocalCode users switch between local, shared and online models.
+CHAT_DETAILS_CSS = """
+/* LocalCode: always show the response details line (model, location, time, tokens). */
+.interactive-item-container.interactive-response:not(.chat-response-loading) .chat-footer-toolbar .chat-footer-details {
+	opacity: 1;
+}
+"""
+
+
+def chat_details_visible(text):
+	if 'LocalCode: always show the response details line' in text:
+		return text
+	return text.rstrip('\n') + '\n' + CHAT_DETAILS_CSS
+
+
+edit('src/vs/workbench/contrib/chat/browser/widget/media/chat.css', chat_details_visible)
+
+
 
 def root_package(text):
 	data = json.loads(text, object_pairs_hook=OrderedDict)

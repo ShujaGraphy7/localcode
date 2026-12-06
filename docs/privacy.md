@@ -13,7 +13,7 @@ LocalCode is private by default.
 
 Free online models are **off** until you choose to use them. When they are on:
 
-- When an **online model answers** (picked by Auto or by you), your prompt and the code included with it (the open file, attachments, files the agent reads) go to that model's provider.
+- When an **online model answers** (picked by Auto or by you), your prompt and the code included with it (the open file, attachments, files the agent reads, and your uncommitted changes for `/review` and `/commit`) go to that model's provider. Choose **Auto (Local)** to keep everything on your computer.
 - **Free services may log requests.** Check each provider's terms before sending code you must keep private.
 - **Generated images** send the image description to Pollinations.
 - **Background checks** are small: model lists (at most once a day per provider) and DNS lookups to tell whether you're online. Keyed providers are only contacted after you add their key.

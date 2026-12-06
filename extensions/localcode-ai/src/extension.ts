@@ -22,6 +22,8 @@ import { ShareHost } from './shareHost';
 import { ONLINE_CONSENT, offerSetupOnce, runSetupWizard } from './setupWizard';
 import { showSavings } from './savingsView';
 import { showLearningProgress } from './learnProgress';
+import { chooseAutoModels, switchAutoMode } from './autoModels';
+import { retryWithModel } from './chatActions';
 
 export function activate(context: vscode.ExtensionContext): void {
 	const log = vscode.window.createOutputChannel('LocalCode', { log: true });
@@ -159,6 +161,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('localcode.online.setKey', () => showProviderManager(online)),
 
 		vscode.commands.registerCommand('localcode.setup', () => runSetupWizard(setupDeps)),
+		vscode.commands.registerCommand('localcode.chooseAutoModels', () => chooseAutoModels({ service, online, shared })),
+		vscode.commands.registerCommand('localcode.switchAutoMode', () => switchAutoMode({ service, online, shared })),
+		vscode.commands.registerCommand('localcode.retryWithModel', (prompt?: string) => retryWithModel(prompt)),
 		vscode.commands.registerCommand('localcode.toggleLearnMode', async () => {
 			const cfg = vscode.workspace.getConfiguration('localcode');
 			const next = !cfg.get<boolean>('learnMode.enabled', false);

@@ -158,4 +158,10 @@ suite('LocalCode - secret guard', () => {
 		const out = redactSecrets(json);
 		assert.deepStrictEqual([out.text.includes('MIIEow'), out.findings.map(f => f.kind), JSON.parse(out.text).path], [false, ['private-key'], 'deploy.pem']);
 	});
+
+	test('.env secrets on added and removed lines of a git diff are redacted', () => {
+		const diff = ['diff --git a/.env b/.env', '--- a/.env', '+++ b/.env', '@@ -1,2 +1,3 @@', '-DB_PASSWORD=oldpassword', '+DB_PASSWORD=correcthorsebattery', '+STRIPE_SECRET=mysupersecretvalue', ' DEBUG=true'].join('\n');
+		const out = redactSecrets(diff).text;
+		assert.deepStrictEqual([/oldpassword|correcthorse|mysupersecret/.test(out), out.includes('+DB_PASSWORD='), out.includes(' DEBUG=true'), out.includes('--- a/.env')], [false, true, true, true]);
+	});
 });

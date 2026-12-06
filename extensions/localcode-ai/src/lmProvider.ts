@@ -15,28 +15,81 @@ import { ConnectivityMonitor, isNetworkError } from './connectivity';
 import { SharedModelService } from './sharedModels';
 import { PowerMonitor } from './powerMonitor';
 import { DataLimitError, RequestPipeline } from './requestPipeline';
+import { AutoMode, candidatesFor, filterPool, isStalePool } from './models/autoPools';
 
 interface LocalModelInfo extends vscode.LanguageModelChatInformation {
 	readonly localModelId: string;
 }
 
-/** Id of the "Auto" entry in the model picker. */
+/** Id of the "Auto" (hybrid: local and online) entry in the model picker. */
 export const AUTO_MODEL_ID = 'localcode-auto';
+/** Id of "Auto (Local)": only local and shared models. */
+export const AUTO_LOCAL_ID = 'localcode-auto-local';
+/** Id of "Auto (Online)": only free online models. */
+export const AUTO_ONLINE_ID = 'localcode-auto-online';
+
+/** True for any of the three Auto entries. */
+export function isAutoModelId(id: string): boolean {
+	return id === AUTO_MODEL_ID || id === AUTO_LOCAL_ID || id === AUTO_ONLINE_ID;
+}
+
+/** The Auto mode behind each Auto entry id. */
+function autoModeOf(id: string): AutoMode {
+	return id === AUTO_LOCAL_ID ? 'local' : id === AUTO_ONLINE_ID ? 'online' : 'hybrid';
+}
+
+/** The model names chosen with "Choose Auto Models"; empty arrays mean all models. */
+export interface AutoPools {
+	readonly localPool: readonly string[];
+	readonly onlinePool: readonly string[];
+}
+
+/** Reads `localcode.auto.localModels` and `localcode.auto.onlineModels`. */
+export function readAutoPools(): AutoPools {
+	const cfg = vscode.workspace.getConfiguration('localcode');
+	const names = (key: string) => (cfg.get<string[]>(key) ?? []).filter(n => typeof n === 'string' && n.length > 0);
+	return { localPool: names('auto.localModels'), onlinePool: names('auto.onlineModels') };
+}
 
 /** Longest wait for a free limit before Auto moves on to the next model. */
 const AUTO_MAX_WAIT_MS = 8_000;
 /** Longest wait for a free limit when the user picked that online model explicitly. */
 const EXPLICIT_MAX_WAIT_MS = 65_000;
 
-/** Tells the chat participants which model Auto picked, so they can show it. */
+/** Which model Auto picked for a request. */
+export interface RouteInfo {
+	readonly model: LocalModel;
+	/** `localcodeRequestId` from the request's model options, when the participant sent one. */
+	readonly requestId?: string;
+}
+
+/** One answered model call, for the answer info line under chat responses. */
+export interface AnswerInfo {
+	readonly model: LocalModel;
+	/** `localcodeRequestId` from the request's model options, when the participant sent one. */
+	readonly requestId?: string;
+	readonly promptTokens?: number;
+	readonly completionTokens?: number;
+	readonly bytesSent?: number;
+	readonly bytesReceived?: number;
+	readonly durationMs: number;
+}
+
+/** Tells the chat participants which model Auto picked and how each model call went, so they can show it. */
 export class RouteNotifier implements vscode.Disposable {
-	private readonly emitter = new vscode.EventEmitter<LocalModel>();
+	private readonly emitter = new vscode.EventEmitter<RouteInfo>();
 	readonly onDidRoute = this.emitter.event;
-	fire(model: LocalModel): void {
-		this.emitter.fire(model);
+	private readonly answerEmitter = new vscode.EventEmitter<AnswerInfo>();
+	readonly onDidAnswer = this.answerEmitter.event;
+	fire(info: RouteInfo): void {
+		this.emitter.fire(info);
+	}
+	fireAnswer(info: AnswerInfo): void {
+		this.answerEmitter.fire(info);
 	}
 	dispose(): void {
 		this.emitter.dispose();
+		this.answerEmitter.dispose();
 	}
 }
 
@@ -84,6 +137,8 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		this.shared.onDidChangeModels(() => this._onDidChange.fire());
 		this.connectivity.onDidChange(() => this._onDidChange.fire());
 		this.power.onDidChange(() => this._onDidChange.fire());
+		// Auto entries show the pool sizes: refresh them when the pools change.
+		vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('localcode.auto') && this._onDidChange.fire());
 	}
 
 	/** Local chat-capable models (tiny ones left out). */
@@ -148,6 +203,35 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			isUserSelectable: true,
 			isDefault: !onlineOn && m.id === defaultModel?.id,
 		}));
+		const pools = readAutoPools();
+		const autoInfo = (id: string, name: string, detail: string, tooltip: string): LocalModelInfo => ({
+			id,
+			localModelId: id,
+			name,
+			family: 'auto',
+			version: 'auto',
+			detail,
+			tooltip,
+			maxInputTokens: contextLength,
+			maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
+			capabilities: { toolCalling: true, imageInput: false },
+			isUserSelectable: true,
+		});
+		const autoEntries: LocalModelInfo[] = [];
+		const localAndShared = [...this.shared.models, ...locals];
+		if (localAndShared.length) {
+			const count = new Set(filterPool(localAndShared, pools.localPool).map(m => m.name)).size;
+			autoEntries.push(autoInfo(AUTO_LOCAL_ID, 'Auto (Local)',
+				pools.localPool.length ? `best of ${count} chosen local models` : 'best of your local models',
+				'Picks the best model on this computer or shared on your local network for each request. Nothing is sent to the internet. Choose which models it uses with "LocalCode: Choose Auto Models".'));
+		}
+		if (this.online.models.length) {
+			const count = new Set(filterPool(this.online.models, pools.onlinePool).map(m => m.name)).size;
+			autoEntries.push(autoInfo(AUTO_ONLINE_ID, 'Auto (Online)',
+				pools.onlinePool.length ? `best of ${count} chosen online models` : 'best free online model',
+				'Picks the best free online model for each request and moves on when one is busy. Needs the internet; it never falls back to local models. Choose which models it uses with "LocalCode: Choose Auto Models".'));
+		}
+		infos.unshift(...autoEntries);
 		if (locals.length || onlineOn) {
 			infos.unshift({
 				id: AUTO_MODEL_ID,
@@ -157,8 +241,8 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				version: 'auto',
 				detail: onlineOn ? 'best available, local or online' : 'best local model',
 				tooltip: onlineOn
-					? 'Picks the best available model for each request, including free online models, and falls back when one is busy.'
-					: 'Picks the best local model for each request. Turn on free online models with the "LocalCode: Enable Free Online Models" command.',
+					? 'Picks the best available model for each request, including free online models, and falls back when one is busy. Choose which models it uses with "LocalCode: Choose Auto Models".'
+					: 'Picks the best local model for each request. Turn on free online models with the "LocalCode: Enable Free Online Models" command, and choose which models Auto uses with "LocalCode: Choose Auto Models".',
 				maxInputTokens: contextLength,
 				maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
 				capabilities: { toolCalling: true, imageInput: false },
@@ -172,18 +256,19 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	async provideLanguageModelChatResponse(info: LocalModelInfo, messages: readonly vscode.LanguageModelChatRequestMessage[], options: vscode.ProvideLanguageModelChatResponseOptions, progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken): Promise<void> {
 		const tools: ToolDefinition[] = (options.tools ?? []).map(t => ({ name: t.name, description: t.description, parameters: t.inputSchema ?? { type: 'object', properties: {} } }));
 		const converted = toChatMessages(messages);
+		const requestId = typeof options.modelOptions?.localcodeRequestId === 'string' ? options.modelOptions.localcodeRequestId : undefined;
 		const abort = new AbortController();
 		const sub = token.onCancellationRequested(() => abort.abort());
 		try {
-			if (info.localModelId === AUTO_MODEL_ID) {
-				await this.runAuto(converted, tools, progress, token, abort.signal);
+			if (isAutoModelId(info.localModelId)) {
+				await this.runAuto(autoModeOf(info.localModelId), converted, tools, progress, token, abort.signal, requestId);
 				return;
 			}
 			const model = this.service.findById(info.localModelId) ?? this.online.findById(info.localModelId) ?? this.shared.findById(info.localModelId);
 			if (!model) {
 				throw new Error(`The model "${info.name}" is no longer available. Is ${info.detail ?? 'its server'} still running?`);
 			}
-			await this.runExplicit(model, converted, tools, progress, token, abort.signal);
+			await this.runExplicit(model, converted, tools, progress, token, abort.signal, requestId);
 		} catch (e) {
 			if (token.isCancellationRequested) {
 				return;
@@ -197,19 +282,37 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 
 	/**
 	 * Tries models from best to worst; moves on when one is rate limited or fails before answering.
-	 * Online models are used when the machine is online, local models when it is offline.
+	 * Hybrid Auto uses online models when the machine is online and local models when it is
+	 * offline; Auto (Local) uses only local and shared models; Auto (Online) only online models and
+	 * never falls back to local ones. Each mode chooses only from the user's Auto pools.
 	 */
-	private async runAuto(messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal): Promise<void> {
+	private async runAuto(mode: AutoMode, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
+		if (mode === 'online') {
+			if (!this.online.models.length) {
+				throw new Error('Auto (Online) needs free online models. Turn them on with "LocalCode: Enable Free Online Models", or choose Auto or Auto (Local).');
+			}
+			if (!this.connectivity.online && !(await this.connectivity.check())) {
+				throw new Error('Auto (Online) needs the internet, and you\'re offline. Choose Auto or Auto (Local) in the model picker to use local models.');
+			}
+			if (this.pipeline.overDataLimit()) {
+				throw new Error('Today\'s data limit for online models is used up, so Auto (Online) can\'t answer. Choose Auto or Auto (Local), or raise localcode.lowBandwidth.dailyLimitMB.');
+			}
+		}
 		const manySteps = tools.some(t => /editFile|createFile|run_in_terminal|generateImage/.test(t.name));
-		const online = this.connectivity.online && !this.pipeline.overDataLimit() ? this.online.models : [];
+		const onlineAvailable = this.connectivity.online && !this.pipeline.overDataLimit();
+		const pools = readAutoPools();
+		const local = this.localChatModels();
 		const shared = this.shared.models;
+		this.warnIfStale('local', [...shared, ...local], pools.localPool, mode !== 'online');
+		this.warnIfStale('online', this.online.models, pools.onlinePool, mode !== 'local');
+		const unranked = candidatesFor(mode, { local, shared, online: this.online.models, ...pools, onlineAvailable, needsTools: tools.length > 0 });
 		const policy = this.power.policy;
 		const cooldownUntil = new Map([...this.online.cooldowns, ...this.shared.cooldowns()]);
-		const candidates = rankModelsForTask([...online, ...shared, ...this.localChatModels()], {
+		const candidates = rankModelsForTask(unranked, {
 			needsTools: tools.length > 0,
 			manySteps,
 			maxLocalB: policy.maxLocalB,
-			offloadCompute: policy.lowPower && (online.length > 0 || shared.length > 0),
+			offloadCompute: policy.lowPower && unranked.some(m => m.endpoint.online || m.endpoint.shared),
 		}, { cooldownUntil, load: this.shared.load() });
 		let lastError: unknown;
 		for (const model of candidates) {
@@ -225,9 +328,9 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			let answered = false;
 			const tracked: vscode.Progress<vscode.LanguageModelResponsePart> = { report: part => { answered = true; progress.report(part); } };
 			try {
-				this.log.info(`Auto: ${model.name} (${model.endpoint.label})`);
-				this.routes.fire(model);
-				await this.runWithToolFallback(model, messages, tools, tracked, token, signal);
+				this.log.info(`Auto (${mode}): ${model.name} (${model.endpoint.label})`);
+				this.routes.fire({ model, requestId });
+				await this.runWithToolFallback(model, messages, tools, tracked, token, signal, requestId);
 				return;
 			} catch (e) {
 				if (token.isCancellationRequested || answered || e instanceof vscode.CancellationError) {
@@ -245,12 +348,45 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				lastError = e;
 			}
 		}
-		throw lastError ?? new Error(this.pipeline.overDataLimit()
-			? 'Today\'s data limit for online models is used up and no local or shared model is available. Start Ollama or LM Studio, or raise localcode.lowBandwidth.dailyLimitMB.'
-			: 'No model is available right now. Start Ollama or LM Studio, or enable free online models.');
+		throw lastError ?? new Error(this.noAutoModelMessage(mode, candidates.length > 0));
 	}
 
-	private async runExplicit(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal): Promise<void> {
+	/** Last stale pool warned about, per pool, so the log is not flooded on every request. */
+	private readonly staleWarned = new Map<'local' | 'online', string>();
+
+	private warnIfStale(pool: 'local' | 'online', models: readonly LocalModel[], names: readonly string[], used: boolean): void {
+		const key = names.join('\n');
+		if (!used || !isStalePool(models, names)) {
+			return;
+		}
+		if (this.staleWarned.get(pool) !== key) {
+			this.staleWarned.set(pool, key);
+			this.log.warn(`Auto: none of the chosen ${pool} models (${names.join(', ')}) is available; using all ${pool} models. Run "LocalCode: Choose Auto Models" to update the list.`);
+		}
+	}
+
+	/** Why an Auto mode found no model to answer. */
+	private noAutoModelMessage(mode: AutoMode, hadCandidates: boolean): string {
+		if (mode === 'online') {
+			if (!this.connectivity.online) {
+				return 'Auto (Online) needs the internet, and you\'re offline. Choose Auto or Auto (Local) in the model picker to use local models.';
+			}
+			if (this.pipeline.overDataLimit()) {
+				return 'Today\'s data limit for online models is used up, so Auto (Online) can\'t answer. Choose Auto or Auto (Local), or raise localcode.lowBandwidth.dailyLimitMB.';
+			}
+			return hadCandidates
+				? 'Every free online model is busy (free limits). Try again in a moment, or choose Auto or Auto (Local).'
+				: 'No free online model can handle this request. Choose Auto or Auto (Local), or change your Auto models with "LocalCode: Choose Auto Models".';
+		}
+		if (mode === 'local') {
+			return 'No local or shared model is available. Start Ollama or LM Studio, or choose Auto (Online) or Auto.';
+		}
+		return this.pipeline.overDataLimit()
+			? 'Today\'s data limit for online models is used up and no local or shared model is available. Start Ollama or LM Studio, or raise localcode.lowBandwidth.dailyLimitMB.'
+			: 'No model is available right now. Start Ollama or LM Studio, or enable free online models.';
+	}
+
+	private async runExplicit(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
 		if (model.endpoint.online && !this.connectivity.online && !(await this.connectivity.check())) {
 			throw new Error(`You're offline, so ${model.name} (${model.endpoint.label}) can't be reached. Choose Auto or a local model in the model picker.`);
 		}
@@ -259,7 +395,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				throw new Error(`${model.name} is at its free limit. Try again ${formatWait(this.online.waitTime(model))}, or choose Auto to use another model.`);
 			}
 			try {
-				await this.runWithToolFallback(model, messages, tools, progress, token, signal);
+				await this.runWithToolFallback(model, messages, tools, progress, token, signal, requestId);
 				return;
 			} catch (e) {
 				if (model.endpoint.shared && !(e instanceof DataLimitError) && !(e instanceof vscode.CancellationError) && !token.isCancellationRequested) {
@@ -287,22 +423,22 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		}
 	}
 
-	private async runWithToolFallback(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal): Promise<void> {
+	private async runWithToolFallback(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
 		const useNative = tools.length > 0 && !this.noNativeTools.has(model.id) && model.toolCalling !== false;
 		try {
-			await this.run(model, messages, tools, useNative, progress, token, signal);
+			await this.run(model, messages, tools, useNative, progress, token, signal, requestId);
 		} catch (e) {
 			if (e instanceof ToolsUnsupportedError) {
 				this.log.info(`${model.name} has no native tool support; using text tool calls`);
 				this.noNativeTools.add(model.id);
-				await this.run(model, messages, tools, false, progress, token, signal);
+				await this.run(model, messages, tools, false, progress, token, signal, requestId);
 			} else {
 				throw e;
 			}
 		}
 	}
 
-	private async run(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], native: boolean, progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal): Promise<void> {
+	private async run(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], native: boolean, progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
 		// Secret guard, low-bandwidth trimming and the data limit; may throw.
 		let msgs = await this.pipeline.prepare(model, messages, token);
 		if (tools.length && !native) {
@@ -323,6 +459,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		let usage: ChatUsage | undefined;
 		let replyChars = 0;
 		let recorded = false;
+		const started = Date.now();
 		// A new user message (not tool results from an agent step) counts as one AI request.
 		const newTurn = messages[messages.length - 1]?.role === 'user';
 		const local = !model.endpoint.online && !model.endpoint.shared;
@@ -354,6 +491,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			}
 			this.pipeline.record(model, msgs, replyChars, usage, this.online.enabled && !this.connectivity.online, newTurn);
 			recorded = true;
+			this.routes.fireAnswer({ model, requestId, promptTokens: usage?.promptTokens, completionTokens: usage?.completionTokens, bytesSent: usage?.bytesSent, bytesReceived: usage?.bytesReceived, durationMs: Date.now() - started });
 		} finally {
 			if (model.endpoint.shared) {
 				this.shared.requestEnded(model);

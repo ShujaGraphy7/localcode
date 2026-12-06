@@ -64,6 +64,34 @@
 				],
 				"commands": [
 					{
+						"name": "explain",
+						"description": "%command.slash.explain%"
+					},
+					{
+						"name": "fix",
+						"description": "%command.slash.fix%"
+					},
+					{
+						"name": "tests",
+						"description": "%command.slash.tests%"
+					},
+					{
+						"name": "doc",
+						"description": "%command.slash.doc%"
+					},
+					{
+						"name": "review",
+						"description": "%command.slash.review%"
+					},
+					{
+						"name": "simplify",
+						"description": "%command.slash.simplify%"
+					},
+					{
+						"name": "commit",
+						"description": "%command.slash.commit%"
+					},
+					{
 						"name": "learn",
 						"description": "%command.learn%"
 					}
@@ -80,6 +108,40 @@
 				],
 				"modes": [
 					"edit"
+				],
+				"commands": [
+					{
+						"name": "explain",
+						"description": "%command.slash.explain%"
+					},
+					{
+						"name": "fix",
+						"description": "%command.slash.fix%"
+					},
+					{
+						"name": "tests",
+						"description": "%command.slash.tests%"
+					},
+					{
+						"name": "doc",
+						"description": "%command.slash.doc%"
+					},
+					{
+						"name": "review",
+						"description": "%command.slash.review%"
+					},
+					{
+						"name": "simplify",
+						"description": "%command.slash.simplify%"
+					},
+					{
+						"name": "commit",
+						"description": "%command.slash.commit%"
+					},
+					{
+						"name": "learn",
+						"description": "%command.learn%"
+					}
 				]
 			},
 			{
@@ -93,6 +155,40 @@
 				],
 				"modes": [
 					"agent"
+				],
+				"commands": [
+					{
+						"name": "explain",
+						"description": "%command.slash.explain%"
+					},
+					{
+						"name": "fix",
+						"description": "%command.slash.fix%"
+					},
+					{
+						"name": "tests",
+						"description": "%command.slash.tests%"
+					},
+					{
+						"name": "doc",
+						"description": "%command.slash.doc%"
+					},
+					{
+						"name": "review",
+						"description": "%command.slash.review%"
+					},
+					{
+						"name": "simplify",
+						"description": "%command.slash.simplify%"
+					},
+					{
+						"name": "commit",
+						"description": "%command.slash.commit%"
+					},
+					{
+						"name": "learn",
+						"description": "%command.learn%"
+					}
 				]
 			},
 			{
@@ -439,6 +535,27 @@
 					"type": "boolean",
 					"default": true,
 					"markdownDescription": "%config.shared.discover%"
+				},
+				"localcode.auto.localModels": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"markdownDescription": "%config.auto.localModels%"
+				},
+				"localcode.auto.onlineModels": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"markdownDescription": "%config.auto.onlineModels%"
+				},
+				"localcode.chat.answerInfo": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.chat.answerInfo%"
 				}
 			}
 		},
@@ -508,7 +625,8 @@
 			{
 				"command": "localcode.toggleLearnMode",
 				"title": "%command.toggleLearnMode%",
-				"category": "LocalCode"
+				"category": "LocalCode",
+				"icon": "$(mortar-board)"
 			},
 			{
 				"command": "localcode.showLearningProgress",
@@ -518,7 +636,8 @@
 			{
 				"command": "localcode.showSavings",
 				"title": "%command.showSavings%",
-				"category": "LocalCode"
+				"category": "LocalCode",
+				"icon": "$(graph)"
 			},
 			{
 				"command": "localcode.share.start",
@@ -538,6 +657,23 @@
 			{
 				"command": "localcode.shared.leave",
 				"title": "%command.shared.leave%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.chooseAutoModels",
+				"title": "%command.chooseAutoModels%",
+				"category": "LocalCode",
+				"icon": "$(list-selection)"
+			},
+			{
+				"command": "localcode.switchAutoMode",
+				"title": "%command.switchAutoMode%",
+				"category": "LocalCode",
+				"icon": "$(sparkle)"
+			},
+			{
+				"command": "localcode.retryWithModel",
+				"title": "%command.retryWithModel%",
 				"category": "LocalCode"
 			}
 		],
@@ -559,7 +695,37 @@
 				"mac": "cmd+i",
 				"when": "!editorTextFocus"
 			}
-		]
+		],
+		"menus": {
+			"view/title": [
+				{
+					"command": "localcode.switchAutoMode",
+					"when": "view == workbench.panel.chat.view.copilot",
+					"group": "navigation@-4"
+				},
+				{
+					"command": "localcode.chooseAutoModels",
+					"when": "view == workbench.panel.chat.view.copilot",
+					"group": "navigation@-3"
+				},
+				{
+					"command": "localcode.toggleLearnMode",
+					"when": "view == workbench.panel.chat.view.copilot",
+					"group": "navigation@-2"
+				},
+				{
+					"command": "localcode.showSavings",
+					"when": "view == workbench.panel.chat.view.copilot",
+					"group": "navigation@-1"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "localcode.retryWithModel",
+					"when": "false"
+				}
+			]
+		}
 	},
 	"scripts": {
 		"compile": "gulp compile-extension:localcode-ai",

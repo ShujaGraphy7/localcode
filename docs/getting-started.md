@@ -73,7 +73,9 @@ Start typing code. Grey ghost text appears with a suggestion; press **`Tab`** to
 
 ## 9. Choose a model
 
-The model picker sits below the chat input. **Auto** (recommended) picks the best model for every request. You can also pick a specific local model, or a free online model from the **Online Models (free)** tab.
+The model picker sits below the chat input. **Auto** (recommended) picks the best model for every request from your local and free online models; **Auto (Local)** keeps everything on your computer, and **Auto (Online)** uses only free online models. You can also pick a specific local model, a free online model from the **Online Models (free)** tab, or a model from the **Shared Computers** tab.
+
+Tip: type `/` in chat for quick commands such as `/explain`, `/fix` and `/tests`, and use the buttons under each answer for the next step.
 
 ![Model picker](images/model-picker.jpg)
 

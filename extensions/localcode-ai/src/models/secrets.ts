@@ -120,7 +120,8 @@ const DETECTORS: readonly Detector[] = [
 	token(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, 'jwt'),
 	// .env lines: KEY=value with an UPPER_SNAKE key that names a secret.
 	{
-		pattern: /^(?<prefix>[ \t]*(?:export[ \t]+)?(?<key>[A-Z][A-Z0-9_]*)=)(?<value>[^\r\n]*)/gm,
+		// An optional diff marker (+ or -) at the start: `.env` lines inside `git diff` output.
+		pattern: /^(?<prefix>[+-]?[ \t]*(?:export[ \t]+)?(?<key>[A-Z][A-Z0-9_]*)=)(?<value>[^\r\n]*)/gm,
 		replace: (_m, g) => {
 			const key = normalizeKey(g.key ?? '');
 			const word = SECRET_KEY_SEGMENT.exec(key)?.groups?.word;

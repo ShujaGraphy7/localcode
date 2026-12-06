@@ -43,7 +43,8 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Coding Agent** | Agent mode in chat, or `Cmd/Ctrl+I` | Reads, searches and edits files and runs terminal commands (you approve each command). Every edit is shown as a diff you can **Keep** or **Undo**. Finishes multi-part tasks and checks its own work. |
 | **Inline Edit** | `Cmd/Ctrl+K` in the editor | Select code, describe the change, review the diff. |
 | **Tab Autocomplete** | type, then `Tab` | Multi-line ghost-text suggestions from a small, fast local model. |
-| **Auto model** | "Auto" in the model picker | Best available model per request: online when connected, local when offline. |
+| **Auto models** | "Auto" in the model picker | Three modes: **Auto** (local + online), **Auto (Local)** and **Auto (Online)**. Pick which models each may use. |
+| **Chat quick actions** | `/` in chat, buttons under answers | `/explain`, `/fix`, `/tests`, `/doc`, `/review`, `/commit`; follow-up buttons; which model answered, time and tokens; retry with another model. |
 | **Prompt refinement** | automatic | A local model rewrites your request into a clearer prompt before it is answered (same intent, nothing added). |
 | **Image generation** | ask the agent | "Generate an app icon and save it as assets/icon.png" — uses a free image model. |
 | **Model installer** | `LocalCode: Install Local Model` | Recommends free models for your computer and downloads them with a minimal progress indicator you can cancel. |
