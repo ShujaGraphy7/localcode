@@ -1,0 +1,78 @@
+# Getting started with LocalCode
+
+This guide takes you from nothing to your first AI-assisted edit. LocalCode is free; everything below uses free software and free models.
+
+## 1. What you need
+
+- A computer with **8 GB of memory or more** (16 GB is comfortable for good chat models).
+- About **5–20 GB of free disk** for models.
+- **macOS**, **Windows** or **Linux**. LocalCode is tested on macOS (Apple silicon); Windows and Linux are supported but not yet tested.
+
+## 2. Install Ollama
+
+[Ollama](https://ollama.com) runs AI models on your computer. Download it from [ollama.com/download](https://ollama.com/download), install it and start it. You do not need to download models from the terminal: LocalCode can do that for you.
+
+LocalCode also works with LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, GPT4All or any OpenAI-compatible server. It finds them automatically when they run on their usual ports.
+
+## 3. Build and run LocalCode
+
+LocalCode is an early preview, so for now you build it from source. Follow [Building from source](building.md); in short:
+
+```sh
+git clone https://github.com/ShujaGraphy7/localcode.git
+cd localcode
+pnpm install --filter '!copilot-chat' --filter '!@vscode/chat-lib'
+pnpm run compile
+./scripts/code.sh            # Windows: scripts\code.bat
+```
+
+## 4. First start
+
+When LocalCode opens for the first time:
+
+1. If no local model is installed, it offers to **install one that suits your computer**. Choose **Choose a Model…**.
+2. About 20 seconds later it asks whether to **use free online models when you are online**. Choose **Use Online Models** for the most capable free models (your prompts and shared code are then sent to the free providers), or **Local Only** to keep everything on your computer. You can change this any time.
+
+## 5. Install models
+
+Open the Command Palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` on Windows and Linux) and run **LocalCode: Install Local Model**.
+
+![Install Local Model](images/install-models.jpg)
+
+- The title shows your computer's memory and free disk.
+- **★** marks the best model for your computer in each group: one for **Chat and Agent**, one for **Tab autocomplete**. Install both.
+- Each model says whether it **runs well**, **fits but may be slow**, or is **too large**.
+- **Another Ollama model…** installs any model from [ollama.com/library](https://ollama.com/library).
+
+The download shows as a small entry in the status bar. Hover it for details and a **Cancel** link; it disappears when the download finishes.
+
+![Download progress in the status bar](images/download-status.jpg)
+
+## 6. Your first chat
+
+1. Open a project folder (**File > Open Folder**).
+2. Open a file and press **`Cmd/Ctrl+L`** to open chat.
+3. Ask something about the file, for example *"Explain what this file does."* The open file is included automatically.
+
+## 7. Let the agent make changes
+
+1. In the chat input, switch the mode to **Agent**.
+2. Ask for a change, for example *"Add input validation to the signup form and show an error message."*
+3. LocalCode reads the relevant files, edits them and runs commands if needed (you approve each command).
+4. Review each edit in the editor and choose **Keep** or **Undo**.
+
+## 8. Tab autocomplete
+
+Start typing code. Grey ghost text appears with a suggestion; press **`Tab`** to accept it. The status bar shows which model Tab uses (`Tab: qwen2.5-coder:1.5b`). Click it to change the model.
+
+## 9. Choose a model
+
+The model picker sits below the chat input. **Auto** (recommended) picks the best model for every request. You can also pick a specific local model, or a free online model from the **Online Models (free)** tab.
+
+![Model picker](images/model-picker.jpg)
+
+## Next steps
+
+- [Features](features.md) — everything LocalCode can do
+- [Models](models.md) — free online providers, keys and how Auto chooses
+- [Privacy](privacy.md) — what leaves your computer, and when
