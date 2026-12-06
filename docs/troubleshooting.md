@@ -16,6 +16,16 @@
 
 **Status bar says "offline".** LocalCode could not reach the online providers and is using local models. It checks again every minute and when the window regains focus.
 
+**"Today's data limit for online models is used up."** You set a daily limit in low-bandwidth mode (`localcode.lowBandwidth.dailyLimitMB`). Local and shared models keep working; the limit resets at midnight. Raise or remove the limit in Settings.
+
+**LocalCode switched to a smaller model.** Battery and heat mode saves power on battery, when memory is low or when the computer is hot (the status bar shows a lightning icon and the reason). Plug in, or set `localcode.powerSaving` to `off`. A model you pick yourself in the model picker is never changed.
+
+**A shared computer doesn't show up, or can't be reached.** See [Classroom sharing](classroom.md#troubleshooting): same network, firewall, or enter the address manually.
+
+**The answer only gives hints.** Learn mode is on (graduation cap in the status bar). Turn it off with **LocalCode: Toggle Learn Mode**.
+
+**I see `[REDACTED …]` in what the model received.** Secret guard removed a key or password before sending to an online model or shared computer. If it removed something that isn't a secret, set `localcode.secretGuard` to `ask`.
+
 **Something else.** Open the Output panel (`Cmd/Ctrl+Shift+U`) and choose **LocalCode** from the drop-down: it logs model discovery, which model answered, downloads and errors.
 
 ## FAQ
@@ -31,5 +41,9 @@
 **Which model should I use?** Run **LocalCode: Install Local Model**; the ★ marks the best models for your computer. See [Models](models.md).
 
 **Can I use my VS Code extensions and settings?** Extensions install from Open VSX, which has most popular extensions. Settings and keybindings work the same as in VS Code.
+
+**Can a school lab share one strong computer?** Yes, see [Classroom sharing](classroom.md).
+
+**Can I get explanations in Urdu, Hindi, Arabic or another language?** Yes: choose it during **LocalCode: Set Up LocalCode** or with `localcode.explanationLanguage`. Code stays in English.
 
 **I only have 8 GB of memory.** Use `qwen3:4b` or `qwen2.5-coder:3b` for chat and `qwen2.5-coder:1.5b` for Tab, and turn on free online models for harder tasks.

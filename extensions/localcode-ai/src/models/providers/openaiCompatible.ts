@@ -5,11 +5,17 @@
 
 import { ChatChunk, ChatMessage, ChatRequest, FetchLike, FimRequest, LocalEndpoint, LocalModel, LocalModelError, ModelProvider, ToolsUnsupportedError, looksLikeToolsUnsupported, toRateLimitedError } from '../localModels';
 import { cleanFimCompletion, fimTemplateFor } from '../fim';
-import { ensureOk, readSseData, timeoutSignal } from '../streaming';
+import { ByteCounter, ensureOk, readSseData, timeoutSignal } from '../streaming';
 import { isEmbeddingModel } from './ollama';
 
 interface OpenAIModelsResponse {
 	data?: { id: string; owned_by?: string }[];
+}
+
+/** Token counts some servers add to a stream chunk (usually the last one). */
+interface OpenAIUsage {
+	prompt_tokens?: number;
+	completion_tokens?: number;
 }
 
 interface OpenAIStreamChunk {
@@ -20,6 +26,9 @@ interface OpenAIStreamChunk {
 		};
 		finish_reason?: string | null;
 	}[];
+	usage?: OpenAIUsage | null;
+	/** Groq reports usage here. */
+	x_groq?: { usage?: OpenAIUsage | null };
 	error?: { message?: string };
 }
 
@@ -67,10 +76,11 @@ export class OpenAICompatibleProvider implements ModelProvider {
 			body.tools = request.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
 		}
 
+		const bodyText = JSON.stringify(body);
 		const res = await this.fetchFn(`${request.model.endpoint.baseUrl}${request.model.endpoint.chatPath ?? '/v1/chat/completions'}`, {
 			method: 'POST',
 			headers: this.headers(request.model.endpoint),
-			body: JSON.stringify(body),
+			body: bodyText,
 			signal: request.signal,
 		});
 		if (!res.ok) {
@@ -91,10 +101,16 @@ export class OpenAICompatibleProvider implements ModelProvider {
 		// Tool call arguments stream in fragments keyed by index; accumulate then emit at the end.
 		const pending = new Map<number, { id: string; name: string; args: string }>();
 		let finishReason: string | undefined;
+		const received: ByteCounter = { bytes: 0 };
+		let tokens: OpenAIUsage | undefined;
 
-		for await (const chunk of readSseData<OpenAIStreamChunk>(res.body, request.signal)) {
+		for await (const chunk of readSseData<OpenAIStreamChunk>(res.body, request.signal, received)) {
 			if (chunk.error) {
 				throw new LocalModelError(chunk.error.message ?? 'Unknown server error');
+			}
+			const usage = chunk.usage ?? chunk.x_groq?.usage;
+			if (usage) {
+				tokens = usage;
 			}
 			const choice = chunk.choices?.[0];
 			if (!choice) {
@@ -124,7 +140,16 @@ export class OpenAICompatibleProvider implements ModelProvider {
 		for (const [, c] of [...pending.entries()].sort((a, b) => a[0] - b[0])) {
 			yield { type: 'toolCall', call: { id: c.id, name: c.name, arguments: c.args || '{}' } };
 		}
-		yield { type: 'done', reason: finishReason };
+		yield {
+			type: 'done',
+			reason: finishReason,
+			usage: {
+				...(typeof tokens?.prompt_tokens === 'number' ? { promptTokens: tokens.prompt_tokens } : {}),
+				...(typeof tokens?.completion_tokens === 'number' ? { completionTokens: tokens.completion_tokens } : {}),
+				bytesSent: Buffer.byteLength(bodyText),
+				bytesReceived: received.bytes,
+			},
+		};
 	}
 
 	async warmUp(_model: LocalModel): Promise<void> {

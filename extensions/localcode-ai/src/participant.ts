@@ -4,6 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
+import { StatsStore } from './stats';
+import { SharedModelService } from './sharedModels';
+import { RequestPipeline } from './requestPipeline';
 import * as os from 'os';
 import { extractCode, findEditRange } from './models/edits';
 import { READ_ONLY_TOOL_NAMES, displayPath, readText, resolveWorkspacePath } from './workspaceTools';
@@ -12,6 +15,8 @@ import { OnlineModelService } from './onlineModels';
 import { PromptRefiner } from './promptRefiner';
 import { AUTO_MODEL_ID, RouteNotifier } from './lmProvider';
 import { FreeImageGenerator } from './models/imageGen';
+import { explanationLanguage, languageInstruction } from './models/language';
+import { ConceptTrailerFilter, tutorInstructions } from './models/learn';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
 
@@ -73,8 +78,11 @@ export class LocalChatParticipants implements vscode.Disposable {
 	constructor(
 		private readonly service: LocalModelService,
 		private readonly online: OnlineModelService,
+		private readonly shared: SharedModelService,
 		private readonly refiner: PromptRefiner,
 		private readonly routes: RouteNotifier,
+		private readonly stats: StatsStore,
+		private readonly pipeline: RequestPipeline,
 		private readonly log: vscode.LogOutputChannel,
 	) {
 		const modes: [string, Mode][] = [
@@ -95,19 +103,24 @@ export class LocalChatParticipants implements vscode.Disposable {
 
 	private async handle(mode: Mode, request: vscode.ChatRequest, context: vscode.ChatContext, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
 		await this.service.whenReady();
-		if (!this.service.models.length && !this.online.models.length) {
+		if (!this.service.models.length && !this.online.models.length && !this.shared.models.length) {
 			stream.markdown(noModelsMessage());
 			stream.button({ command: 'localcode.refreshModels', title: 'Retry' });
 			return {};
 		}
-		if (request.model.vendor !== 'localcode' && request.model.vendor !== 'localcode-online') {
-			stream.warning(`LocalCode runs local models and free online models. Select one in the model picker (currently: ${request.model.name}).`);
+		if (request.model.vendor !== 'localcode' && request.model.vendor !== 'localcode-online' && request.model.vendor !== 'localcode-shared') {
+			stream.warning(`LocalCode runs local models, models shared by computers on your network, and free online models. Select one in the model picker (currently: ${request.model.name}).`);
 			return {};
 		}
 
 		try {
 			const editorData = request.location2;
 			if (mode === 'editor' && editorData instanceof vscode.ChatRequestEditorData) {
+				if (vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.enabled', false)) {
+					// Inline edit writes the code; in Learn mode the student writes it.
+					stream.markdown('Learn mode is on, so LocalCode doesn\'t write the code for you here. Ask in the chat panel (`Cmd/Ctrl+L`) for hints, or turn Learn mode off with **LocalCode: Toggle Learn Mode**.');
+					return {};
+				}
 				return await this.inlineEdit(request, editorData, stream, token);
 			}
 			return await this.chatLoop(mode, request, context, stream, token);
@@ -128,7 +141,8 @@ export class LocalChatParticipants implements vscode.Disposable {
 	// ---- Ask / Edit / Agent (chat panel) -------------------------------------------------------
 
 	private async chatLoop(mode: Mode, request: vscode.ChatRequest, context: vscode.ChatContext, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
-		const tools = this.toolsFor(mode, request);
+		const learn = isLearnMode(mode, request);
+		const tools = this.toolsFor(mode, request, learn);
 		let prompt = request.prompt;
 		if (mode !== 'terminal') {
 			const active = implicitActiveEditor(request);
@@ -138,26 +152,27 @@ export class LocalChatParticipants implements vscode.Disposable {
 			}
 		}
 		const messages: vscode.LanguageModelChatMessage[] = [
-			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, systemPrompt(mode, tools.map(t => t.name))),
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(mode, tools.map(t => t.name), learn))),
 			...historyToMessages(context),
-			vscode.LanguageModelChatMessage.User(await buildUserPrompt(request, mode !== 'terminal', prompt)),
+			vscode.LanguageModelChatMessage.User(withLanguageReminder(await buildUserPrompt(request, mode !== 'terminal', prompt))),
 		];
 		// Show which model "Auto" chose (once per model, as progress text).
 		let lastRouted: string | undefined;
 		const routeListener = request.model.id === AUTO_MODEL_ID ? this.routes.onDidRoute(m => {
 			if (m.id !== lastRouted) {
 				lastRouted = m.id;
-				stream.progress(`Auto: ${m.name} (${m.endpoint.online ? `${m.endpoint.label}, online` : m.endpoint.label})`);
+				const where = m.endpoint.shared ? `shared from ${m.endpoint.shared.hostName}` : m.endpoint.online ? `${m.endpoint.label}, online` : m.endpoint.label;
+				stream.progress(`Auto: ${m.name} (${where})`);
 			}
 		}) : undefined;
 		try {
-			return await this.runSteps(mode, request, prompt, tools, messages, stream, token);
+			return await this.runSteps(mode, request, prompt, tools, messages, stream, token, learn);
 		} finally {
 			routeListener?.dispose();
 		}
 	}
 
-	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
+	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean): Promise<vscode.ChatResult> {
 
 		const maxSteps = mode === 'agent' ? vscode.workspace.getConfiguration('localcode').get<number>('agent.maxSteps', 25) : 8;
 		const editedFiles = new Set<string>();
@@ -168,20 +183,35 @@ export class LocalChatParticipants implements vscode.Disposable {
 		let verified = false;
 		// While true, the model's text is not shown: it is answering the completeness check below.
 		let checking = false;
+		// Learn mode: hides the trailing "Concepts: …" line of each model turn and collects the concepts.
+		const concepts = new Set<string>();
+		const showText = (text: string) => {
+			if (text) {
+				stream.markdown(text);
+			}
+		};
 
 		for (let step = 0; step < maxSteps; step++) {
 			const response = await request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat' }, token);
 			const textParts: vscode.LanguageModelTextPart[] = [];
 			const calls: vscode.LanguageModelToolCallPart[] = [];
+			const trailer = learn ? new ConceptTrailerFilter() : undefined;
 			for await (const part of response.stream) {
 				if (part instanceof vscode.LanguageModelTextPart) {
 					if (!checking) {
-						stream.markdown(part.value);
+						showText(trailer ? trailer.push(part.value) : part.value);
 					}
 					textParts.push(part);
 				} else if (part instanceof vscode.LanguageModelToolCallPart) {
 					calls.push(part);
 				}
+			}
+			if (trailer) {
+				const rest = trailer.finish();
+				if (!checking) {
+					showText(rest.text);
+				}
+				rest.concepts.forEach(c => concepts.add(c));
 			}
 			if (token.isCancellationRequested) {
 				break;
@@ -190,7 +220,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 				// Local models often end their turn silently right after a tool result, before the
 				// request is finished (e.g. a function implemented but not exported). Ask them to continue.
 				const said = textParts.map(p => p.value).join('').trim();
-				if (step > 0 && !said && nudges < MAX_CONTINUE_NUDGES && (mode === 'agent' || mode === 'edit')) {
+				if (step > 0 && !said && nudges < MAX_CONTINUE_NUDGES && !learn && (mode === 'agent' || mode === 'edit')) {
 					nudges++;
 					this.log.info(`[${mode}] model stopped without a reply; asking it to continue (${nudges}/${MAX_CONTINUE_NUDGES})`);
 					messages.push(vscode.LanguageModelChatMessage.User(continuePrompt(prompt)));
@@ -217,8 +247,12 @@ export class LocalChatParticipants implements vscode.Disposable {
 
 			messages.push(vscode.LanguageModelChatMessage.Assistant([...textParts, ...calls]));
 			const results: vscode.LanguageModelToolResultPart[] = [];
+			const offered = new Set(tools.map(t => t.name));
 			for (const call of calls) {
-				const resultText = await this.runTool(call, request, stream, token, editedFiles, readFiles);
+				// Only run tools offered for this request (Learn mode offers no edit or terminal tools).
+				const resultText = offered.has(call.name)
+					? await this.runTool(call, request, stream, token, editedFiles, readFiles)
+					: `Error: the tool ${call.name} is not available here. Use only the tools you were given.`;
 				results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(resultText)]));
 			}
 			messages.push(vscode.LanguageModelChatMessage.User(results));
@@ -227,10 +261,14 @@ export class LocalChatParticipants implements vscode.Disposable {
 				stream.warning(`Stopped after ${maxSteps} tool steps. Send "continue" to keep going, or raise \`localcode.agent.maxSteps\`.`);
 			}
 		}
+		if (concepts.size) {
+			this.stats.recordConcepts([...concepts]);
+		}
 		return { metadata: { mode, editedFiles: [...editedFiles] } };
 	}
 
-	private toolsFor(mode: Mode, request: vscode.ChatRequest): vscode.LanguageModelChatTool[] {
+	/** Tools for a mode. Learn mode keeps only the read and search tools: the student writes the code. */
+	private toolsFor(mode: Mode, request: vscode.ChatRequest, learn: boolean): vscode.LanguageModelChatTool[] {
 		if (mode === 'terminal') {
 			return [];
 		}
@@ -247,7 +285,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		const out: vscode.LanguageModelChatTool[] = READ_ONLY_TOOL_NAMES.flatMap(pick);
-		if (!vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
+		if (learn || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
 			return out;
 		}
 		if (mode === 'edit' || mode === 'agent') {
@@ -264,7 +302,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 
 	private async runTool(call: vscode.LanguageModelToolCallPart, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>, readFiles: Set<string>): Promise<string> {
 		const input = (call.input ?? {}) as Record<string, unknown>;
-		this.log.info(`tool ${call.name} ${JSON.stringify(input).slice(0, 300)}`);
+		this.log.info(`tool ${call.name} ${this.pipeline.redact(JSON.stringify(input)).slice(0, 300)}`);
 		try {
 			if (call.name === EDIT_TOOL) {
 				return await this.applyEdit(String(input.path ?? ''), String(input.old_string ?? ''), String(input.new_string ?? ''), stream, editedFiles, readFiles);
@@ -315,9 +353,12 @@ export class LocalChatParticipants implements vscode.Disposable {
 		if (!this.online.enabled) {
 			return 'Error: image generation needs free online models, which are turned off.';
 		}
-		const prompt = String(input.prompt ?? '').trim();
+		const prompt = this.pipeline.redact(String(input.prompt ?? '').trim());
 		if (!prompt) {
 			return 'Error: prompt is empty.';
+		}
+		if (this.pipeline.overDataLimit()) {
+			return 'Error: today\'s data limit for online models is used up, so no image can be generated until tomorrow.';
 		}
 		const abort = new AbortController();
 		const sub = token.onCancellationRequested(() => abort.abort());
@@ -330,6 +371,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			// Save with the extension that matches the returned format.
 			const requested = String(input.path ?? 'image').replace(/\.[a-z0-9]+$/i, '');
 			const uri = resolveWorkspacePath(`${requested}.${image.extension}`);
+			this.pipeline.recordOnlineTraffic(Buffer.byteLength(prompt), image.bytes.length);
 			await vscode.workspace.fs.writeFile(uri, image.bytes);
 			editedFiles.add(displayPath(uri));
 			stream.reference(uri);
@@ -395,8 +437,9 @@ export class LocalChatParticipants implements vscode.Disposable {
 		].join('\n');
 
 		stream.progress(`Generating with ${request.model.name}…`);
+		const system = ['You are an expert programmer embedded in a code editor. You make precise, minimal edits.', configuredLanguageInstruction()].filter(Boolean).join('\n');
 		const response = await request.model.sendRequest([
-			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, 'You are an expert programmer embedded in a code editor. You make precise, minimal edits.'),
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, system),
 			vscode.LanguageModelChatMessage.User(prompt),
 		], {}, token);
 		let reply = '';
@@ -419,7 +462,34 @@ export class LocalChatParticipants implements vscode.Disposable {
 
 // ---- prompt helpers ---------------------------------------------------------------------------
 
-function systemPrompt(mode: Mode, toolNames: string[]): string {
+/** Learn mode applies to the chat modes when the setting is on or the request uses `/learn`. */
+function isLearnMode(mode: Mode, request: vscode.ChatRequest): boolean {
+	return (mode === 'ask' || mode === 'edit' || mode === 'agent')
+		&& (request.command === 'learn' || vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.enabled', false));
+}
+
+/** The "write explanations in <language>" line for `localcode.explanationLanguage`, if not English. */
+function configuredLanguageInstruction(): string | undefined {
+	return languageInstruction(vscode.workspace.getConfiguration('localcode').get<string>('explanationLanguage', 'auto'), vscode.env.language);
+}
+
+/**
+ * Puts the explanation-language instruction last in the system prompt, where small local models
+ * follow it most reliably.
+ */
+function withLanguage(system: string): string {
+	const instruction = configuredLanguageInstruction();
+	return instruction ? `${system}\n${instruction}` : system;
+}
+
+/** Adds a one-line language reminder after the user's request (not for English). */
+function withLanguageReminder(userPrompt: string): string {
+	const setting = vscode.workspace.getConfiguration('localcode').get<string>('explanationLanguage', 'auto');
+	const language = explanationLanguage(setting, vscode.env.language);
+	return language.toLowerCase() === 'english' ? userPrompt : `${userPrompt}\n\n(Explain in ${language}; keep code in English.)`;
+}
+
+function systemPrompt(mode: Mode, toolNames: string[], learn: boolean): string {
 	const folders = vscode.workspace.workspaceFolders?.map(f => f.uri.fsPath).join(', ') || '(no folder open)';
 	const active = vscode.window.activeTextEditor?.document;
 	const base = [
@@ -436,6 +506,10 @@ function systemPrompt(mode: Mode, toolNames: string[]): string {
 	}
 	if (toolNames.length) {
 		base.push(`Tools available: ${toolNames.join(', ')}. Use them to look at real files instead of guessing.`);
+	}
+	if (learn) {
+		base.push(tutorInstructions(vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.allowSolutions', true)));
+		return base.filter(Boolean).join('\n');
 	}
 	if (mode === 'ask') {
 		base.push('You answer questions and explain code. Do not claim to have changed files.');

@@ -64,6 +64,44 @@ With free online models on, ask the agent for images: *"Generate a 512x512 app i
 
 **LocalCode: Manage Free AI Providers** turns free online models on or off, shows each provider and its limits, opens the page to create a free key, and stores keys in your system keychain after checking them. See [Models](models.md).
 
+## Learn mode (AI tutor)
+
+For students: hints, guiding questions and step-by-step error explanations instead of finished code. It reads your project but doesn't edit files or run commands, and it keeps a list of the concepts you've practiced (**LocalCode: Show Learning Progress**). Turn it on during setup, with **LocalCode: Toggle Learn Mode**, or type `/learn` before a single question. See [Learn mode](learn-mode.md).
+
+## Explanations in your language
+
+Choose the language for explanations during setup or with `localcode.explanationLanguage`: English, Urdu, Hindi, Bengali, Arabic, Spanish, Portuguese, French, Indonesian, Turkish or Chinese. **Auto** follows the editor's display language. Code, names, commands and error messages stay in English. Larger models write other languages better.
+
+## Classroom sharing
+
+One stronger computer on the same Wi-Fi or network can share its local models with other LocalCode computers, protected by a join code. Shared models appear in the **Shared Computers** tab of the model picker, and Auto spreads requests across sharing computers. No internet needed. See [Classroom sharing](classroom.md).
+
+## Battery and heat mode
+
+When your laptop is on battery, low on memory or hot, LocalCode saves power: Auto and the default model use local models up to 8B, the context is shorter (8K), Tab uses a model up to 1.5B with lighter settings, and models are unloaded from memory sooner. With online or shared models available, Auto prefers them to spare your laptop. When the laptop is very hot, Tab pauses. Everything switches back a minute after conditions return to normal. A model you pick yourself is never changed.
+
+Choose **Auto** (recommended), **Always Save Power** or **Off** during setup or with `localcode.powerSaving`. The status bar shows a lightning icon and the reason while saving power.
+
+## Secret guard
+
+Before your prompt and code are sent to a free online model or a shared computer, LocalCode looks for API keys (AWS, GitHub, OpenAI, Anthropic, Google, Slack, Stripe), private keys, tokens, passwords, credentials in URLs and `.env` values, and replaces them with `[REDACTED …]`. This also covers files the agent reads, such as `.env`. A status bar message says how many secrets were removed. Local models get your code unchanged, because it never leaves your computer.
+
+Set `localcode.secretGuard` to `ask` to decide each time, or `off` to turn it off.
+
+## Low-bandwidth mode
+
+For slow or metered internet (`localcode.lowBandwidth.enabled`, or choose it during setup). Requests to online models carry less: older conversation turns are dropped first, and long files and tool output are shortened to their beginning and end. The status bar tooltip shows the data used today.
+
+Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached, LocalCode uses local and shared models until midnight.
+
+## Savings meter
+
+**LocalCode: Show Savings** shows how many AI requests you've made, how many ran on your own computer, on shared computers or offline, and an estimate of the money saved compared with paid AI tools. There are two comparisons: the same tokens at typical paid API prices ($3 per million input and $15 per million output tokens), and a typical $20 a month AI editor plan; the headline figure is the larger of the two. **Copy to Share** copies a short summary. The numbers are estimates, stay on your computer, and can be turned off with `localcode.savings.enabled`.
+
+## Setup wizard
+
+**LocalCode: Set Up LocalCode** (offered on first start, and in the welcome walkthrough) walks through explanation language, free online models, battery mode, low-bandwidth mode, Learn mode and installing a model. Every choice can be changed later in Settings.
+
 ## Look and feel
 
 - **LocalCode Dark** theme with colors from the LocalCode logo and a visible keyboard focus ring.

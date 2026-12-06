@@ -86,7 +86,7 @@ suite('LocalCode - local models', () => {
 			{ type: 'text', text: 'Hel' },
 			{ type: 'text', text: 'lo' },
 			{ type: 'toolCall', call: { id: 'call_0', name: 'read_file', arguments: '{"path":"a.ts"}' } },
-			{ type: 'done', reason: 'stop' },
+			{ type: 'done', reason: 'stop', usage: { bytesSent: 103, bytesReceived: 255 } },
 		]);
 	});
 
@@ -133,7 +133,7 @@ suite('LocalCode - local models', () => {
 		assert.deepStrictEqual(chunks, [
 			{ type: 'text', text: 'Ok' },
 			{ type: 'toolCall', call: { id: 'c1', name: 'list_dir', arguments: '{"path":"."}' } },
-			{ type: 'done', reason: 'tool_calls' },
+			{ type: 'done', reason: 'tool_calls', usage: { bytesSent: 70, bytesReceived: 311 } },
 		]);
 	});
 

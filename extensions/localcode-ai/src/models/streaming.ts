@@ -5,8 +5,13 @@
 
 import { LocalModelError } from './localModels';
 
-/** Yields decoded lines from a byte stream, handling chunk boundaries. */
-export async function* readLines(body: ReadableStream<Uint8Array>, signal?: AbortSignal): AsyncIterable<string> {
+/** Counts the bytes read from a response body; pass one to the readers below to measure traffic. */
+export interface ByteCounter {
+	bytes: number;
+}
+
+/** Yields decoded lines from a byte stream, handling chunk boundaries. Adds the bytes read to `counter`. */
+export async function* readLines(body: ReadableStream<Uint8Array>, signal?: AbortSignal, counter?: ByteCounter): AsyncIterable<string> {
 	const reader = body.getReader();
 	const decoder = new TextDecoder();
 	let buffer = '';
@@ -18,6 +23,9 @@ export async function* readLines(body: ReadableStream<Uint8Array>, signal?: Abor
 			const { done, value } = await reader.read();
 			if (done) {
 				break;
+			}
+			if (counter) {
+				counter.bytes += value.byteLength;
 			}
 			buffer += decoder.decode(value, { stream: true });
 			let newline: number;
@@ -37,8 +45,8 @@ export async function* readLines(body: ReadableStream<Uint8Array>, signal?: Abor
 }
 
 /** Newline-delimited JSON (Ollama). */
-export async function* readNdjson<T>(body: ReadableStream<Uint8Array>, signal?: AbortSignal): AsyncIterable<T> {
-	for await (const line of readLines(body, signal)) {
+export async function* readNdjson<T>(body: ReadableStream<Uint8Array>, signal?: AbortSignal, counter?: ByteCounter): AsyncIterable<T> {
+	for await (const line of readLines(body, signal, counter)) {
 		const trimmed = line.trim();
 		if (trimmed) {
 			yield JSON.parse(trimmed) as T;
@@ -47,8 +55,8 @@ export async function* readNdjson<T>(body: ReadableStream<Uint8Array>, signal?: 
 }
 
 /** Server-sent events `data:` payloads (OpenAI-compatible). Stops at `[DONE]`. */
-export async function* readSseData<T>(body: ReadableStream<Uint8Array>, signal?: AbortSignal): AsyncIterable<T> {
-	for await (const line of readLines(body, signal)) {
+export async function* readSseData<T>(body: ReadableStream<Uint8Array>, signal?: AbortSignal, counter?: ByteCounter): AsyncIterable<T> {
+	for await (const line of readLines(body, signal, counter)) {
 		if (!line.startsWith('data:')) {
 			continue;
 		}

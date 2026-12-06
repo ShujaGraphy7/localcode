@@ -168,15 +168,32 @@ def getting_started_content(text):
 };
 
 """
+	setup_step = """const LocalCodeSetupStep: BuiltinGettingStartedStep = {
+	id: 'localcodeSetup',
+	title: localize('gettingStarted.localcodeSetup.title', "Personalize LocalCode"),
+	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Choose the language for AI explanations, online or local-only models, the battery mode, and Learn mode for hints instead of finished answers.\\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Set Up LocalCode"), 'command:localcode.setup')),
+	completionEvents: ['onCommand:localcode.setup'],
+	media: {
+		type: 'svg', altText: 'LocalCode settings', path: 'settings.svg'
+	},
+};
+
+"""
 	if 'localcodeAI' in text:
 		# Already patched: refresh the step so wording changes here reach the file.
-		return re.sub(r"const LocalCodeAIStep: BuiltinGettingStartedStep = \{.*?\n\};\n\n", lambda _: step, text, count=1, flags=re.S)
-	start = text.index("const CopilotStepTitle = ")
-	end = text.index("export const walkthroughs: GettingStartedWalkthroughContent = [")
-	text = text[:start] + step + text[end:]
-	text = text.replace('"Get started with VS Code")', '"Get started with LocalCode")', 1)
-	text = text.replace("'Setup VS Code')", "'Set Up LocalCode')", 1)
-	return re.sub(r"(\t\t\t\tcreateCopilotSetupStep\([^\n]*\n)+", "\t\t\t\tLocalCodeAIStep,\n", text, count=1)
+		text = re.sub(r"const LocalCodeAIStep: BuiltinGettingStartedStep = \{.*?\n\};\n\n", lambda _: step, text, count=1, flags=re.S)
+	else:
+		start = text.index("const CopilotStepTitle = ")
+		end = text.index("export const walkthroughs: GettingStartedWalkthroughContent = [")
+		text = text[:start] + step + text[end:]
+		text = text.replace('"Get started with VS Code")', '"Get started with LocalCode")', 1)
+		text = text.replace("'Setup VS Code')", "'Set Up LocalCode')", 1)
+		text = re.sub(r"(\t\t\t\tcreateCopilotSetupStep\([^\n]*\n)+", "\t\t\t\tLocalCodeAIStep,\n", text, count=1)
+	# Second Setup step: the Set Up LocalCode wizard (language, online models, battery, Learn mode).
+	if 'LocalCodeSetupStep' in text:
+		return re.sub(r"const LocalCodeSetupStep: BuiltinGettingStartedStep = \{.*?\n\};\n\n", lambda _: setup_step, text, count=1, flags=re.S)
+	text = text.replace(step, step + setup_step, 1)
+	return text.replace("\t\t\t\tLocalCodeAIStep,\n", "\t\t\t\tLocalCodeAIStep,\n\t\t\t\tLocalCodeSetupStep,\n", 1)
 
 
 edit('src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts', chat_shared_contribution)

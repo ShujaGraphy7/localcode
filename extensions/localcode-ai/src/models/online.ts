@@ -261,20 +261,47 @@ export function estimateBillions(model: LocalModel): number | undefined {
 	return undefined;
 }
 
+/** Smallest local model (billions of parameters) that is still useful for chat while saving power. */
+const MIN_CHAT_B = 3;
+
 export interface RouteTask {
 	/** The request offers tools: the model must be able to call them. */
 	readonly needsTools: boolean;
 	/** Agent or edit work, which takes many model calls (it offers edit or terminal tools). */
 	readonly manySteps: boolean;
+	/**
+	 * Power saving: local models larger than this (billions of parameters) rank below everything
+	 * else but stay as a last fallback.
+	 */
+	readonly maxLocalB?: number;
+	/** Power saving with online models on: prefer online and shared models to spare this computer. */
+	readonly offloadCompute?: boolean;
+}
+
+/** Extra signals for ranking beyond the models themselves. */
+export interface RouteSignals {
+	/** Epoch milliseconds until which a model is cooling down after a rate limit or failure. */
+	readonly cooldownUntil?: ReadonlyMap<string, number>;
+	/** How busy each model's server is, 0 (idle) to 1 (full), for shared computers. */
+	readonly load?: ReadonlyMap<string, number>;
 }
 
 /**
  * Orders the chat models from best to worst for a task. Larger models rank higher; models that
  * cannot call tools are dropped for tool tasks; models whose free limit allows only a request or
  * two per minute rank below local models for agent and edit work, which makes many calls.
- * Models still in a rate-limit cooldown go last.
+ * Busy shared computers rank lower, so requests spread across them. Models still in a cooldown
+ * go last.
  */
-export function rankModelsForTask(models: readonly LocalModel[], task: RouteTask, cooldownUntil: ReadonlyMap<string, number> = new Map(), now = Date.now()): LocalModel[] {
+export function rankModelsForTask(models: readonly LocalModel[], task: RouteTask, signals: RouteSignals | ReadonlyMap<string, number> = {}, now = Date.now()): LocalModel[] {
+	const { cooldownUntil = new Map<string, number>(), load = new Map<string, number>() } = signals instanceof Map ? { cooldownUntil: signals } : signals as RouteSignals;
+	// Power saving only steers away from big local models when a usable smaller one (3B or more)
+	// exists; a 1B model answering chat would be worse than a slow answer.
+	const isLocal = (m: LocalModel) => !m.endpoint.online && !m.endpoint.shared;
+	const capLocal = task.maxLocalB !== undefined && models.some(m => {
+		const b = isLocal(m) ? estimateBillions(m) ?? 7 : 0;
+		return b >= MIN_CHAT_B && b <= task.maxLocalB!;
+	});
 	const score = (m: LocalModel): number => {
 		const online = m.endpoint.online;
 		const b = estimateBillions(m) ?? (online ? 60 : 7);
@@ -288,6 +315,14 @@ export function rankModelsForTask(models: readonly LocalModel[], task: RouteTask
 				s -= 100;
 			}
 		}
+		const local = isLocal(m);
+		if (local && capLocal && b > task.maxLocalB!) {
+			s -= 200;
+		}
+		if (!local && task.offloadCompute) {
+			s += 15;
+		}
+		s -= 8 * Math.min(1, Math.max(0, load.get(m.id) ?? 0));
 		if ((cooldownUntil.get(m.id) ?? 0) > now) {
 			s -= 1000;
 		}

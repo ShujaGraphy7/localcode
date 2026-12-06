@@ -22,6 +22,17 @@ Open settings with `Cmd/Ctrl+,` and search for `localcode`.
 | `localcode.online.disabledProviders` | `["ovhcloud"]` | Online providers to leave out: `pollinations`, `ovhcloud`, `openrouter`, `groq`, `gemini` |
 | `localcode.online.imageModel` | `black-forest-labs/flux.1-schnell` | Image model when a Pollinations key is saved |
 | `localcode.localModels.suggestOnStartup` | `true` | Offer to install a model when none is installed |
+| `localcode.explanationLanguage` | `auto` | Language for chat explanations (`auto` follows the editor's display language); code stays in English |
+| `localcode.learnMode.enabled` | `false` | Learn mode: hints and guiding questions instead of finished answers; no file edits or commands |
+| `localcode.learnMode.allowSolutions` | `true` | In Learn mode, give the full solution when the student explicitly asks |
+| `localcode.powerSaving` | `auto` | Battery and heat mode: `auto` (on battery, low memory or hot), `on` (always) or `off` |
+| `localcode.secretGuard` | `redact` | Before sending to online models or shared computers: `redact` secrets, `ask` first, or `off` |
+| `localcode.lowBandwidth.enabled` | `false` | Send less context to online models and show the data used |
+| `localcode.lowBandwidth.dailyLimitMB` | `0` | Daily data limit for online models in MB (`0`: no limit) |
+| `localcode.savings.enabled` | `true` | Count requests and estimate the money saved (stays on this computer) |
+| `localcode.share.port` | `47610` | Port used when sharing this computer's models |
+| `localcode.share.maxConcurrent` | `2` | Requests from other computers answered at the same time when sharing |
+| `localcode.shared.discover` | `true` | Look for computers on the local network that share their models |
 
 ## Commands
 
@@ -29,6 +40,7 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 
 | Command | What it does |
 |---|---|
+| **LocalCode: Set Up LocalCode** | Choose language, online models, battery mode, low bandwidth and Learn mode |
 | **LocalCode: Install Local Model** | Recommend and install free local models for this computer |
 | **LocalCode: Manage Free AI Providers** | Turn online models or single providers on or off, get and paste free keys |
 | **LocalCode: Enable Free Online Models** / **Turn Off Free Online Models** | Switch online models on or off |
@@ -37,6 +49,11 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 | **LocalCode: Select Autocomplete Model** | Choose the Tab model |
 | **LocalCode: Toggle Tab Autocomplete** | Turn Tab on or off |
 | **LocalCode: Refresh Local Models** | Look for servers and models now |
+| **LocalCode: Toggle Learn Mode** | Turn Learn mode (AI tutor) on or off |
+| **LocalCode: Show Learning Progress** | Concepts practiced in Learn mode |
+| **LocalCode: Show Savings** | Requests, where they ran, and the estimated money saved |
+| **LocalCode: Share This Computer's Models** / **Stop Sharing** | Share local models with computers on the local network, with a join code |
+| **LocalCode: Join Shared Computer** / **Leave Shared Computer** | Use or stop using another computer's shared models |
 
 ## Keyboard shortcuts
 

@@ -13,7 +13,8 @@
 		"chatParticipantAdditions",
 		"chatParticipantPrivate",
 		"chatProvider",
-		"languageModelSystem"
+		"languageModelSystem",
+		"environmentPower"
 	],
 	"main": "./out/extension",
 	"categories": [
@@ -42,6 +43,10 @@
 			{
 				"vendor": "localcode-online",
 				"displayName": "%vendor.online%"
+			},
+			{
+				"vendor": "localcode-shared",
+				"displayName": "%vendor.shared%"
 			}
 		],
 		"chatParticipants": [
@@ -56,6 +61,12 @@
 				],
 				"modes": [
 					"ask"
+				],
+				"commands": [
+					{
+						"name": "learn",
+						"description": "%command.learn%"
+					}
 				]
 			},
 			{
@@ -320,6 +331,114 @@
 					"type": "boolean",
 					"default": true,
 					"markdownDescription": "%config.localModels.suggestOnStartup%"
+				},
+				"localcode.explanationLanguage": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"English",
+						"Urdu",
+						"Hindi",
+						"Bengali",
+						"Arabic",
+						"Spanish",
+						"Portuguese",
+						"French",
+						"Indonesian",
+						"Turkish",
+						"Chinese"
+					],
+					"enumDescriptions": [
+						"%config.explanationLanguage.auto%",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						"",
+						""
+					],
+					"default": "auto",
+					"markdownDescription": "%config.explanationLanguage%"
+				},
+				"localcode.learnMode.enabled": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "%config.learnMode.enabled%"
+				},
+				"localcode.learnMode.allowSolutions": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.learnMode.allowSolutions%"
+				},
+				"localcode.powerSaving": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"on",
+						"off"
+					],
+					"enumDescriptions": [
+						"%config.powerSaving.auto%",
+						"%config.powerSaving.on%",
+						"%config.powerSaving.off%"
+					],
+					"default": "auto",
+					"markdownDescription": "%config.powerSaving%"
+				},
+				"localcode.secretGuard": {
+					"type": "string",
+					"enum": [
+						"redact",
+						"ask",
+						"off"
+					],
+					"enumDescriptions": [
+						"%config.secretGuard.redact%",
+						"%config.secretGuard.ask%",
+						"%config.secretGuard.off%"
+					],
+					"default": "redact",
+					"markdownDescription": "%config.secretGuard%"
+				},
+				"localcode.lowBandwidth.enabled": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "%config.lowBandwidth.enabled%"
+				},
+				"localcode.lowBandwidth.dailyLimitMB": {
+					"type": "number",
+					"default": 0,
+					"minimum": 0,
+					"markdownDescription": "%config.lowBandwidth.dailyLimitMB%"
+				},
+				"localcode.savings.enabled": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.savings.enabled%"
+				},
+				"localcode.share.port": {
+					"type": "number",
+					"default": 47610,
+					"minimum": 1024,
+					"maximum": 65535,
+					"markdownDescription": "%config.share.port%"
+				},
+				"localcode.share.maxConcurrent": {
+					"type": "number",
+					"default": 2,
+					"minimum": 1,
+					"maximum": 16,
+					"markdownDescription": "%config.share.maxConcurrent%"
+				},
+				"localcode.shared.discover": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.shared.discover%"
 				}
 			}
 		},
@@ -379,6 +498,46 @@
 			{
 				"command": "localcode.installModel",
 				"title": "%command.installModel%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.setup",
+				"title": "%command.setup%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.toggleLearnMode",
+				"title": "%command.toggleLearnMode%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.showLearningProgress",
+				"title": "%command.showLearningProgress%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.showSavings",
+				"title": "%command.showSavings%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.share.start",
+				"title": "%command.share.start%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.share.stop",
+				"title": "%command.share.stop%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.shared.join",
+				"title": "%command.shared.join%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.shared.leave",
+				"title": "%command.shared.leave%",
 				"category": "LocalCode"
 			}
 		],

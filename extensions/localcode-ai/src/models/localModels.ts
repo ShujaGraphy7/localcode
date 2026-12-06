@@ -23,6 +23,15 @@ export interface LocalEndpoint {
 	readonly chatPath?: string;
 	/** Set for free online providers; absent for servers on this machine or network. */
 	readonly online?: OnlineEndpointInfo;
+	/** Set for models another LocalCode computer on the local network shares (Classroom sharing). */
+	readonly shared?: SharedEndpointInfo;
+}
+
+export interface SharedEndpointInfo {
+	/** Stable id of the sharing computer (from its beacon). */
+	readonly hostId: string;
+	/** Name of the sharing computer, shown in the model picker. */
+	readonly hostName: string;
 }
 
 export interface OnlineEndpointInfo {
@@ -83,13 +92,27 @@ export interface ChatRequest {
 	readonly maxTokens?: number;
 	/** Context window to request from runtimes that need it set explicitly (Ollama `num_ctx`). */
 	readonly contextLength?: number;
+	/** How long the runtime keeps the model loaded after the request (Ollama `keep_alive`, e.g. `30m`). */
+	readonly keepAlive?: string;
 	readonly signal?: AbortSignal;
+}
+
+/** Token and traffic counts of one request, reported with the final `done` chunk. */
+export interface ChatUsage {
+	/** Tokens in the prompt, when the server reports them. */
+	readonly promptTokens?: number;
+	/** Tokens generated, when the server reports them. */
+	readonly completionTokens?: number;
+	/** Bytes of the request body sent. */
+	readonly bytesSent: number;
+	/** Bytes of the response body received. */
+	readonly bytesReceived: number;
 }
 
 export type ChatChunk =
 	| { readonly type: 'text'; readonly text: string }
 	| { readonly type: 'toolCall'; readonly call: ToolCall }
-	| { readonly type: 'done'; readonly reason?: string };
+	| { readonly type: 'done'; readonly reason?: string; readonly usage?: ChatUsage };
 
 export interface FimRequest {
 	readonly model: LocalModel;
@@ -97,6 +120,8 @@ export interface FimRequest {
 	readonly suffix: string;
 	readonly maxTokens?: number;
 	readonly stop?: readonly string[];
+	/** How long the runtime keeps the model loaded after the request (Ollama `keep_alive`). */
+	readonly keepAlive?: string;
 	readonly signal?: AbortSignal;
 	/**
 	 * Epoch milliseconds by which an answer is needed. Providers that stream stop generating at the
@@ -117,7 +142,7 @@ export interface ModelProvider {
 	 * Tab autocomplete needs this: the editor cancels completions after ~750ms, which is shorter
 	 * than a cold model load, so without it a model that was unloaded never comes back.
 	 */
-	warmUp(model: LocalModel): Promise<void>;
+	warmUp(model: LocalModel, keepAlive?: string): Promise<void>;
 }
 
 /** Minimal fetch signature so callers can inject node/electron/test implementations. */

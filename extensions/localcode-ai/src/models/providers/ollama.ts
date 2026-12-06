@@ -26,6 +26,8 @@ interface OllamaChatChunk {
 	done?: boolean;
 	done_reason?: string;
 	error?: string;
+	prompt_eval_count?: number;
+	eval_count?: number;
 }
 
 /** Talks to Ollama's native API (default http://127.0.0.1:11434). */
@@ -67,16 +69,18 @@ export class OllamaProvider implements ModelProvider {
 				...(request.maxTokens !== undefined ? { num_predict: request.maxTokens } : {}),
 				...(request.contextLength !== undefined ? { num_ctx: request.contextLength } : {}),
 			},
-			keep_alive: '30m',
+			keep_alive: request.keepAlive ?? '30m',
 		};
 		if (request.tools?.length) {
 			body.tools = request.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
 		}
 
+		const json = JSON.stringify(body);
+		const bytesSent = Buffer.byteLength(json);
 		const res = await this.fetchFn(`${request.model.endpoint.baseUrl}/api/chat`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body),
+			body: json,
 			signal: request.signal,
 		});
 		if (!res.ok) {
@@ -91,7 +95,8 @@ export class OllamaProvider implements ModelProvider {
 		}
 
 		let callIndex = 0;
-		for await (const chunk of readNdjson<OllamaChatChunk>(res.body, request.signal)) {
+		const received = { bytes: 0 };
+		for await (const chunk of readNdjson<OllamaChatChunk>(countBytes(res.body, received), request.signal)) {
 			if (chunk.error) {
 				throw new LocalModelError(`Ollama: ${chunk.error}`);
 			}
@@ -111,20 +116,24 @@ export class OllamaProvider implements ModelProvider {
 				};
 			}
 			if (chunk.done) {
-				yield { type: 'done', reason: chunk.done_reason };
+				yield {
+					type: 'done',
+					reason: chunk.done_reason,
+					usage: { bytesSent, bytesReceived: received.bytes, ...(chunk.prompt_eval_count !== undefined ? { promptTokens: chunk.prompt_eval_count } : {}), ...(chunk.eval_count !== undefined ? { completionTokens: chunk.eval_count } : {}) },
+				};
 				return;
 			}
 		}
-		yield { type: 'done' };
+		yield { type: 'done', usage: { bytesSent, bytesReceived: received.bytes } };
 	}
 
-	async warmUp(model: LocalModel): Promise<void> {
+	async warmUp(model: LocalModel, keepAlive = '30m'): Promise<void> {
 		try {
 			// An empty prompt makes Ollama load the model without generating anything.
 			const res = await this.fetchFn(`${model.endpoint.baseUrl}/api/generate`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ model: model.name, keep_alive: '30m' }),
+				body: JSON.stringify({ model: model.name, keep_alive: keepAlive }),
 			});
 			await res.text();
 		} catch {
@@ -144,8 +153,8 @@ export class OllamaProvider implements ModelProvider {
 		const stream = request.deadline !== undefined;
 		// Prefer a raw FIM prompt for known models: deterministic and works with any Modelfile template.
 		const body = template
-			? { model: request.model.name, prompt: template.build(request.prefix, request.suffix), raw: true, stream, options, keep_alive: '30m' }
-			: { model: request.model.name, prompt: request.prefix, suffix: request.suffix, stream, options, keep_alive: '30m' };
+			? { model: request.model.name, prompt: template.build(request.prefix, request.suffix), raw: true, stream, options, keep_alive: request.keepAlive ?? '30m' }
+			: { model: request.model.name, prompt: request.prefix, suffix: request.suffix, stream, options, keep_alive: request.keepAlive ?? '30m' };
 
 		const abort = new AbortController();
 		const onParentAbort = () => abort.abort();
@@ -180,6 +189,16 @@ export class OllamaProvider implements ModelProvider {
 			request.signal?.removeEventListener('abort', onParentAbort);
 		}
 	}
+}
+
+/** Passes a response body through unchanged while adding its size to `counter.bytes`. */
+function countBytes(body: ReadableStream<Uint8Array>, counter: { bytes: number }): ReadableStream<Uint8Array> {
+	return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+		transform: (chunk, controller) => {
+			counter.bytes += chunk.byteLength;
+			controller.enqueue(chunk);
+		},
+	}));
 }
 
 function toOllamaMessage(m: ChatMessage): Record<string, unknown> {

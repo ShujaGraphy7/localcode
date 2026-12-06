@@ -38,7 +38,7 @@ LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for ev
 | Path | What |
 |---|---|
 | `extensions/localcode-ai/` | All AI features: model discovery, the language model provider and Auto routing, chat participants (ask, edit, agent, inline, terminal), workspace tools, Tab autocomplete, online providers, prompt refinement, image generation, the model installer |
-| `extensions/localcode-ai/src/models/` | Model layer without VS Code dependencies (Ollama and OpenAI-compatible clients, tool-call parsing, model catalog, online providers); unit tested |
+| `extensions/localcode-ai/src/models/` | Model layer without VS Code dependencies (Ollama and OpenAI-compatible clients, tool-call parsing, model catalog, online providers, sharing protocol, power policy, secret detection, bandwidth trimming, savings, Learn mode); unit tested |
 | `extensions/theme-localcode/` | The LocalCode Dark theme |
 | `scripts/localcode/apply-localcode.py` | Every change to upstream VS Code files: branding, removing Copilot sign-in, Open VSX, disabling the agent host, the walkthrough, icons. Idempotent; run again after merging a newer VS Code |
 | `scripts/localcode/make-icon.py` | Renders the app icon and all platform icon assets |
@@ -51,7 +51,7 @@ LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for ev
 ```sh
 pnpm exec gulp compile-extension:localcode-ai
 cd extensions/localcode-ai
-pnpm exec mocha --ui tdd 'out/test/*.test.js'
+../../node_modules/.bin/mocha --ui tdd 'out/test/*.test.js'
 ```
 
 ## Updating to a newer VS Code

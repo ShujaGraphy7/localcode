@@ -48,6 +48,13 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Image generation** | ask the agent | "Generate an app icon and save it as assets/icon.png" — uses a free image model. |
 | **Model installer** | `LocalCode: Install Local Model` | Recommends free models for your computer and downloads them with a minimal progress indicator you can cancel. |
 | **Free provider manager** | `LocalCode: Manage Free AI Providers` | Shows every free online provider, opens the page to create a free key, and stores keys securely. |
+| **Learn mode** | `LocalCode: Toggle Learn Mode` or `/learn` | An AI tutor for students: hints, guiding questions and step-by-step error explanations instead of finished code, plus a list of concepts practiced. |
+| **Your language** | `localcode.explanationLanguage` | Explanations in Urdu, Hindi, Bengali, Arabic, Spanish and more, with code kept in English. |
+| **Classroom sharing** | `LocalCode: Share This Computer's Models` | One stronger computer shares its models with every laptop on the same Wi-Fi, protected by a join code. No internet needed. |
+| **Battery and heat mode** | automatic | On battery, low memory or heat, uses smaller models, a shorter context and lighter Tab, then switches back. |
+| **Secret guard** | automatic | Removes API keys, passwords and `.env` values before anything is sent to an online model or shared computer. |
+| **Low-bandwidth mode** | `localcode.lowBandwidth.enabled` | Sends less data to online models and enforces an optional daily data limit. |
+| **Savings meter** | `LocalCode: Show Savings` | Shows how much LocalCode saved you compared with paid AI tools. |
 
 <p align="center">
   <img src="docs/images/chat.jpg" alt="LocalCode chat explaining the open file with a local model" width="49%">
@@ -68,7 +75,7 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
    ./scripts/code.sh            # Windows: scripts\code.bat
    ```
 3. **Install a model from inside LocalCode:** open the Command Palette (`Cmd/Ctrl+Shift+P`) and run **LocalCode: Install Local Model**. Pick the ★ recommended chat model and Tab model for your computer.
-4. **Optional:** say yes when LocalCode asks to use free online models, or open **LocalCode: Manage Free AI Providers**.
+4. **Set up in one minute:** on first start choose **Set Up** to pick your explanation language, free online models, battery mode and Learn mode.
 5. **Press `Cmd/Ctrl+L`** and start coding with AI.
 
 Full walkthrough: **[Getting started](docs/getting-started.md)**.
@@ -93,9 +100,11 @@ Full walkthrough: **[Getting started](docs/getting-started.md)**.
 ## Documentation
 
 - [Getting started](docs/getting-started.md) — install, first run, first chat
-- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, images
+- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, images, Learn mode, battery mode, Secret guard, low bandwidth, savings
 - [Models](docs/models.md) — local models, free online providers, keys, Auto and offline switching
 - [Settings](docs/settings.md) — every LocalCode setting and command
+- [Learn mode](docs/learn-mode.md) — the AI tutor for students and teachers
+- [Classroom sharing](docs/classroom.md) — share one strong computer's models over your network
 - [Privacy](docs/privacy.md) — what stays on your computer and what does not
 - [Building from source](docs/building.md) — macOS, Windows, Linux; project layout
 - [Troubleshooting & FAQ](docs/troubleshooting.md)

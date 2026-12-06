@@ -26,12 +26,18 @@ pnpm run compile
 ./scripts/code.sh            # Windows: scripts\code.bat
 ```
 
-## 4. First start
+## 4. First start: Set Up LocalCode
 
-When LocalCode opens for the first time:
+When LocalCode opens for the first time it offers a one-minute setup. Choose **Set Up** (or run **LocalCode: Set Up LocalCode** later, or use the **Personalize LocalCode** step on the Welcome page):
 
-1. If no local model is installed, it offers to **install one that suits your computer**. Choose **Choose a Model…**.
-2. About 20 seconds later it asks whether to **use free online models when you are online**. Choose **Use Online Models** for the most capable free models (your prompts and shared code are then sent to the free providers), or **Local Only** to keep everything on your computer. You can change this any time.
+1. **Explanation language.** English, Urdu, Hindi, Bengali, Arabic, Spanish and more. Code stays in English.
+2. **Free online models.** **Use Online Models** for the most capable free models (your prompts and shared code are then sent to the free providers), or **Local Only** to keep everything on your computer.
+3. **Battery and heat mode.** **Auto** (recommended) uses smaller models on battery, when memory is low or when your laptop is hot.
+4. **Slow or limited internet?** Shown if you chose online models. Sends less data and can set a daily limit.
+5. **How do you want help?** **Normal Answers**, or **I'm Learning** for [Learn mode](learn-mode.md), which gives hints instead of finished code.
+6. **Install a model.** Shown if none is installed yet.
+
+You can change every choice later in Settings (search for `localcode`).
 
 ## 5. Install models
 
@@ -76,3 +82,5 @@ The model picker sits below the chat input. **Auto** (recommended) picks the bes
 - [Features](features.md) — everything LocalCode can do
 - [Models](models.md) — free online providers, keys and how Auto chooses
 - [Privacy](privacy.md) — what leaves your computer, and when
+- [Learn mode](learn-mode.md) — the AI tutor for students
+- [Classroom sharing](classroom.md) — use a stronger computer's models over your network

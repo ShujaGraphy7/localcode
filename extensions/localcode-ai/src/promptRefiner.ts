@@ -7,12 +7,14 @@ import * as vscode from 'vscode';
 import { LocalModel } from './models/localModels';
 import { parseParamBillions } from './models/fim';
 import { LocalModelService } from './modelService';
+import { redactSecrets } from './models/secrets';
 
 const REFINER_SYSTEM = [
 	'You rewrite a developer\'s request to a coding assistant so it is clear, specific and complete.',
 	'Rules: keep exactly the same intent and scope; do not add new requirements, features or assumptions; never mention functions, libraries, behavior or edge cases the request does not mention; do not answer, solve or ask about the request; keep file, function and variable names exactly as written.',
 	'Usually this means fixing grammar, naming the file the developer has open when the request refers to it, and splitting a compound request into explicit steps.',
 	'If the request is already clear, return it unchanged.',
+	'Keep the user\'s language; never translate the request.',
 	'Reply with only the rewritten request, no preamble, no quotes, no code.',
 ].join('\n');
 
@@ -69,7 +71,7 @@ export class PromptRefiner {
 				this.log.info(`Prompt refinement discarded (${Date.now() - started} ms)`);
 				return prompt;
 			}
-			this.log.info(`Prompt refined by ${model.name} in ${Date.now() - started} ms:\n  before: ${trimmed}\n  after:  ${refined}`);
+			this.log.info(`Prompt refined by ${model.name} in ${Date.now() - started} ms:\n  before: ${redactSecrets(trimmed).text}\n  after:  ${redactSecrets(refined).text}`);
 			return refined;
 		} catch {
 			this.log.info(`Prompt refinement skipped (${abort.signal.aborted ? `over ${budget} ms` : 'error'})`);

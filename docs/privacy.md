@@ -5,7 +5,7 @@ LocalCode is private by default.
 ## Stays on your computer
 
 - **Local models.** Chat, agent, inline edit, Tab autocomplete and prompt refinement with local models run entirely on your computer (Ollama, LM Studio or another server you configure). Your code is not sent anywhere.
-- **Prompt refinement** always uses a local model, even when online models are on.
+- **Prompt refinement** and **Tab autocomplete** always use a model on your own computer, even when online models or shared computers are available.
 - **Telemetry** is off. LocalCode is built from Code - OSS, which sends no usage data, and LocalCode adds none.
 - **No account.** LocalCode has no sign-in and no GitHub Copilot integration.
 
@@ -19,6 +19,20 @@ Free online models are **off** until you choose to use them. When they are on:
 - **Background checks** are small: model lists (at most once a day per provider) and DNS lookups to tell whether you're online. Keyed providers are only contacted after you add their key.
 
 To keep everything local: choose **Local Only** when asked, or run **LocalCode: Turn Off Free Online Models**, or set `localcode.online.enabled` to `false`.
+
+## Shared computers (Classroom sharing)
+
+- When you **use** a shared computer's model, your prompt and the code included with it go to that computer over your local network, not to the internet.
+- Local network traffic is **not encrypted**. The join code controls who can connect, but others on the same network could see the content. Use sharing on networks you trust, such as your home, lab or office.
+- When you **share**, other people's prompts are processed by the models on your computer. LocalCode only answers chat requests: other computers can't read your files, install or delete models, or use other parts of your model server.
+
+## Secret guard
+
+Before anything is sent to a free online model or a shared computer, Secret guard replaces API keys, private keys, tokens, passwords and `.env` values with `[REDACTED …]` (or asks first, if you choose). It also redacts prompts written to LocalCode's log. It can miss unusual secret formats, so still avoid sending code you must keep private to online models.
+
+## Statistics
+
+The savings meter and Learn-mode progress are stored only on your computer and are never sent anywhere. Turn the savings meter off with `localcode.savings.enabled`.
 
 ## API keys
 

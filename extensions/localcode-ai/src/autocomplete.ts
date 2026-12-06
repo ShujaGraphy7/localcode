@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
+import { PowerMonitor } from './powerMonitor';
 import { LocalModelService } from './modelService';
 
 const PREFIX_CHARS = 4000;
@@ -25,7 +26,7 @@ export class LocalInlineCompletionProvider implements vscode.InlineCompletionIte
 	private failures = 0;
 	private lastWarmUp = 0;
 
-	constructor(private readonly service: LocalModelService, private readonly log: vscode.LogOutputChannel) { }
+	constructor(private readonly service: LocalModelService, private readonly power: PowerMonitor, private readonly log: vscode.LogOutputChannel) { }
 
 	/** Loads the Tab model into memory (at most every 30s) so completions fit the editor's time budget. */
 	warmUp(): void {
@@ -35,7 +36,7 @@ export class LocalInlineCompletionProvider implements vscode.InlineCompletionIte
 		}
 		this.lastWarmUp = Date.now();
 		this.log.trace(`autocomplete warming up ${model.name}`);
-		void this.service.providerFor(model).warmUp(model);
+		void this.service.providerFor(model).warmUp(model, this.power.policy.keepAlive);
 	}
 
 	async provideInlineCompletionItems(document: vscode.TextDocument, position: vscode.Position, context: vscode.InlineCompletionContext, token: vscode.CancellationToken): Promise<vscode.InlineCompletionItem[] | undefined> {
@@ -46,16 +47,24 @@ export class LocalInlineCompletionProvider implements vscode.InlineCompletionIte
 			this.log.trace('autocomplete skipped: disabled');
 			return undefined;
 		}
+		const policy = this.power.policy;
+		if (policy.pauseTab) {
+			this.log.trace('autocomplete skipped: paused to save power');
+			return undefined;
+		}
 		const model = this.service.autocompleteModel();
 		if (!model) {
 			this.log.trace('autocomplete skipped: no model');
 			return undefined;
 		}
 
+		// Smaller windows while saving power: less prompt to process per keystroke.
+		const prefixChars = policy.lowPower ? PREFIX_CHARS / 2 : PREFIX_CHARS;
+		const suffixChars = policy.lowPower ? SUFFIX_CHARS / 2 : SUFFIX_CHARS;
 		const offset = document.offsetAt(position);
 		const full = document.getText();
-		const prefix = full.slice(Math.max(0, offset - PREFIX_CHARS), offset);
-		const suffix = full.slice(offset, offset + SUFFIX_CHARS);
+		const prefix = full.slice(Math.max(0, offset - prefixChars), offset);
+		const suffix = full.slice(offset, offset + suffixChars);
 		const lineSuffix = document.lineAt(position.line).text.slice(position.character);
 
 		// Don't complete in the middle of a word or when the rest of the line has real code.
@@ -75,7 +84,8 @@ export class LocalInlineCompletionProvider implements vscode.InlineCompletionIte
 
 		// Debounce: wait, and bail out if the user kept typing (VS Code cancels the token).
 		if (context.triggerKind === vscode.InlineCompletionTriggerKind.Automatic) {
-			await new Promise(r => setTimeout(r, cfg.get<number>('debounceMs', 100)));
+			const debounceMs = Math.max(cfg.get<number>('debounceMs', 100), policy.debounceMs ?? 0);
+			await new Promise(r => setTimeout(r, debounceMs));
 			if (token.isCancellationRequested) {
 				this.log.trace('autocomplete skipped: cancelled during debounce');
 				return undefined;
@@ -90,7 +100,8 @@ export class LocalInlineCompletionProvider implements vscode.InlineCompletionIte
 				model,
 				prefix,
 				suffix,
-				maxTokens: cfg.get<number>('maxTokens', 64),
+				maxTokens: Math.min(cfg.get<number>('maxTokens', 64), policy.maxTokens ?? Infinity),
+				keepAlive: policy.keepAlive,
 				stop: stopSequences(document.languageId, prefix),
 				signal: abort.signal,
 				deadline: requested + RESPONSE_BUDGET_MS,

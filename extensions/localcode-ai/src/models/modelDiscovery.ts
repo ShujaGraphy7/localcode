@@ -88,8 +88,31 @@ export function isTooSmallForChat(model: LocalModel): boolean {
 	return b !== undefined && b < 0.5;
 }
 
+/** Size limit for the default model pickers (power saving). */
+export interface PickOptions {
+	/** Prefer models of at most this many billion parameters; larger ones are used only if nothing smaller fits. */
+	readonly maxBillions?: number;
+}
+
+/**
+ * Chat models within `maxBillions`, or all models when no usable one (3B or more) is small enough
+ * or no limit is set: a 1B model answering chat would be worse than a slower answer.
+ */
+function withinSize(models: readonly LocalModel[], options: PickOptions | undefined): readonly LocalModel[] {
+	const max = options?.maxBillions;
+	if (max === undefined) {
+		return models;
+	}
+	const small = models.filter(m => {
+		const b = parseParamBillions(m.parameterSize, m.name) ?? Infinity;
+		return b >= 3 && b <= max;
+	});
+	return small.length ? small : models;
+}
+
 /** Default chat/agent model: prefer larger instruct/coder models; avoid base FIM-only models. */
-export function pickDefaultChatModel(models: readonly LocalModel[]): LocalModel | undefined {
+export function pickDefaultChatModel(allModels: readonly LocalModel[], options?: PickOptions): LocalModel | undefined {
+	const models = withinSize(allModels, options);
 	const score = (m: LocalModel) => {
 		const n = m.name.toLowerCase();
 		let s = 0;
@@ -109,12 +132,14 @@ export function pickDefaultChatModel(models: readonly LocalModel[]): LocalModel 
 	return [...models].sort((a, b) => score(b) - score(a))[0];
 }
 
-export function pickDefaultAutocompleteModel(models: readonly LocalModel[]): LocalModel | undefined {
+export function pickDefaultAutocompleteModel(models: readonly LocalModel[], options?: PickOptions): LocalModel | undefined {
 	const ranked = [...models]
 		.map(m => ({ m, s: autocompleteScore(m.name, m.family, m.parameterSize) }))
 		.filter(x => x.s > 0)
 		.sort((a, b) => b.s - a.s);
-	return ranked[0]?.m;
+	const max = options?.maxBillions;
+	const small = max === undefined ? [] : ranked.filter(x => (parseParamBillions(x.m.parameterSize, x.m.name) ?? Infinity) <= max);
+	return (small[0] ?? ranked[0])?.m;
 }
 
 function labelFromUrl(url: string): string {

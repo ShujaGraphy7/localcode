@@ -14,26 +14,48 @@ import { showProviderManager } from './providerManager';
 import { ConnectivityMonitor } from './connectivity';
 import { LocalModelInstaller } from './localInstaller';
 import { registerWorkspaceTools } from './workspaceTools';
+import { PowerMonitor } from './powerMonitor';
+import { StatsStore } from './stats';
+import { RequestPipeline } from './requestPipeline';
+import { SharedModelService } from './sharedModels';
+import { ShareHost } from './shareHost';
+import { ONLINE_CONSENT, offerSetupOnce, runSetupWizard } from './setupWizard';
+import { showSavings } from './savingsView';
+import { showLearningProgress } from './learnProgress';
 
 export function activate(context: vscode.ExtensionContext): void {
 	const log = vscode.window.createOutputChannel('LocalCode', { log: true });
-	const service = new LocalModelService(log);
+	const power = new PowerMonitor(log);
+	const service = new LocalModelService(log, power);
 	const online = new OnlineModelService(context, log);
+	const shared = new SharedModelService(context, log);
+	const shareHost = new ShareHost(context, service, log);
+	const stats = new StatsStore(context);
+	const pipeline = new RequestPipeline(stats, log);
 	const connectivity = new ConnectivityMonitor(() => online.enabled, log);
 	const routes = new RouteNotifier();
 	const installer = new LocalModelInstaller(service, log);
-	const autocomplete = new LocalInlineCompletionProvider(service, log);
+	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
+	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
+	const setupDeps = { context, service, online, installer };
 	service.whenReady().then(() => autocomplete.warmUp());
 
 	context.subscriptions.push(
 		log,
+		power,
 		service,
 		online,
+		shared,
+		shareHost,
+		stats,
 		connectivity,
 		routes,
-		new LocalModelStatus(service, online, connectivity),
-		vscode.lm.registerLanguageModelChatProvider('localcode', new LocalLanguageModelProvider('local', service, online, connectivity, routes, log)),
-		vscode.lm.registerLanguageModelChatProvider('localcode-online', new LocalLanguageModelProvider('online', service, online, connectivity, routes, log)),
+		new LocalModelStatus(service, online, connectivity, { power, shareHost, shared, stats }),
+		vscode.lm.registerLanguageModelChatProvider('localcode', new LocalLanguageModelProvider('local', providerDeps, log)),
+		vscode.lm.registerLanguageModelChatProvider('localcode-online', new LocalLanguageModelProvider('online', providerDeps, log)),
+		vscode.lm.registerLanguageModelChatProvider('localcode-shared', new LocalLanguageModelProvider('shared', providerDeps, log)),
+		// Power policy changed: load the (possibly different) Tab model.
+		power.onDidChange(() => autocomplete.warmUp()),
 		// Back online: refresh model lists that could not be fetched while offline.
 		connectivity.onDidChange(isOnline => isOnline && online.refresh(false)),
 		installer,
@@ -42,7 +64,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('localcode.cancelInstallWithConfirmation', () => installer.cancelWithConfirmation()),
 		vscode.commands.registerCommand('localcode.useForTab', (name: string) => vscode.workspace.getConfiguration('localcode').update('autocomplete.model', name, vscode.ConfigurationTarget.Global)),
 		registerWorkspaceTools(),
-		new LocalChatParticipants(service, online, new PromptRefiner(service, log), routes, log),
+		new LocalChatParticipants(service, online, shared, new PromptRefiner(service, log), routes, stats, pipeline, log),
 		vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, autocomplete),
 		service.onDidChangeModels(() => autocomplete.warmUp()),
 
@@ -60,12 +82,24 @@ export function activate(context: vscode.ExtensionContext): void {
 				description: m.endpoint.label,
 				detail: [m.parameterSize, m.quantization, m.id === tab?.id ? 'Tab autocomplete model' : ''].filter(Boolean).join(' · '),
 			}));
+			if (shared.models.length) {
+				items.push({ label: 'Shared computers', kind: vscode.QuickPickItemKind.Separator });
+				items.push(...shared.models.map(m => ({ label: `$(broadcast) ${m.name}`, description: `shared from ${m.endpoint.shared?.hostName ?? m.endpoint.label}` })));
+			}
 			if (online.models.length) {
 				items.push({ label: 'Free online models', kind: vscode.QuickPickItemKind.Separator });
 				items.push(...online.models.map(m => ({ label: `$(globe) ${m.name}`, description: `${m.endpoint.label} · free` })));
 			}
+			const learn = vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.enabled', false);
 			items.push(
 				{ label: '', kind: vscode.QuickPickItemKind.Separator },
+				{ label: '$(settings-gear) Set up LocalCode…', description: 'language, online models, battery, Learn mode', action: () => vscode.commands.executeCommand('localcode.setup') },
+				{ label: learn ? '$(mortar-board) Turn off Learn mode' : '$(mortar-board) Turn on Learn mode', action: () => vscode.commands.executeCommand('localcode.toggleLearnMode') },
+				shareHost.sharing
+					? { label: '$(broadcast) Stop sharing this computer\'s models', description: `join code ${shareHost.joinCode ?? ''}`, action: () => vscode.commands.executeCommand('localcode.share.stop') }
+					: { label: '$(broadcast) Share this computer\'s models…', action: () => vscode.commands.executeCommand('localcode.share.start') },
+				{ label: '$(plug) Join a shared computer…', description: shared.nearbyHosts.length ? `${shared.nearbyHosts.length} nearby` : undefined, action: () => vscode.commands.executeCommand('localcode.shared.join') },
+				{ label: '$(graph) Show savings', action: () => vscode.commands.executeCommand('localcode.showSavings') },
 				online.enabled
 					? { label: '$(globe) Turn off free online models', action: () => vscode.commands.executeCommand('localcode.online.disable') }
 					: { label: '$(globe) Enable free online models…', action: () => vscode.commands.executeCommand('localcode.online.enable') },
@@ -100,7 +134,7 @@ export function activate(context: vscode.ExtensionContext): void {
 				'Use free online models?',
 				{
 					modal: true,
-					detail: 'Your prompts and the code you share with chat will be sent to free online providers (Pollinations without an account; OpenRouter, Groq and Google Gemini if you add a free key). Free services may log requests. Local models keep working, and you can turn this off at any time.',
+					detail: ONLINE_CONSENT,
 				},
 				enable,
 			);
@@ -124,6 +158,20 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('localcode.online.manageProviders', () => showProviderManager(online)),
 		vscode.commands.registerCommand('localcode.online.setKey', () => showProviderManager(online)),
 
+		vscode.commands.registerCommand('localcode.setup', () => runSetupWizard(setupDeps)),
+		vscode.commands.registerCommand('localcode.toggleLearnMode', async () => {
+			const cfg = vscode.workspace.getConfiguration('localcode');
+			const next = !cfg.get<boolean>('learnMode.enabled', false);
+			await cfg.update('learnMode.enabled', next, vscode.ConfigurationTarget.Global);
+			vscode.window.setStatusBarMessage(next ? 'LocalCode Learn mode on: hints and guiding questions instead of finished answers' : 'LocalCode Learn mode off', 4000);
+		}),
+		vscode.commands.registerCommand('localcode.showLearningProgress', () => showLearningProgress(stats)),
+		vscode.commands.registerCommand('localcode.showSavings', () => showSavings(stats)),
+		vscode.commands.registerCommand('localcode.share.start', () => shareHost.start()),
+		vscode.commands.registerCommand('localcode.share.stop', () => shareHost.stop()),
+		vscode.commands.registerCommand('localcode.shared.join', () => shared.join()),
+		vscode.commands.registerCommand('localcode.shared.leave', () => shared.leave()),
+
 		vscode.commands.registerCommand('localcode.toggleAutocomplete', async () => {
 			const cfg = vscode.workspace.getConfiguration('localcode');
 			const next = !cfg.get<boolean>('autocomplete.enabled', true);
@@ -132,30 +180,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		}),
 	);
 
-	installer.suggestIfNoModels(context);
-	offerOnlineModelsOnce(context);
-}
-
-/**
- * Once, after first start: offer to use free online models whenever the machine is online (with
- * local models taking over offline). Skipped if the user already chose either way.
- */
-async function offerOnlineModelsOnce(context: vscode.ExtensionContext): Promise<void> {
-	const setting = vscode.workspace.getConfiguration('localcode').inspect<boolean>('online.enabled');
-	if (setting?.globalValue !== undefined || context.globalState.get('localcode.onlineOffered')) {
-		return;
-	}
-	await new Promise(r => setTimeout(r, 20_000));
-	await context.globalState.update('localcode.onlineOffered', true);
-	const use = 'Use Online Models';
-	const local = 'Local Only';
-	const choice = await vscode.window.showInformationMessage(
-		'Use free online models when you are online? LocalCode switches to local models automatically when you are offline.',
-		{ detail: 'Your prompts and the code you share with chat are sent to free providers (Pollinations, and others you add). You can change this any time in Manage Free AI Providers.' },
-		use, local);
-	if (choice) {
-		await vscode.workspace.getConfiguration('localcode').update('online.enabled', choice === use, vscode.ConfigurationTarget.Global);
-	}
+	shareHost.restore();
+	offerSetupOnce(setupDeps);
 }
 
 export function deactivate(): void { }

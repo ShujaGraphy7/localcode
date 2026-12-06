@@ -8,6 +8,11 @@ import { LocalModel, ModelProvider } from './models/localModels';
 import { EndpointConfig, ModelRegistry, pickDefaultAutocompleteModel, pickDefaultChatModel } from './models/modelDiscovery';
 import { OnlineModelService } from './onlineModels';
 import { ConnectivityMonitor } from './connectivity';
+import { PowerMonitor } from './powerMonitor';
+import { ShareHost } from './shareHost';
+import { SharedModelService } from './sharedModels';
+import { StatsStore } from './stats';
+import { savingsSummary } from './savingsView';
 
 /**
  * Owns the list of locally available models. Polls the configured/default endpoints so that
@@ -26,7 +31,7 @@ export class LocalModelService implements vscode.Disposable {
 	private inflight: Promise<void> | undefined;
 	private firstRefresh: Promise<void>;
 
-	constructor(private readonly log: vscode.LogOutputChannel) {
+	constructor(private readonly log: vscode.LogOutputChannel, private readonly power: PowerMonitor) {
 		this.firstRefresh = this.refresh();
 		this.restartTimer();
 		this.disposables.push(vscode.workspace.onDidChangeConfiguration(e => {
@@ -58,8 +63,9 @@ export class LocalModelService implements vscode.Disposable {
 		return this._models.find(m => m.id === id) ?? this._models.find(m => m.name === id);
 	}
 
+	/** Default chat model; while saving power, the best model within the power policy's size limit. */
 	defaultChatModel(): LocalModel | undefined {
-		return pickDefaultChatModel(this._models);
+		return pickDefaultChatModel(this._models, { maxBillions: this.power.policy.maxLocalB });
 	}
 
 	autocompleteModel(): LocalModel | undefined {
@@ -70,7 +76,7 @@ export class LocalModelService implements vscode.Disposable {
 				return m;
 			}
 		}
-		return pickDefaultAutocompleteModel(this._models) ?? this.defaultChatModel();
+		return pickDefaultAutocompleteModel(this._models, { maxBillions: this.power.policy.maxTabB }) ?? this.defaultChatModel();
 	}
 
 	refresh(): Promise<void> {
@@ -113,23 +119,36 @@ export class LocalModelService implements vscode.Disposable {
 	}
 }
 
-/** Status bar entry: shows how many local models are available and the Tab model. */
+/** Other state the status bar shows next to the models. */
+export interface StatusExtras {
+	readonly power: PowerMonitor;
+	readonly shareHost: ShareHost;
+	readonly shared: SharedModelService;
+	readonly stats: StatsStore;
+}
+
+/**
+ * Status bar entry: how many models are available, the Tab model, and small icons for Learn mode,
+ * power saving and sharing. The tooltip has the details, data used today and savings.
+ */
 export class LocalModelStatus implements vscode.Disposable {
 	private readonly item = vscode.window.createStatusBarItem('localcode.status', vscode.StatusBarAlignment.Right, 100);
-	private readonly listener: vscode.Disposable;
-	private readonly configListener: vscode.Disposable;
+	private readonly disposables: vscode.Disposable[] = [];
 
-	private readonly onlineListener: vscode.Disposable;
-
-	private readonly connectivityListener: vscode.Disposable;
-
-	constructor(private readonly service: LocalModelService, private readonly online: OnlineModelService, private readonly connectivity: ConnectivityMonitor) {
+	constructor(private readonly service: LocalModelService, private readonly online: OnlineModelService, private readonly connectivity: ConnectivityMonitor, private readonly extras: StatusExtras) {
 		this.item.name = 'LocalCode Models';
 		this.item.command = 'localcode.showModels';
-		this.listener = service.onDidChangeModels(() => this.update());
-		this.onlineListener = online.onDidChangeModels(() => this.update());
-		this.connectivityListener = connectivity.onDidChange(() => this.update());
-		this.configListener = vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('localcode.autocomplete') && this.update());
+		const update = () => this.update();
+		this.disposables.push(
+			service.onDidChangeModels(update),
+			online.onDidChangeModels(update),
+			connectivity.onDidChange(update),
+			extras.power.onDidChange(update),
+			extras.shareHost.onDidChange(update),
+			extras.shared.onDidChangeModels(update),
+			extras.stats.onDidChange(update),
+			vscode.workspace.onDidChangeConfiguration(e => e.affectsConfiguration('localcode') && update()),
+		);
 		this.update();
 		this.item.show();
 	}
@@ -137,31 +156,65 @@ export class LocalModelStatus implements vscode.Disposable {
 	private update(): void {
 		const models = this.service.models;
 		const onlineCount = this.online.models.length;
+		const sharedModels = this.extras.shared.models;
 		const tab = this.service.autocompleteModel();
-		const enabled = vscode.workspace.getConfiguration('localcode').get<boolean>('autocomplete.enabled', true);
-		if (!models.length && !onlineCount) {
-			this.item.text = '$(circle-slash) No local models';
-			this.item.tooltip = new vscode.MarkdownString('No local model server found.\n\nStart **Ollama** or **LM Studio**, or add a server in the `localcode.endpoints` setting.');
+		const cfg = vscode.workspace.getConfiguration('localcode');
+		const enabled = cfg.get<boolean>('autocomplete.enabled', true);
+		const learn = cfg.get<boolean>('learnMode.enabled', false);
+		const policy = this.extras.power.policy;
+		const host = this.extras.shareHost;
+		const icons = `${learn ? '$(mortar-board) ' : ''}${policy.lowPower ? '$(zap) ' : ''}${host.sharing ? '$(broadcast) ' : ''}`;
+		if (!models.length && !onlineCount && !sharedModels.length) {
+			this.item.text = `${icons}$(circle-slash) No local models`;
+			this.item.tooltip = new vscode.MarkdownString('No local model server found.\n\nStart **Ollama** or **LM Studio**, add a server in the `localcode.endpoints` setting, or join a shared computer with **LocalCode: Join Shared Computer**.');
 			this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
 			return;
 		}
 		this.item.backgroundColor = undefined;
 		const offline = this.online.enabled && !this.connectivity.online;
-		this.item.text = `$(sparkle) ${models.length} local model${models.length === 1 ? '' : 's'}${offline ? ' · offline' : onlineCount ? ` · ${onlineCount} online` : ''}${enabled && tab ? ` · Tab: ${tab.name}` : ''}`;
+		const nearby = this.extras.shared.nearbyHosts.filter(h => !this.extras.shared.joinedHosts.some(j => j.id === h.id)).length;
+		const parts = [
+			`${models.length} local model${models.length === 1 ? '' : 's'}`,
+			sharedModels.length ? `${sharedModels.length} shared` : nearby ? `${nearby} shared computer${nearby === 1 ? '' : 's'} nearby` : '',
+			offline ? 'offline' : onlineCount ? `${onlineCount} online` : '',
+			enabled && tab && !policy.pauseTab ? `Tab: ${tab.name}` : '',
+		].filter(Boolean);
+		this.item.text = `${icons}$(sparkle) ${parts.join(' · ')}`;
+
 		const lines = models.map(m => `- ${m.name} — *${m.endpoint.label}*`);
+		for (const joined of this.extras.shared.joinedHosts) {
+			const count = sharedModels.filter(m => m.endpoint.shared?.hostId === joined.id).length;
+			lines.push(`- Shared from **${joined.name}**: ${count ? `${count} model${count === 1 ? '' : 's'}` : 'not reachable now'}`);
+		}
 		if (offline) {
 			lines.push('', '**Offline:** using local models until the connection returns.');
 		} else if (onlineCount) {
 			lines.push('', `**Free online models:** ${onlineCount} (${[...new Set(this.online.models.map(m => m.endpoint.label))].join(', ')})`);
 		}
+		if (host.sharing) {
+			lines.push('', `**Sharing this computer's models** · join code \`${host.joinCode ?? ''}\` · ${host.activeClients} using now`);
+		}
+		if (policy.lowPower) {
+			lines.push('', `**Saving power**${policy.reason ? `: ${policy.reason}` : ''}. Smaller models and a shorter context are used.`);
+		}
+		if (learn) {
+			lines.push('', '**Learn mode:** hints and guiding questions instead of finished answers.');
+		}
+		if (cfg.get<boolean>('lowBandwidth.enabled', false)) {
+			const today = this.extras.stats.today();
+			const limit = cfg.get<number>('lowBandwidth.dailyLimitMB', 0);
+			const usedMB = (today.bytesSent + today.bytesReceived) / 1_000_000;
+			lines.push('', `**Data today:** ${usedMB.toFixed(1)} MB${limit > 0 ? ` of ${limit} MB` : ''} (${today.requests} online request${today.requests === 1 ? '' : 's'})`);
+		}
+		const savings = savingsSummary(this.extras.stats);
+		if (savings) {
+			lines.push('', savings);
+		}
 		this.item.tooltip = new vscode.MarkdownString(lines.join('\n'));
 	}
 
 	dispose(): void {
-		this.listener.dispose();
-		this.onlineListener.dispose();
-		this.connectivityListener.dispose();
-		this.configListener.dispose();
+		this.disposables.forEach(d => d.dispose());
 		this.item.dispose();
 	}
 }
