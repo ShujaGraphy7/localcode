@@ -1,0 +1,413 @@
+{
+	"name": "localcode-ai",
+	"displayName": "%displayName%",
+	"description": "%description%",
+	"version": "1.0.0",
+	"publisher": "localcode",
+	"license": "MIT",
+	"engines": {
+		"vscode": "^1.104.0"
+	},
+	"enabledApiProposals": [
+		"defaultChatParticipant",
+		"chatParticipantAdditions",
+		"chatParticipantPrivate",
+		"chatProvider",
+		"languageModelSystem"
+	],
+	"main": "./out/extension",
+	"categories": [
+		"AI",
+		"Chat"
+	],
+	"extensionKind": [
+		"ui"
+	],
+	"activationEvents": [
+		"onStartupFinished"
+	],
+	"capabilities": {
+		"virtualWorkspaces": true,
+		"untrustedWorkspaces": {
+			"supported": "limited",
+			"description": "%untrustedWorkspaces%"
+		}
+	},
+	"contributes": {
+		"languageModelChatProviders": [
+			{
+				"vendor": "localcode",
+				"displayName": "Local Models"
+			},
+			{
+				"vendor": "localcode-online",
+				"displayName": "%vendor.online%"
+			}
+		],
+		"chatParticipants": [
+			{
+				"id": "localcode.ask",
+				"name": "LocalCode",
+				"fullName": "LocalCode",
+				"description": "%participant.ask%",
+				"isDefault": true,
+				"locations": [
+					"panel"
+				],
+				"modes": [
+					"ask"
+				]
+			},
+			{
+				"id": "localcode.edit",
+				"name": "LocalCode",
+				"fullName": "LocalCode",
+				"description": "%participant.edit%",
+				"isDefault": true,
+				"locations": [
+					"panel"
+				],
+				"modes": [
+					"edit"
+				]
+			},
+			{
+				"id": "localcode.agent",
+				"name": "agent",
+				"fullName": "LocalCode",
+				"description": "%participant.agent%",
+				"isDefault": true,
+				"locations": [
+					"panel"
+				],
+				"modes": [
+					"agent"
+				]
+			},
+			{
+				"id": "localcode.editor",
+				"name": "LocalCode",
+				"fullName": "LocalCode",
+				"description": "%participant.editor%",
+				"isDefault": true,
+				"locations": [
+					"editor"
+				]
+			},
+			{
+				"id": "localcode.terminal",
+				"name": "terminal",
+				"fullName": "LocalCode",
+				"description": "%participant.terminal%",
+				"isDefault": true,
+				"locations": [
+					"terminal"
+				]
+			}
+		],
+		"languageModelTools": [
+			{
+				"name": "localcode_readFile",
+				"toolReferenceName": "readFile",
+				"displayName": "%tool.readFile%",
+				"modelDescription": "Read the contents of a file in the workspace. Use startLine/endLine (1-based, inclusive) for large files.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(file)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute file path"
+						},
+						"startLine": {
+							"type": "number"
+						},
+						"endLine": {
+							"type": "number"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_listDir",
+				"toolReferenceName": "listDir",
+				"displayName": "%tool.listDir%",
+				"modelDescription": "List the files and folders in a workspace directory. Folders end with '/'.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(folder)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative directory path. Use '.' for the workspace root."
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_findFiles",
+				"toolReferenceName": "findFiles",
+				"displayName": "%tool.findFiles%",
+				"modelDescription": "Find files in the workspace by glob pattern, e.g. '**/*.ts' or 'src/**/user*'.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(search)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"pattern": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"pattern"
+					]
+				}
+			},
+			{
+				"name": "localcode_searchText",
+				"toolReferenceName": "searchText",
+				"displayName": "%tool.searchText%",
+				"modelDescription": "Search file contents in the workspace for a text or regular expression. Returns matching lines with file paths and line numbers.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(search)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"query": {
+							"type": "string"
+						},
+						"isRegex": {
+							"type": "boolean"
+						},
+						"include": {
+							"type": "string",
+							"description": "Optional glob limiting which files are searched"
+						}
+					},
+					"required": [
+						"query"
+					]
+				}
+			}
+		],
+		"configuration": {
+			"title": "LocalCode",
+			"properties": {
+				"localcode.autoDetect": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.autoDetect%"
+				},
+				"localcode.endpoints": {
+					"type": "array",
+					"default": [],
+					"markdownDescription": "%config.endpoints%",
+					"items": {
+						"type": "object",
+						"required": [
+							"kind",
+							"baseUrl"
+						],
+						"properties": {
+							"kind": {
+								"type": "string",
+								"enum": [
+									"ollama",
+									"openai-compatible"
+								]
+							},
+							"baseUrl": {
+								"type": "string"
+							},
+							"label": {
+								"type": "string"
+							},
+							"apiKey": {
+								"type": "string"
+							}
+						}
+					}
+				},
+				"localcode.refreshIntervalSeconds": {
+					"type": "number",
+					"default": 30,
+					"minimum": 5,
+					"description": "%config.refreshInterval%"
+				},
+				"localcode.autocomplete.enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.autocomplete.enabled%"
+				},
+				"localcode.autocomplete.model": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "%config.autocomplete.model%"
+				},
+				"localcode.autocomplete.debounceMs": {
+					"type": "number",
+					"default": 100,
+					"minimum": 0
+				},
+				"localcode.autocomplete.maxTokens": {
+					"type": "number",
+					"default": 64,
+					"minimum": 8
+				},
+				"localcode.agent.maxSteps": {
+					"type": "number",
+					"default": 25,
+					"minimum": 1,
+					"description": "%config.agent.maxSteps%"
+				},
+				"localcode.contextLength": {
+					"type": "number",
+					"default": 16384,
+					"description": "%config.contextLength%"
+				},
+				"localcode.online.enabled": {
+					"type": "boolean",
+					"default": false,
+					"markdownDescription": "%config.online.enabled%"
+				},
+				"localcode.online.disabledProviders": {
+					"type": "array",
+					"default": [
+						"ovhcloud"
+					],
+					"items": {
+						"type": "string",
+						"enum": [
+							"pollinations",
+							"ovhcloud",
+							"openrouter",
+							"groq",
+							"gemini"
+						]
+					},
+					"markdownDescription": "%config.online.disabledProviders%"
+				},
+				"localcode.promptRefinement.enabled": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.promptRefinement.enabled%"
+				},
+				"localcode.promptRefinement.model": {
+					"type": "string",
+					"default": "",
+					"markdownDescription": "%config.promptRefinement.model%"
+				},
+				"localcode.promptRefinement.timeoutMs": {
+					"type": "number",
+					"default": 5000,
+					"minimum": 1000,
+					"markdownDescription": "%config.promptRefinement.timeoutMs%"
+				},
+				"localcode.online.imageModel": {
+					"type": "string",
+					"default": "black-forest-labs/flux.1-schnell",
+					"markdownDescription": "%config.online.imageModel%"
+				},
+				"localcode.localModels.suggestOnStartup": {
+					"type": "boolean",
+					"default": true,
+					"markdownDescription": "%config.localModels.suggestOnStartup%"
+				}
+			}
+		},
+		"configurationDefaults": {
+			"workbench.colorTheme": "LocalCode Dark",
+			"workbench.activityBar.location": "top",
+			"workbench.secondarySideBar.defaultVisibility": "visible",
+			"window.commandCenter": true,
+			"editor.inlineSuggest.enabled": true,
+			"editor.fontSize": 13,
+			"editor.minimap.enabled": false,
+			"editor.cursorSmoothCaretAnimation": "on",
+			"editor.smoothScrolling": true,
+			"chat.agent.enabled": true
+		},
+		"commands": [
+			{
+				"command": "localcode.refreshModels",
+				"title": "%command.refreshModels%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.selectAutocompleteModel",
+				"title": "%command.selectAutocompleteModel%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.toggleAutocomplete",
+				"title": "%command.toggleAutocomplete%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.showModels",
+				"title": "%command.showModels%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.online.enable",
+				"title": "%command.online.enable%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.online.disable",
+				"title": "%command.online.disable%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.online.manageProviders",
+				"title": "%command.online.manageProviders%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.online.refresh",
+				"title": "%command.online.refresh%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.installModel",
+				"title": "%command.installModel%",
+				"category": "LocalCode"
+			}
+		],
+		"keybindings": [
+			{
+				"command": "workbench.action.chat.open",
+				"key": "ctrl+l",
+				"mac": "cmd+l"
+			},
+			{
+				"command": "inlineChat.start",
+				"key": "ctrl+k",
+				"mac": "cmd+k",
+				"when": "editorTextFocus && !editorReadonly && !inlineChatVisible"
+			},
+			{
+				"command": "workbench.action.chat.openAgent",
+				"key": "ctrl+i",
+				"mac": "cmd+i",
+				"when": "!editorTextFocus"
+			}
+		]
+	},
+	"scripts": {
+		"compile": "gulp compile-extension:localcode-ai",
+		"watch": "gulp watch-extension:localcode-ai"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/microsoft/vscode.git"
+	}
+}

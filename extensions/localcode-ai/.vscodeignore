@@ -1,0 +1,6 @@
+src/**
+tsconfig*.json
+**/*.tsbuildinfo
+out/test/**
+esbuild*.mts
+.gitignore

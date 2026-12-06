@@ -1,0 +1,362 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import * as vscode from 'vscode';
+import { ChatMessage, LocalModel, RateLimitedError, ToolCall, ToolDefinition, ToolsUnsupportedError } from './models/localModels';
+import { textToolInstructions } from './models/toolCallParser';
+import { ToolAwareTextStream } from './models/toolStream';
+import { LocalModelService } from './modelService';
+import { isTooSmallForChat } from './models/modelDiscovery';
+import { formatWait, rankModelsForTask } from './models/online';
+import { OnlineModelService } from './onlineModels';
+import { ConnectivityMonitor, isNetworkError } from './connectivity';
+
+interface LocalModelInfo extends vscode.LanguageModelChatInformation {
+	readonly localModelId: string;
+}
+
+/** Id of the "Auto" entry in the model picker. */
+export const AUTO_MODEL_ID = 'localcode-auto';
+
+/** Longest wait for a free limit before Auto moves on to the next model. */
+const AUTO_MAX_WAIT_MS = 8_000;
+/** Longest wait for a free limit when the user picked that online model explicitly. */
+const EXPLICIT_MAX_WAIT_MS = 65_000;
+
+/** Tells the chat participants which model Auto picked, so they can show it. */
+export class RouteNotifier implements vscode.Disposable {
+	private readonly emitter = new vscode.EventEmitter<LocalModel>();
+	readonly onDidRoute = this.emitter.event;
+	fire(model: LocalModel): void {
+		this.emitter.fire(model);
+	}
+	dispose(): void {
+		this.emitter.dispose();
+	}
+}
+
+/**
+ * Exposes models to the editor's chat model picker. One instance serves vendor `localcode`
+ * (models on this machine, plus "Auto"), another vendor `localcode-online` (free online models,
+ * only after the user enables them).
+ */
+export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvider<LocalModelInfo> {
+
+	private readonly _onDidChange = new vscode.EventEmitter<void>();
+	readonly onDidChangeLanguageModelChatInformation = this._onDidChange.event;
+
+	/** Models that rejected native tools; we use JSON-in-text tool calling for them. */
+	private readonly noNativeTools = new Set<string>();
+
+	constructor(
+		private readonly source: 'local' | 'online',
+		private readonly service: LocalModelService,
+		private readonly online: OnlineModelService,
+		private readonly connectivity: ConnectivityMonitor,
+		private readonly routes: RouteNotifier,
+		private readonly log: vscode.LogOutputChannel,
+	) {
+		service.onDidChangeModels(() => this._onDidChange.fire());
+		online.onDidChangeModels(() => this._onDidChange.fire());
+		connectivity.onDidChange(() => this._onDidChange.fire());
+	}
+
+	/** Local chat-capable models (tiny ones left out). */
+	private localChatModels(): LocalModel[] {
+		return this.service.models.filter(m => !isTooSmallForChat(m));
+	}
+
+	async provideLanguageModelChatInformation(_options: vscode.PrepareLanguageModelChatModelOptions, _token: vscode.CancellationToken): Promise<LocalModelInfo[]> {
+		if (this.source === 'online') {
+			return this.online.models.map(m => {
+				const context = Math.min(m.contextLength ?? 32_768, 131_072);
+				return {
+					id: m.id,
+					localModelId: m.id,
+					name: m.name,
+					family: m.endpoint.online?.providerId ?? 'online',
+					version: 'free',
+					detail: `${m.endpoint.label} · free`,
+					tooltip: `${m.name} · ${m.endpoint.label} (free${m.endpoint.online?.keyless ? ', no account' : ''}). Your prompt and code are sent to ${m.endpoint.label}.`,
+					maxInputTokens: context,
+					maxOutputTokens: Math.min(8192, Math.floor(context / 2)),
+					capabilities: { toolCalling: m.toolCalling !== false, imageInput: false },
+					isUserSelectable: true,
+				};
+			});
+		}
+		await this.service.whenReady();
+		const contextLength = contextSize();
+		const locals = this.localChatModels();
+		const onlineOn = this.online.models.length > 0;
+		const defaultModel = this.service.defaultChatModel();
+		const infos: LocalModelInfo[] = locals.map(m => ({
+			id: m.id,
+			localModelId: m.id,
+			name: m.name,
+			family: m.family ?? 'local',
+			version: m.parameterSize ?? 'local',
+			detail: m.endpoint.label,
+			tooltip: `${m.name} · ${m.endpoint.label} (${m.endpoint.baseUrl})${m.parameterSize ? ` · ${m.parameterSize}` : ''}${m.quantization ? ` ${m.quantization}` : ''}`,
+			maxInputTokens: contextLength,
+			maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
+			capabilities: { toolCalling: true, imageInput: false },
+			isUserSelectable: true,
+			isDefault: !onlineOn && m.id === defaultModel?.id,
+		}));
+		if (locals.length || onlineOn) {
+			infos.unshift({
+				id: AUTO_MODEL_ID,
+				localModelId: AUTO_MODEL_ID,
+				name: 'Auto',
+				family: 'auto',
+				version: 'auto',
+				detail: onlineOn ? 'best available, local or online' : 'best local model',
+				tooltip: onlineOn
+					? 'Picks the best available model for each request, including free online models, and falls back when one is busy.'
+					: 'Picks the best local model for each request. Turn on free online models with the "LocalCode: Enable Free Online Models" command.',
+				maxInputTokens: contextLength,
+				maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
+				capabilities: { toolCalling: true, imageInput: false },
+				isUserSelectable: true,
+				isDefault: onlineOn,
+			});
+		}
+		return infos;
+	}
+
+	async provideLanguageModelChatResponse(info: LocalModelInfo, messages: readonly vscode.LanguageModelChatRequestMessage[], options: vscode.ProvideLanguageModelChatResponseOptions, progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken): Promise<void> {
+		const tools: ToolDefinition[] = (options.tools ?? []).map(t => ({ name: t.name, description: t.description, parameters: t.inputSchema ?? { type: 'object', properties: {} } }));
+		const converted = toChatMessages(messages);
+		const abort = new AbortController();
+		const sub = token.onCancellationRequested(() => abort.abort());
+		try {
+			if (info.localModelId === AUTO_MODEL_ID) {
+				await this.runAuto(converted, tools, progress, token, abort.signal);
+				return;
+			}
+			const model = this.service.findById(info.localModelId) ?? this.online.findById(info.localModelId);
+			if (!model) {
+				throw new Error(`The model "${info.name}" is no longer available. Is ${info.detail ?? 'its server'} still running?`);
+			}
+			await this.runExplicit(model, converted, tools, progress, token, abort.signal);
+		} catch (e) {
+			if (token.isCancellationRequested) {
+				return;
+			}
+			this.log.error(`Request to ${info.name} failed: ${e instanceof Error ? e.message : String(e)}`);
+			throw e;
+		} finally {
+			sub.dispose();
+		}
+	}
+
+	/**
+	 * Tries models from best to worst; moves on when one is rate limited or fails before answering.
+	 * Online models are used when the machine is online, local models when it is offline.
+	 */
+	private async runAuto(messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal): Promise<void> {
+		const manySteps = tools.some(t => /editFile|createFile|run_in_terminal|generateImage/.test(t.name));
+		const online = this.connectivity.online ? this.online.models : [];
+		const candidates = rankModelsForTask([...online, ...this.localChatModels()], { needsTools: tools.length > 0, manySteps }, this.online.cooldowns);
+		let lastError: unknown;
+		for (const model of candidates) {
+			if (model.endpoint.online && !this.connectivity.online) {
+				continue; // went offline during this request
+			}
+			if (model.endpoint.online && !(await this.online.acquire(model, AUTO_MAX_WAIT_MS, token))) {
+				continue;
+			}
+			if (token.isCancellationRequested) {
+				return;
+			}
+			let answered = false;
+			const tracked: vscode.Progress<vscode.LanguageModelResponsePart> = { report: part => { answered = true; progress.report(part); } };
+			try {
+				this.log.info(`Auto: ${model.name} (${model.endpoint.label})`);
+				this.routes.fire(model);
+				await this.runWithToolFallback(model, messages, tools, tracked, signal);
+				return;
+			} catch (e) {
+				if (token.isCancellationRequested || answered) {
+					throw e;
+				}
+				if (e instanceof RateLimitedError) {
+					this.online.markRateLimited(model, e.retryAfterMs);
+				}
+				if (model.endpoint.online && isNetworkError(e)) {
+					this.connectivity.reportNetworkFailure();
+				}
+				this.log.warn(`Auto: ${model.name} failed (${e instanceof Error ? e.message.slice(0, 200) : e}); trying the next model`);
+				lastError = e;
+			}
+		}
+		throw lastError ?? new Error('No model is available right now. Start Ollama or LM Studio, or enable free online models.');
+	}
+
+	private async runExplicit(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal): Promise<void> {
+		if (model.endpoint.online && !this.connectivity.online && !(await this.connectivity.check())) {
+			throw new Error(`You're offline, so ${model.name} (${model.endpoint.label}) can't be reached. Choose Auto or a local model in the model picker.`);
+		}
+		for (let attempt = 0; ; attempt++) {
+			if (model.endpoint.online && !(await this.online.acquire(model, EXPLICIT_MAX_WAIT_MS, token))) {
+				throw new Error(`${model.name} is at its free limit. Try again ${formatWait(this.online.waitTime(model))}, or choose Auto to use another model.`);
+			}
+			try {
+				await this.runWithToolFallback(model, messages, tools, progress, signal);
+				return;
+			} catch (e) {
+				if (e instanceof RateLimitedError && model.endpoint.online) {
+					this.online.markRateLimited(model, e.retryAfterMs);
+					if (attempt === 0 && e.retryAfterMs <= 20_000) {
+						continue; // short wait: acquire() waits for the cooldown, then retry once
+					}
+					throw new Error(`${model.endpoint.label} is busy (free limit). Try again ${formatWait(e.retryAfterMs)}, or choose Auto to use another model.`);
+				}
+				if (model.endpoint.online && isNetworkError(e)) {
+					this.connectivity.reportNetworkFailure();
+					throw new Error(`${model.endpoint.label} can't be reached. You may be offline; choose Auto to use a local model.`);
+				}
+				throw e;
+			}
+		}
+	}
+
+	private async runWithToolFallback(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, signal: AbortSignal): Promise<void> {
+		const useNative = tools.length > 0 && !this.noNativeTools.has(model.id) && model.toolCalling !== false;
+		try {
+			await this.run(model, messages, tools, useNative, progress, signal);
+		} catch (e) {
+			if (e instanceof ToolsUnsupportedError) {
+				this.log.info(`${model.name} has no native tool support; using text tool calls`);
+				this.noNativeTools.add(model.id);
+				await this.run(model, messages, tools, false, progress, signal);
+			} else {
+				throw e;
+			}
+		}
+	}
+
+	private async run(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], native: boolean, progress: vscode.Progress<vscode.LanguageModelResponsePart>, signal: AbortSignal): Promise<void> {
+		let msgs = messages;
+		if (tools.length && !native) {
+			msgs = withSystemSuffix(flattenToolMessages(messages), textToolInstructions(tools));
+		}
+		this.log.trace(`request ${model.name}: ${tools.length} tools (${native ? 'native' : 'text'} calls): ${tools.map(t => t.name).join(', ')}`);
+		const stream = new ToolAwareTextStream(tools);
+		const seen = new Set<string>();
+		let streamedText = '';
+		const report = (call: ToolCall) => {
+			const key = `${call.name}:${call.arguments}`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				progress.report(new vscode.LanguageModelToolCallPart(call.id, call.name, parseArgs(call.arguments)));
+			}
+		};
+
+		for await (const chunk of this.service.providerFor(model).chat({
+			model,
+			messages: msgs,
+			tools: native ? tools : undefined,
+			contextLength: contextSize(),
+			signal,
+		})) {
+			if (chunk.type === 'text') {
+				const out = stream.push(chunk.text);
+				streamedText += out ?? '';
+				if (out) {
+					progress.report(new vscode.LanguageModelTextPart(out));
+				}
+			} else if (chunk.type === 'toolCall') {
+				report(chunk.call);
+			}
+		}
+
+		const { text, calls } = stream.finish();
+		const shown = streamedText + (text ?? '');
+		if (!calls.length && !seen.size && /"(name|tool)"\s*:/.test(shown)) {
+			this.log.trace(`reply looks like an unparsed tool call: ${JSON.stringify(shown.slice(0, 800))}`);
+		}
+		if (text) {
+			progress.report(new vscode.LanguageModelTextPart(text));
+		}
+		calls.forEach(report);
+	}
+
+	async provideTokenCount(_model: LocalModelInfo, text: string | vscode.LanguageModelChatRequestMessage, _token: vscode.CancellationToken): Promise<number> {
+		const s = typeof text === 'string' ? text : text.content.map(p => p instanceof vscode.LanguageModelTextPart ? p.value : JSON.stringify(p)).join('');
+		return Math.ceil(s.length / 3.5);
+	}
+}
+
+function contextSize(): number {
+	return vscode.workspace.getConfiguration('localcode').get<number>('contextLength', 16384);
+}
+
+function parseArgs(s: string): object {
+	try {
+		const v = JSON.parse(s);
+		return v && typeof v === 'object' ? v : {};
+	} catch {
+		return {};
+	}
+}
+
+/** For models without native tools: express prior tool calls/results as plain text turns. */
+export function flattenToolMessages(messages: ChatMessage[]): ChatMessage[] {
+	return messages.map(m => {
+		if (m.role === 'tool') {
+			return { role: 'user', content: `Result of tool ${m.name ?? ''}:\n${m.content}` };
+		}
+		if (m.toolCalls?.length) {
+			const calls = m.toolCalls.map(c => '```json\n' + JSON.stringify({ name: c.name, arguments: parseArgs(c.arguments) }) + '\n```').join('\n');
+			return { role: m.role, content: [m.content, calls].filter(Boolean).join('\n') };
+		}
+		return m;
+	});
+}
+
+function withSystemSuffix(messages: ChatMessage[], suffix: string): ChatMessage[] {
+	const i = messages.findIndex(m => m.role === 'system');
+	if (i >= 0) {
+		const copy = [...messages];
+		copy[i] = { ...copy[i], content: `${copy[i].content}\n\n${suffix}` };
+		return copy;
+	}
+	return [{ role: 'system', content: suffix }, ...messages];
+}
+
+/** Converts the editor's message parts into the provider-neutral format. */
+export function toChatMessages(messages: readonly vscode.LanguageModelChatRequestMessage[]): ChatMessage[] {
+	const out: ChatMessage[] = [];
+	const callNames = new Map<string, string>();
+
+	for (const m of messages) {
+		const role = m.role === vscode.LanguageModelChatMessageRole.Assistant ? 'assistant'
+			: m.role === vscode.LanguageModelChatMessageRole.User ? 'user'
+				: 'system';
+		let text = '';
+		const toolCalls: ToolCall[] = [];
+		const toolResults: ChatMessage[] = [];
+
+		for (const part of m.content) {
+			if (part instanceof vscode.LanguageModelTextPart) {
+				text += part.value;
+			} else if (part instanceof vscode.LanguageModelToolCallPart) {
+				callNames.set(part.callId, part.name);
+				toolCalls.push({ id: part.callId, name: part.name, arguments: JSON.stringify(part.input ?? {}) });
+			} else if (part instanceof vscode.LanguageModelToolResultPart) {
+				const content = part.content.map(c => c instanceof vscode.LanguageModelTextPart ? c.value : (typeof c === 'string' ? c : JSON.stringify(c))).join('\n');
+				toolResults.push({ role: 'tool', content, toolCallId: part.callId, name: callNames.get(part.callId) });
+			}
+		}
+
+		out.push(...toolResults);
+		if (text || toolCalls.length) {
+			out.push({ role, content: text, toolCalls: toolCalls.length ? toolCalls : undefined });
+		}
+	}
+	return out;
+}

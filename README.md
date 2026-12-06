@@ -1,0 +1,115 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="96" alt="LocalCode logo">
+</p>
+
+<h1 align="center">LocalCode — Free AI Code Editor</h1>
+
+<p align="center">
+  <b>A free, open-source alternative to Cursor and GitHub Copilot.</b><br>
+  AI chat, an autonomous coding agent and Tab autocomplete, running on free models on your own computer or on free online models.<br>
+  No subscription. No account. Made for students and everyone who can't pay for AI coding tools.
+</p>
+
+<p align="center">
+  <a href="LICENSE.txt"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-6f7bf7"></a>
+  <img alt="Price: free" src="https://img.shields.io/badge/price-%240%20forever-67c3dd">
+  <img alt="Runs offline" src="https://img.shields.io/badge/works-offline-6f7bf7">
+  <img alt="Models: Ollama, LM Studio" src="https://img.shields.io/badge/models-Ollama%20%7C%20LM%20Studio%20%7C%20free%20online-67c3dd">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-6f7bf7">
+</p>
+
+<p align="center">
+  <img src="docs/images/agent.jpg" alt="LocalCode agent implementing a function, exporting it and generating an app icon in one request" width="900">
+</p>
+
+---
+
+## Why LocalCode?
+
+AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is out of reach for many students and developers. LocalCode gives you the same way of working for **$0**:
+
+- **Free forever.** Built on free, open models. There is no paid plan and nothing to upgrade to.
+- **Runs on your computer.** Use local models through [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai). Your code stays on your machine and works without internet.
+- **Or use free online models.** When you are online, LocalCode can use free cloud models (no account needed for some), and switches back to local models automatically when you go offline.
+- **Picks the best model for you.** "Auto" chooses the best available model for each request and falls back when a free service is busy.
+- **Recommends models for your hardware.** LocalCode checks your memory and disk and suggests models that run well on *your* laptop, then installs them in one click.
+- **Familiar.** Built on VS Code (open-source "Code - OSS"), so your shortcuts, themes and extensions work. Extensions come from [Open VSX](https://open-vsx.org).
+
+## Features
+
+| Feature | How | What it does |
+|---|---|---|
+| **AI Chat** | `Cmd/Ctrl+L` | Ask about your code. The file you have open is included automatically; attach more with `#`. |
+| **Coding Agent** | Agent mode in chat, or `Cmd/Ctrl+I` | Reads, searches and edits files and runs terminal commands (you approve each command). Every edit is shown as a diff you can **Keep** or **Undo**. Finishes multi-part tasks and checks its own work. |
+| **Inline Edit** | `Cmd/Ctrl+K` in the editor | Select code, describe the change, review the diff. |
+| **Tab Autocomplete** | type, then `Tab` | Multi-line ghost-text suggestions from a small, fast local model. |
+| **Auto model** | "Auto" in the model picker | Best available model per request: online when connected, local when offline. |
+| **Prompt refinement** | automatic | A local model rewrites your request into a clearer prompt before it is answered (same intent, nothing added). |
+| **Image generation** | ask the agent | "Generate an app icon and save it as assets/icon.png" — uses a free image model. |
+| **Model installer** | `LocalCode: Install Local Model` | Recommends free models for your computer and downloads them with a minimal progress indicator you can cancel. |
+| **Free provider manager** | `LocalCode: Manage Free AI Providers` | Shows every free online provider, opens the page to create a free key, and stores keys securely. |
+
+<p align="center">
+  <img src="docs/images/chat.jpg" alt="LocalCode chat explaining the open file with a local model" width="49%">
+  <img src="docs/images/tab-autocomplete.jpg" alt="Multi-line Tab autocomplete in LocalCode" width="49%">
+</p>
+
+## Quick start
+
+> LocalCode is an early preview: for now you build it from source (about 15 minutes). Ready-to-install downloads for macOS, Windows and Linux are planned.
+
+1. **Install Ollama** (free) from [ollama.com/download](https://ollama.com/download) and start it.
+2. **Build and run LocalCode** — see [Building from source](docs/building.md):
+   ```sh
+   git clone https://github.com/ShujaGraphy7/localcode.git
+   cd localcode
+   pnpm install --filter '!copilot-chat' --filter '!@vscode/chat-lib'
+   pnpm run compile
+   ./scripts/code.sh            # Windows: scripts\code.bat
+   ```
+3. **Install a model from inside LocalCode:** open the Command Palette (`Cmd/Ctrl+Shift+P`) and run **LocalCode: Install Local Model**. Pick the ★ recommended chat model and Tab model for your computer.
+4. **Optional:** say yes when LocalCode asks to use free online models, or open **LocalCode: Manage Free AI Providers**.
+5. **Press `Cmd/Ctrl+L`** and start coding with AI.
+
+Full walkthrough: **[Getting started](docs/getting-started.md)**.
+
+## Free models
+
+**Local (private, offline).** LocalCode recommends models based on your memory. Typical picks:
+
+| Your computer | Chat & Agent | Tab autocomplete |
+|---|---|---|
+| 8 GB memory | `qwen3:4b` or `qwen2.5-coder:3b` | `qwen2.5-coder:1.5b` |
+| 16–18 GB | `qwen3:14b` or `qwen2.5-coder:14b` | `qwen2.5-coder:1.5b` |
+| 32 GB+ | `qwen3-coder:30b`, `devstral:24b` | `qwen2.5-coder:3b` |
+
+**Online (free, opt-in).** Pollinations works without an account. Add a free key for more models from Pollinations, OpenRouter, Groq and Google Gemini. Details and limits: **[Models](docs/models.md)**.
+
+<p align="center">
+  <img src="docs/images/install-models.jpg" alt="LocalCode recommending free local models for an 18 GB Mac" width="49%">
+  <img src="docs/images/providers.jpg" alt="LocalCode free AI provider manager" width="49%">
+</p>
+
+## Documentation
+
+- [Getting started](docs/getting-started.md) — install, first run, first chat
+- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, images
+- [Models](docs/models.md) — local models, free online providers, keys, Auto and offline switching
+- [Settings](docs/settings.md) — every LocalCode setting and command
+- [Privacy](docs/privacy.md) — what stays on your computer and what does not
+- [Building from source](docs/building.md) — macOS, Windows, Linux; project layout
+- [Troubleshooting & FAQ](docs/troubleshooting.md)
+
+## Status
+
+LocalCode is an early preview built and tested on macOS (Apple silicon). Windows and Linux support is built in but not yet tested on real machines. Planned next: installers for every platform, more tests on Windows and Linux, and support for more local runtimes in the installer.
+
+## Contributing
+
+Issues and pull requests are welcome. LocalCode's own code lives in [`extensions/localcode-ai`](extensions/localcode-ai) (AI features), [`extensions/theme-localcode`](extensions/theme-localcode) (theme) and [`scripts/localcode`](scripts/localcode) (changes applied to the VS Code source). See [Building from source](docs/building.md).
+
+## License and credits
+
+LocalCode is released under the [MIT license](LICENSE.txt). It is built on [Code - OSS](https://github.com/microsoft/vscode) by Microsoft (MIT).
+
+LocalCode is an independent project. It is not affiliated with, endorsed by or sponsored by Anysphere (Cursor), GitHub, Microsoft, Ollama or any model provider. Product names are trademarks of their respective owners and are used only to describe compatibility and alternatives.

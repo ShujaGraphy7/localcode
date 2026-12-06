@@ -1,0 +1,641 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import * as vscode from 'vscode';
+import * as os from 'os';
+import { extractCode, findEditRange } from './models/edits';
+import { READ_ONLY_TOOL_NAMES, displayPath, readText, resolveWorkspacePath } from './workspaceTools';
+import { LocalModelService } from './modelService';
+import { OnlineModelService } from './onlineModels';
+import { PromptRefiner } from './promptRefiner';
+import { AUTO_MODEL_ID, RouteNotifier } from './lmProvider';
+import { FreeImageGenerator } from './models/imageGen';
+
+type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
+
+const EDIT_TOOL = 'localcode_editFile';
+const CREATE_TOOL = 'localcode_createFile';
+const READ_TOOL = 'localcode_readFile';
+const IMAGE_TOOL = 'localcode_generateImage';
+/** Terminal tools provided by the editor core (they render their own confirmation UI). */
+const TERMINAL_TOOLS = ['run_in_terminal', 'get_terminal_output'];
+
+const internalTools: vscode.LanguageModelChatTool[] = [
+	{
+		name: EDIT_TOOL,
+		description: 'Edit an existing file by replacing an exact snippet. old_string must be copied from the current file contents (include 2-3 surrounding lines so it is unique). Make one focused change per call.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				path: { type: 'string', description: 'Workspace-relative file path' },
+				old_string: { type: 'string', description: 'Exact existing text to replace' },
+				new_string: { type: 'string', description: 'Replacement text' },
+			},
+			required: ['path', 'old_string', 'new_string'],
+		},
+	},
+	{
+		name: CREATE_TOOL,
+		description: 'Create a new file with the given content. Fails if the file already exists (use localcode_editFile instead).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				path: { type: 'string', description: 'Workspace-relative file path' },
+				content: { type: 'string', description: 'Full file content' },
+			},
+			required: ['path', 'content'],
+		},
+	},
+];
+
+/** Offered in edit and agent mode when free online models are enabled. */
+const imageTool: vscode.LanguageModelChatTool = {
+	name: IMAGE_TOOL,
+	description: 'Generate an image from a text description with a free online image model and save it in the workspace (for icons, illustrations, placeholder art). Rate limited, so generate only the images the request needs.',
+	inputSchema: {
+		type: 'object',
+		properties: {
+			prompt: { type: 'string', description: 'Detailed description of the image' },
+			path: { type: 'string', description: 'Workspace-relative path to save it, e.g. assets/hero.jpg' },
+			width: { type: 'number', description: 'Width in pixels (64-1024, default 512)' },
+			height: { type: 'number', description: 'Height in pixels (64-1024, default 512)' },
+		},
+		required: ['prompt', 'path'],
+	},
+};
+
+export class LocalChatParticipants implements vscode.Disposable {
+	private readonly disposables: vscode.Disposable[] = [];
+	private readonly images = new FreeImageGenerator(fetch);
+
+	constructor(
+		private readonly service: LocalModelService,
+		private readonly online: OnlineModelService,
+		private readonly refiner: PromptRefiner,
+		private readonly routes: RouteNotifier,
+		private readonly log: vscode.LogOutputChannel,
+	) {
+		const modes: [string, Mode][] = [
+			['localcode.ask', 'ask'],
+			['localcode.edit', 'edit'],
+			['localcode.agent', 'agent'],
+			['localcode.editor', 'editor'],
+			['localcode.terminal', 'terminal'],
+		];
+		for (const [id, mode] of modes) {
+			const p = vscode.chat.createChatParticipant(id, (req, ctx, stream, token) => this.handle(mode, req, ctx, stream, token));
+			p.iconPath = new vscode.ThemeIcon('sparkle');
+			p.titleProvider = { provideChatTitle: ctx => titleFrom(ctx) };
+			p.helpTextPrefix = 'LocalCode runs entirely on models installed on this machine. Pick a model in the model picker below the input.';
+			this.disposables.push(p);
+		}
+	}
+
+	private async handle(mode: Mode, request: vscode.ChatRequest, context: vscode.ChatContext, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
+		await this.service.whenReady();
+		if (!this.service.models.length && !this.online.models.length) {
+			stream.markdown(noModelsMessage());
+			stream.button({ command: 'localcode.refreshModels', title: 'Retry' });
+			return {};
+		}
+		if (request.model.vendor !== 'localcode' && request.model.vendor !== 'localcode-online') {
+			stream.warning(`LocalCode runs local models and free online models. Select one in the model picker (currently: ${request.model.name}).`);
+			return {};
+		}
+
+		try {
+			const editorData = request.location2;
+			if (mode === 'editor' && editorData instanceof vscode.ChatRequestEditorData) {
+				return await this.inlineEdit(request, editorData, stream, token);
+			}
+			return await this.chatLoop(mode, request, context, stream, token);
+		} catch (e) {
+			if (token.isCancellationRequested) {
+				return {};
+			}
+			const message = e instanceof Error ? e.message : String(e);
+			this.log.error(`[${mode}] ${message}`);
+			return { errorDetails: { message: friendlyError(message, request.model.name) } };
+		}
+	}
+
+	dispose(): void {
+		this.disposables.forEach(d => d.dispose());
+	}
+
+	// ---- Ask / Edit / Agent (chat panel) -------------------------------------------------------
+
+	private async chatLoop(mode: Mode, request: vscode.ChatRequest, context: vscode.ChatContext, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
+		const tools = this.toolsFor(mode, request);
+		let prompt = request.prompt;
+		if (mode !== 'terminal') {
+			const active = implicitActiveEditor(request);
+			if (this.refiner.wouldRefine(prompt)) {
+				stream.progress('Refining your request…');
+				prompt = await this.refiner.refine(prompt, active ? displayPath(active.document.uri) : undefined, token);
+			}
+		}
+		const messages: vscode.LanguageModelChatMessage[] = [
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, systemPrompt(mode, tools.map(t => t.name))),
+			...historyToMessages(context),
+			vscode.LanguageModelChatMessage.User(await buildUserPrompt(request, mode !== 'terminal', prompt)),
+		];
+		// Show which model "Auto" chose (once per model, as progress text).
+		let lastRouted: string | undefined;
+		const routeListener = request.model.id === AUTO_MODEL_ID ? this.routes.onDidRoute(m => {
+			if (m.id !== lastRouted) {
+				lastRouted = m.id;
+				stream.progress(`Auto: ${m.name} (${m.endpoint.online ? `${m.endpoint.label}, online` : m.endpoint.label})`);
+			}
+		}) : undefined;
+		try {
+			return await this.runSteps(mode, request, prompt, tools, messages, stream, token);
+		} finally {
+			routeListener?.dispose();
+		}
+	}
+
+	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
+
+		const maxSteps = mode === 'agent' ? vscode.workspace.getConfiguration('localcode').get<number>('agent.maxSteps', 25) : 8;
+		const editedFiles = new Set<string>();
+		// Files whose current content the model has seen in this request. Edits to other files are
+		// refused once (with the content attached) because local models otherwise guess old_string.
+		const readFiles = new Set<string>(attachedFiles(request, mode !== 'terminal'));
+		let nudges = 0;
+		let verified = false;
+		// While true, the model's text is not shown: it is answering the completeness check below.
+		let checking = false;
+
+		for (let step = 0; step < maxSteps; step++) {
+			const response = await request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat' }, token);
+			const textParts: vscode.LanguageModelTextPart[] = [];
+			const calls: vscode.LanguageModelToolCallPart[] = [];
+			for await (const part of response.stream) {
+				if (part instanceof vscode.LanguageModelTextPart) {
+					if (!checking) {
+						stream.markdown(part.value);
+					}
+					textParts.push(part);
+				} else if (part instanceof vscode.LanguageModelToolCallPart) {
+					calls.push(part);
+				}
+			}
+			if (token.isCancellationRequested) {
+				break;
+			}
+			if (!calls.length) {
+				// Local models often end their turn silently right after a tool result, before the
+				// request is finished (e.g. a function implemented but not exported). Ask them to continue.
+				const said = textParts.map(p => p.value).join('').trim();
+				if (step > 0 && !said && nudges < MAX_CONTINUE_NUDGES && (mode === 'agent' || mode === 'edit')) {
+					nudges++;
+					this.log.info(`[${mode}] model stopped without a reply; asking it to continue (${nudges}/${MAX_CONTINUE_NUDGES})`);
+					messages.push(vscode.LanguageModelChatMessage.User(continuePrompt(prompt)));
+					continue;
+				}
+				// Small models also claim to be done when they are not. Once per request, show them the
+				// edited files and the request again; they fix what is missing or answer DONE (not shown).
+				if (mode === 'agent' && [...editedFiles].some(f => !isImagePath(f)) && !verified) {
+					verified = true;
+					checking = true;
+					stream.progress('Checking that every part of the request is done…');
+					if (textParts.length) {
+						messages.push(vscode.LanguageModelChatMessage.Assistant(textParts));
+					}
+					messages.push(vscode.LanguageModelChatMessage.User(await completenessCheckPrompt(prompt, editedFiles)));
+					continue;
+				}
+				break;
+			}
+			if (checking) {
+				this.log.info(`[${mode}] completeness check found unfinished work`);
+				checking = false;
+			}
+
+			messages.push(vscode.LanguageModelChatMessage.Assistant([...textParts, ...calls]));
+			const results: vscode.LanguageModelToolResultPart[] = [];
+			for (const call of calls) {
+				const resultText = await this.runTool(call, request, stream, token, editedFiles, readFiles);
+				results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(resultText)]));
+			}
+			messages.push(vscode.LanguageModelChatMessage.User(results));
+
+			if (step === maxSteps - 1) {
+				stream.warning(`Stopped after ${maxSteps} tool steps. Send "continue" to keep going, or raise \`localcode.agent.maxSteps\`.`);
+			}
+		}
+		return { metadata: { mode, editedFiles: [...editedFiles] } };
+	}
+
+	private toolsFor(mode: Mode, request: vscode.ChatRequest): vscode.LanguageModelChatTool[] {
+		if (mode === 'terminal') {
+			return [];
+		}
+		const enabled = new Map<string, vscode.LanguageModelToolInformation>();
+		for (const [info, on] of request.tools ?? []) {
+			if (on) {
+				enabled.set(info.name, info);
+			}
+		}
+		const byName = new Map(vscode.lm.tools.map(t => [t.name, t]));
+		const pick = (name: string) => {
+			const info = enabled.get(name) ?? (request.tools?.size ? undefined : byName.get(name));
+			return info ? [{ name: info.name, description: info.description, inputSchema: info.inputSchema }] : [];
+		};
+
+		const out: vscode.LanguageModelChatTool[] = READ_ONLY_TOOL_NAMES.flatMap(pick);
+		if (!vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
+			return out;
+		}
+		if (mode === 'edit' || mode === 'agent') {
+			out.push(...internalTools);
+			if (this.online.enabled) {
+				out.push(imageTool);
+			}
+		}
+		if (mode === 'agent') {
+			out.push(...TERMINAL_TOOLS.flatMap(pick));
+		}
+		return out;
+	}
+
+	private async runTool(call: vscode.LanguageModelToolCallPart, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>, readFiles: Set<string>): Promise<string> {
+		const input = (call.input ?? {}) as Record<string, unknown>;
+		this.log.info(`tool ${call.name} ${JSON.stringify(input).slice(0, 300)}`);
+		try {
+			if (call.name === EDIT_TOOL) {
+				return await this.applyEdit(String(input.path ?? ''), String(input.old_string ?? ''), String(input.new_string ?? ''), stream, editedFiles, readFiles);
+			}
+			if (call.name === CREATE_TOOL) {
+				return await this.createFile(String(input.path ?? ''), String(input.content ?? ''), stream, editedFiles, readFiles);
+			}
+			if (call.name === IMAGE_TOOL) {
+				return await this.generateImage(input, stream, token, editedFiles);
+			}
+			const result = await vscode.lm.invokeTool(call.name, { input, toolInvocationToken: request.toolInvocationToken }, token);
+			const out = result.content.map(c => (c instanceof vscode.LanguageModelTextPart ? c.value : '')).join('\n');
+			if (call.name === READ_TOOL) {
+				readFiles.add(displayPath(resolveWorkspacePath(String(input.path ?? ''))));
+			}
+			return out || '(no output)';
+		} catch (e) {
+			const msg = e instanceof Error ? e.message : String(e);
+			return `Error: ${msg}`;
+		}
+	}
+
+	private async applyEdit(path: string, oldText: string, newText: string, stream: vscode.ChatResponseStream, editedFiles: Set<string>, readFiles: Set<string>): Promise<string> {
+		const uri = resolveWorkspacePath(path);
+		const name = displayPath(uri);
+		const doc = await vscode.workspace.openTextDocument(uri);
+		const content = doc.getText();
+		if (!readFiles.has(name)) {
+			readFiles.add(name);
+			return `Error: you have not read ${name} yet, so old_string is a guess and was not applied. Its current content is below. Call ${EDIT_TOOL} again with old_string copied exactly from it.\n${fileBlock(name, content)}`;
+		}
+		const match = findEditRange(content, oldText, newText);
+		if (!match.ok) {
+			return `Error editing ${name}: ${match.error}\nCurrent content:\n${fileBlock(name, content)}`;
+		}
+		const range = new vscode.Range(doc.positionAt(match.start), doc.positionAt(match.end));
+		this.emitEdit(uri, [vscode.TextEdit.replace(range, match.newText)], stream);
+		editedFiles.add(name);
+		const updated = content.slice(0, match.start) + match.newText + content.slice(match.end);
+		return [
+			`Edited ${name}${match.fuzzy ? ' (matched ignoring whitespace)' : ''}. The change is shown to the user for review. ${name} now reads:`,
+			fileBlock(name, excerptAround(updated, match.start, match.start + match.newText.length)),
+			'If the request still needs other changes, make them now. Otherwise reply with a one-sentence summary of what you changed.',
+		].join('\n');
+	}
+
+	private async generateImage(input: Record<string, unknown>, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>): Promise<string> {
+		if (!this.online.enabled) {
+			return 'Error: image generation needs free online models, which are turned off.';
+		}
+		const prompt = String(input.prompt ?? '').trim();
+		if (!prompt) {
+			return 'Error: prompt is empty.';
+		}
+		const abort = new AbortController();
+		const sub = token.onCancellationRequested(() => abort.abort());
+		try {
+			stream.progress('Generating an image with a free online model…');
+			const apiKey = await this.online.getKey('pollinations');
+			const model = vscode.workspace.getConfiguration('localcode').get<string>('online.imageModel', 'black-forest-labs/flux.1-schnell');
+			const image = await this.images.generate(prompt, Number(input.width) || 512, Number(input.height) || 512, { apiKey, model }, abort.signal,
+				ms => stream.progress(`Waiting ${Math.ceil(ms / 1000)} s for the free image service…`));
+			// Save with the extension that matches the returned format.
+			const requested = String(input.path ?? 'image').replace(/\.[a-z0-9]+$/i, '');
+			const uri = resolveWorkspacePath(`${requested}.${image.extension}`);
+			await vscode.workspace.fs.writeFile(uri, image.bytes);
+			editedFiles.add(displayPath(uri));
+			stream.reference(uri);
+			return `Saved a ${image.extension.toUpperCase()} image to ${displayPath(uri)} (${image.bytes.length} bytes).`;
+		} finally {
+			sub.dispose();
+		}
+	}
+
+	private async createFile(path: string, content: string, stream: vscode.ChatResponseStream, editedFiles: Set<string>, readFiles: Set<string>): Promise<string> {
+		const uri = resolveWorkspacePath(path);
+		try {
+			await vscode.workspace.fs.stat(uri);
+			return `Error: ${path} already exists. Use ${EDIT_TOOL} to change it.`;
+		} catch {
+			// does not exist: good
+		}
+		await vscode.workspace.fs.writeFile(uri, new Uint8Array());
+		this.emitEdit(uri, [vscode.TextEdit.insert(new vscode.Position(0, 0), content)], stream);
+		editedFiles.add(displayPath(uri));
+		readFiles.add(displayPath(uri));
+		return `Created ${displayPath(uri)}.`;
+	}
+
+	/** Streams an edit into the chat editing session (Keep/Undo review UI with inline diffs). */
+	private emitEdit(uri: vscode.Uri, edits: vscode.TextEdit[], stream: vscode.ChatResponseStream): void {
+		stream.markdown('\n````\n');
+		stream.codeblockUri(uri, true);
+		stream.markdown('\n````\n');
+		stream.textEdit(uri, edits);
+		stream.textEdit(uri, true);
+	}
+
+	// ---- Cmd+K inline edit ---------------------------------------------------------------------
+
+	private async inlineEdit(request: vscode.ChatRequest, data: vscode.ChatRequestEditorData, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
+		const doc = data.document;
+		let range: vscode.Range = data.selection;
+		const insertOnly = range.isEmpty;
+		if (!insertOnly) {
+			// expand to whole lines so the model sees complete statements
+			range = new vscode.Range(range.start.line, 0, range.end.character === 0 && range.end.line > range.start.line ? range.end.line : range.end.line + 1, 0);
+			if (range.end.line >= doc.lineCount) {
+				range = new vscode.Range(range.start, doc.lineAt(doc.lineCount - 1).range.end);
+			}
+		}
+		const selected = doc.getText(range);
+		const before = doc.getText(new vscode.Range(new vscode.Position(Math.max(0, range.start.line - 80), 0), range.start));
+		const after = doc.getText(new vscode.Range(range.end, new vscode.Position(Math.min(doc.lineCount, range.end.line + 40), 0)));
+
+		const instructions = insertOnly
+			? `Write code to insert at the <cursor/> position in ${displayPath(doc.uri)} (${doc.languageId}).`
+			: `Rewrite the code between <selection> and </selection> in ${displayPath(doc.uri)} (${doc.languageId}).`;
+		const prompt = [
+			instructions,
+			`Instruction: ${request.prompt}`,
+			'',
+			'Respond with ONLY the new code in a single fenced code block. No explanations. Keep the existing indentation style.',
+			'',
+			'```' + doc.languageId,
+			insertOnly ? `${before}<cursor/>${after}` : `${before}<selection>\n${selected}</selection>\n${after}`,
+			'```',
+		].join('\n');
+
+		stream.progress(`Generating with ${request.model.name}…`);
+		const response = await request.model.sendRequest([
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, 'You are an expert programmer embedded in a code editor. You make precise, minimal edits.'),
+			vscode.LanguageModelChatMessage.User(prompt),
+		], {}, token);
+		let reply = '';
+		for await (const chunk of response.text) {
+			reply += chunk;
+		}
+		if (token.isCancellationRequested) {
+			return {};
+		}
+		let code = extractCode(reply).replace(/<\/?(selection|cursor)\/?>/g, '');
+		if (!insertOnly && selected.endsWith('\n') && !code.endsWith('\n')) {
+			code += '\n';
+		}
+		const edit = insertOnly ? vscode.TextEdit.insert(range.start, code) : vscode.TextEdit.replace(range, code);
+		stream.textEdit(doc.uri, edit);
+		stream.textEdit(doc.uri, true);
+		return {};
+	}
+}
+
+// ---- prompt helpers ---------------------------------------------------------------------------
+
+function systemPrompt(mode: Mode, toolNames: string[]): string {
+	const folders = vscode.workspace.workspaceFolders?.map(f => f.uri.fsPath).join(', ') || '(no folder open)';
+	const active = vscode.window.activeTextEditor?.document;
+	const base = [
+		'You are LocalCode, an expert AI programming assistant running locally inside a code editor.',
+		`OS: ${osName()} (${os.arch()}). Shell: ${shellName()}. Workspace: ${folders}.`,
+		active ? `The user is looking at ${displayPath(active.uri)} (${active.languageId}).` : '',
+		'Use Markdown. Put code in fenced blocks with a language tag. Be concise and accurate; don\'t invent APIs or file contents.',
+	];
+	if (mode === 'terminal') {
+		const shell = shellName();
+		const fence = /PowerShell/.test(shell) ? 'powershell' : /cmd/.test(shell) ? 'bat' : 'sh';
+		base.push(`The user is in the integrated terminal (${shell}). Answer with the command(s) they need for that shell in a \`\`\`${fence} block, plus one short sentence of explanation.`);
+		return base.filter(Boolean).join('\n');
+	}
+	if (toolNames.length) {
+		base.push(`Tools available: ${toolNames.join(', ')}. Use them to look at real files instead of guessing.`);
+	}
+	if (mode === 'ask') {
+		base.push('You answer questions and explain code. Do not claim to have changed files.');
+	} else if (mode === 'edit' || mode === 'agent') {
+		base.push(
+			'You make changes to the user\'s code. Workflow: 1) find and read the relevant files, 2) make focused edits with localcode_editFile (copy old_string exactly from what you read) or localcode_createFile, 3) briefly summarize what you changed.',
+			'Edits are shown to the user as a reviewable diff; do not paste whole files into chat.',
+			'Requests often have several parts (for example "implement this function and export it"). Finish every part before you stop, then reply with a one or two sentence summary.',
+		);
+	}
+	if (mode === 'agent' && toolNames.includes('run_in_terminal')) {
+		base.push('You may run shell commands with run_in_terminal to build, test or run code; the user approves each command. Prefer non-interactive commands.');
+	}
+	return base.filter(Boolean).join('\n');
+}
+
+/**
+ * Automatically attached index of the user's agent skills and custom agents. It tells the model to
+ * load matching skills before answering; small local models follow that literally (reading skill
+ * files for "what is 2+2?") and it costs scarce context, so it is left out.
+ */
+const CUSTOMIZATIONS_INDEX_REFERENCE_ID = 'vscode.customizations.index';
+
+function osName(): string {
+	return process.platform === 'win32' ? 'Windows' : process.platform === 'darwin' ? 'macOS' : process.platform === 'linux' ? 'Linux' : process.platform;
+}
+
+/** The editor's default terminal shell (PowerShell or cmd on Windows), so suggested commands use the right syntax. */
+function shellName(): string {
+	const shell = vscode.env.shell || process.env.SHELL || process.env.ComSpec || '';
+	const base = shell.split(/[\\/]/).pop()?.replace(/\.exe$/i, '') ?? '';
+	const label: Record<string, string> = { pwsh: 'PowerShell 7 (pwsh)', powershell: 'Windows PowerShell', cmd: 'Command Prompt (cmd.exe)', bash: 'bash', zsh: 'zsh', fish: 'fish', sh: 'sh' };
+	return label[base.toLowerCase()] ?? (base || 'unknown');
+}
+
+async function buildUserPrompt(request: vscode.ChatRequest, includeActiveFile: boolean, prompt: string): Promise<string> {
+	const parts: string[] = [];
+	for (const ref of request.references) {
+		if (ref.id === CUSTOMIZATIONS_INDEX_REFERENCE_ID) {
+			continue;
+		}
+		const v = ref.value;
+		try {
+			if (v instanceof vscode.Uri) {
+				const stat = await vscode.workspace.fs.stat(v);
+				if (stat.type & vscode.FileType.Directory) {
+					const entries = await vscode.workspace.fs.readDirectory(v);
+					parts.push(`Folder ${displayPath(v)}:\n${entries.map(([n, t]) => (t & vscode.FileType.Directory ? n + '/' : n)).join('\n')}`);
+				} else {
+					parts.push(fileBlock(displayPath(v), await readText(v)));
+				}
+			} else if (v instanceof vscode.Location) {
+				const doc = await vscode.workspace.openTextDocument(v.uri);
+				const isSelection = ref.id.includes('selection') || !v.range.isEmpty;
+				const text = isSelection ? doc.getText(v.range) : doc.getText();
+				parts.push(fileBlock(`${displayPath(v.uri)}${isSelection ? ` (lines ${v.range.start.line + 1}-${v.range.end.line + 1})` : ''}`, text));
+			} else if (typeof v === 'string') {
+				parts.push(v);
+			}
+		} catch {
+			// unreadable reference: skip
+		}
+	}
+	const active = includeActiveFile ? implicitActiveEditor(request) : undefined;
+	if (active) {
+		const doc = active.document;
+		parts.push(fileBlock(`${displayPath(doc.uri)} (open in the editor)`, doc.getText()));
+		const selection = active.selection;
+		if (!selection.isEmpty) {
+			parts.push(`Selected in the editor (${displayPath(doc.uri)}, lines ${selection.start.line + 1}-${selection.end.line + 1}):\n\`\`\`\n${doc.getText(selection)}\n\`\`\``);
+		}
+	}
+	const context = parts.length ? `Context:\n${parts.join('\n\n')}\n\n` : '';
+	return `${context}${prompt}`;
+}
+
+/**
+ * The editor whose file is sent as context when the user attached no file themselves, so questions
+ * like "explain this" are about the code on screen. Only workspace files and untitled documents.
+ */
+function implicitActiveEditor(request: vscode.ChatRequest): vscode.TextEditor | undefined {
+	if (request.references.some(r => r.value instanceof vscode.Uri || r.value instanceof vscode.Location)) {
+		return undefined;
+	}
+	const editor = vscode.window.activeTextEditor;
+	const scheme = editor?.document.uri.scheme;
+	return scheme === 'file' || scheme === 'untitled' ? editor : undefined;
+}
+
+const MAX_CONTINUE_NUDGES = 2;
+
+function continuePrompt(originalRequest: string): string {
+	return `Continue working on my request: "${originalRequest}". If any part of it is not done yet, do it now with the tools. If everything is done, reply with a one-sentence summary of what you changed.`;
+}
+
+async function completenessCheckPrompt(originalRequest: string, editedFiles: ReadonlySet<string>): Promise<string> {
+	const files: string[] = [];
+	const images = [...editedFiles].filter(isImagePath);
+	for (const name of editedFiles) {
+		if (isImagePath(name)) {
+			continue; // binary: listed by name below
+		}
+		try {
+			const doc = await vscode.workspace.openTextDocument(resolveWorkspacePath(name));
+			files.push(fileBlock(name, doc.getText()));
+		} catch {
+			// deleted or unreadable: skip
+		}
+	}
+	return [
+		`Check your work against my request: "${originalRequest}".`,
+		'These are the files you changed, as they are now:',
+		...files,
+		...(images.length ? [`Images you generated and saved (binary, already done): ${images.join(', ')}`] : []),
+		'Go through each part of the request and compare it with the files above. If any part is not done, fix it now with the tools. If every part is done, reply with exactly DONE.',
+	].join('\n');
+}
+
+function isImagePath(path: string): boolean {
+	return /\.(png|jpe?g|webp|gif)$/i.test(path);
+}
+
+/** The whole text when it is short, otherwise the lines around [start, end) with a margin. */
+function excerptAround(text: string, start: number, end: number): string {
+	if (text.length <= 6000) {
+		return text;
+	}
+	const lines = text.split('\n');
+	const firstLine = text.slice(0, start).split('\n').length - 1;
+	const lastLine = text.slice(0, end).split('\n').length - 1;
+	const from = Math.max(0, firstLine - 15);
+	const to = Math.min(lines.length, lastLine + 16);
+	return `[lines ${from + 1}-${to} of ${lines.length}]\n${lines.slice(from, to).join('\n')}`;
+}
+
+/** Workspace-relative paths of files whose full content is in the prompt. */
+function attachedFiles(request: vscode.ChatRequest, includeActiveFile: boolean): string[] {
+	const out: string[] = [];
+	const active = includeActiveFile ? implicitActiveEditor(request) : undefined;
+	if (active) {
+		out.push(displayPath(active.document.uri));
+	}
+	for (const ref of request.references) {
+		const v = ref.value;
+		if (v instanceof vscode.Uri) {
+			out.push(displayPath(v));
+		} else if (v instanceof vscode.Location && v.range.isEmpty) {
+			out.push(displayPath(v.uri));
+		}
+	}
+	return out;
+}
+
+function fileBlock(name: string, content: string): string {
+	const max = 24_000;
+	const body = content.length > max ? content.slice(0, max) + '\n[... truncated]' : content;
+	return `File: ${name}\n\`\`\`\n${body}\n\`\`\``;
+}
+
+function historyToMessages(context: vscode.ChatContext): vscode.LanguageModelChatMessage[] {
+	const out: vscode.LanguageModelChatMessage[] = [];
+	for (const turn of context.history.slice(-20)) {
+		if (turn instanceof vscode.ChatRequestTurn) {
+			out.push(vscode.LanguageModelChatMessage.User(turn.prompt));
+		} else if (turn instanceof vscode.ChatResponseTurn) {
+			const text = turn.response.map(p => (p instanceof vscode.ChatResponseMarkdownPart ? p.value.value : '')).join('').trim();
+			if (text) {
+				out.push(vscode.LanguageModelChatMessage.Assistant(text));
+			}
+		}
+	}
+	return out;
+}
+
+function titleFrom(ctx: vscode.ChatContext): string {
+	const first = ctx.history.find(t => t instanceof vscode.ChatRequestTurn) as vscode.ChatRequestTurn | undefined;
+	const words = (first?.prompt ?? 'New chat').replace(/\s+/g, ' ').trim().split(' ');
+	return words.slice(0, 7).join(' ') + (words.length > 7 ? '…' : '');
+}
+
+function noModelsMessage(): string {
+	return [
+		'**No local models found.**',
+		'',
+		'LocalCode uses models running on this computer. To get started:',
+		'1. Install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) and start it.',
+		'2. Download a model, for example: `ollama pull qwen2.5-coder:7b`',
+		'3. Click **Retry** below. New models are also picked up automatically within 30 seconds.',
+	].join('\n');
+}
+
+function friendlyError(message: string, model: string): string {
+	if (/fetch failed|ECONNREFUSED|ENOTFOUND|network/i.test(message)) {
+		return `Couldn't reach the server for ${model}. Make sure Ollama / LM Studio is still running.`;
+	}
+	if (/model .* not found|no such model|404/i.test(message)) {
+		return `${model} isn't loaded on its server anymore. Pick another model or run "LocalCode: Refresh Local Models".`;
+	}
+	if (/out of memory|insufficient memory|requires more system memory/i.test(message)) {
+		return `${model} ran out of memory. Try a smaller model or lower \`localcode.contextLength\`.`;
+	}
+	return message;
+}

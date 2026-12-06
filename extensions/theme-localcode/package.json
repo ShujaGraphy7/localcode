@@ -1,0 +1,24 @@
+{
+	"name": "theme-localcode",
+	"displayName": "%displayName%",
+	"description": "%description%",
+	"version": "1.0.0",
+	"publisher": "localcode",
+	"license": "MIT",
+	"engines": {
+		"vscode": "*"
+	},
+	"categories": [
+		"Themes"
+	],
+	"contributes": {
+		"themes": [
+			{
+				"id": "LocalCode Dark",
+				"label": "%themeLabel%",
+				"uiTheme": "vs-dark",
+				"path": "./themes/localcode-dark-color-theme.json"
+			}
+		]
+	}
+}
