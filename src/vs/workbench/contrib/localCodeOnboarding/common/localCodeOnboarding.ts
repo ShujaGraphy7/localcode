@@ -1,0 +1,119 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+// LocalCode's own onboarding (not upstream VS Code). The modal in `../browser/` talks to the
+// LocalCode AI extension through the `localcode.onboarding.*` commands below. The contract types
+// are copied in `extensions/localcode-ai/src/models/onboarding.ts`; keep both in sync.
+
+/** Whether a model runs well on this computer. */
+export type OnboardingFit = 'fits' | 'tight' | 'too-large' | 'no-disk';
+
+/** A free local model the onboarding offers to install. */
+export interface IOnboardingModel { name: string; role: 'chat' | 'tab'; sizeGB: number; note: string; fit: OnboardingFit; installed: boolean; recommended: boolean }
+
+/** Everything the extension-backed onboarding steps show. */
+export interface IOnboardingState {
+	version: 1;
+	system: { totalRamGB: number; freeDiskGB?: number; appleSilicon: boolean; platform: 'darwin' | 'win32' | 'linux' };
+	ollamaRunning: boolean; installedModels: string[]; models: IOnboardingModel[];
+	/** Consent text for online models (English; the extension is the source). */
+	onlineConsent: string;
+	settings: IOnboardingSettings;
+	sharing: { sharing: boolean; joinCode?: string; joinedHosts: { id: string; name: string }[] };
+	nearbyHosts: IOnboardingNearbyHost[];
+	install: IInstallStatus;
+}
+
+/** The `localcode.*` settings the onboarding changes. */
+export interface IOnboardingSettings { explanationLanguage: string; onlineEnabled: boolean; powerSaving: 'auto' | 'on' | 'off'; lowBandwidthEnabled: boolean; dailyLimitMB: number; learnMode: boolean }
+
+/** A computer on the network that shares its models. */
+export interface IOnboardingNearbyHost { id: string; name: string; address: string; port: number; models: number; busy: number; max: number }
+
+/** The live state of a model download. */
+export interface IInstallStatus { state: 'idle' | 'downloading' | 'verifying' | 'done' | 'cancelled' | 'failed'; name?: string; fraction?: number; detail?: string; error?: string }
+
+/** How an install started from the onboarding ended. */
+export type IInstallOutcome = { kind: 'installed' | 'cancelled' | 'busy' } | { kind: 'failed'; message: string };
+
+/** Settings the onboarding changes. */
+export type ISettingsPatch = Partial<IOnboardingSettings>;
+
+/** Result of starting to share this computer's models. */
+export type IStartSharingResult = { ok: true; joinCode: string; modelCount: number } | { ok: false; message: string };
+
+/**
+ * A computer to join: one found on the network, with the address and port the user was shown,
+ * or an address typed by the user.
+ */
+export type IJoinTarget = { hostId: string; address: string; port: number } | { address: string };
+
+/**
+ * Result of joining a shared computer. `moved`: the host's address changed since the list was
+ * shown, so the user has to choose it again.
+ */
+export type IJoinResult = { kind: 'ok'; hostName: string; modelCount: number } | { kind: 'wrongCode' | 'invalidCode' | 'invalidAddress' | 'self' | 'moved' } | { kind: 'unreachable' | 'error'; message: string };
+
+/** Argument of {@link LocalCodeOnboardingCommands.Show}. */
+export interface IShowOnboardingArgs { reason: 'firstRun' | 'command' }
+
+/** Argument of {@link LocalCodeOnboardingCommands.DidClose}. */
+export interface IDidCloseOnboardingArgs { completed: boolean; installedModel: boolean }
+
+/**
+ * Command ids of the onboarding contract. `Show` is registered by core; the others by the
+ * LocalCode AI extension.
+ */
+export const enum LocalCodeOnboardingCommands {
+	Show = 'localcode.onboarding.show',
+	GetState = 'localcode.onboarding.getState',
+	ApplySettings = 'localcode.onboarding.applySettings',
+	InstallModel = 'localcode.onboarding.installModel',
+	InstallStatus = 'localcode.onboarding.installStatus',
+	CancelInstall = 'localcode.onboarding.cancelInstall',
+	StartSharing = 'localcode.onboarding.startSharing',
+	StopSharing = 'localcode.onboarding.stopSharing',
+	JoinShared = 'localcode.onboarding.joinShared',
+	DidClose = 'localcode.onboarding.didClose',
+}
+
+/** APPLICATION storage key, set when the onboarding first opens. */
+export const LOCAL_CODE_ONBOARDING_SHOWN_KEY = 'localCodeOnboarding.shown';
+
+/** Values of the `localcode.explanationLanguage` setting (must equal the extension's enum). */
+export const LOCAL_CODE_EXPLANATION_LANGUAGES: readonly string[] = ['auto', 'English', 'Urdu', 'Hindi', 'Bengali', 'Arabic', 'Spanish', 'Portuguese', 'French', 'Indonesian', 'Turkish', 'Chinese'];
+
+/** Daily data limits offered when low bandwidth mode is on (0 means no limit). */
+export const LOCAL_CODE_DAILY_LIMITS_MB: readonly number[] = [0, 50, 20, 10];
+
+/** Settings defaults, as declared by the extension. */
+export const DEFAULT_ONBOARDING_SETTINGS: Readonly<IOnboardingSettings> = {
+	explanationLanguage: 'auto',
+	onlineEnabled: false,
+	powerSaving: 'auto',
+	lowBandwidthEnabled: false,
+	dailyLimitMB: 0,
+	learnMode: false,
+};
+
+/**
+ * Talks to the LocalCode AI extension. Every method maps failures and timeouts to a safe value,
+ * so the modal keeps working when the extension never answers.
+ */
+export interface ILocalCodeOnboardingBackend {
+	/** The onboarding state, or `undefined` when the extension is unavailable. */
+	getState(refresh?: boolean): Promise<IOnboardingState | undefined>;
+	/** The values applied, or `undefined` when the extension is unavailable. */
+	applySettings(patch: ISettingsPatch): Promise<ISettingsPatch | undefined>;
+	/** Resolves when the install has finished. */
+	installModel(name: string, role: 'chat' | 'tab'): Promise<IInstallOutcome>;
+	/** The download state, or `undefined` when the extension is unavailable. */
+	installStatus(): Promise<IInstallStatus | undefined>;
+	cancelInstall(): Promise<void>;
+	startSharing(): Promise<IStartSharingResult>;
+	stopSharing(): Promise<void>;
+	joinShared(target: IJoinTarget, code: string): Promise<IJoinResult>;
+	didClose(args: IDidCloseOnboardingArgs): Promise<void>;
+}

@@ -24,6 +24,7 @@ import { showSavings } from './savingsView';
 import { showLearningProgress } from './learnProgress';
 import { chooseAutoModels, switchAutoMode } from './autoModels';
 import { retryWithModel } from './chatActions';
+import { registerOnboardingCommands } from './onboardingCommands';
 
 export function activate(context: vscode.ExtensionContext): void {
 	const log = vscode.window.createOutputChannel('LocalCode', { log: true });
@@ -61,6 +62,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		// Back online: refresh model lists that could not be fetched while offline.
 		connectivity.onDidChange(isOnline => isOnline && online.refresh(false)),
 		installer,
+		registerOnboardingCommands({ context, service, online, installer, shared, shareHost, log }),
 		vscode.commands.registerCommand('localcode.installModel', () => installer.pickAndInstall()),
 		vscode.commands.registerCommand('localcode.cancelInstall', () => installer.cancel()),
 		vscode.commands.registerCommand('localcode.cancelInstallWithConfirmation', () => installer.cancelWithConfirmation()),
@@ -160,7 +162,15 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('localcode.online.manageProviders', () => showProviderManager(online)),
 		vscode.commands.registerCommand('localcode.online.setKey', () => showProviderManager(online)),
 
-		vscode.commands.registerCommand('localcode.setup', () => runSetupWizard(setupDeps)),
+		// The onboarding modal (core) is the setup; the QuickPick wizard is the fallback without it.
+		vscode.commands.registerCommand('localcode.setup', async () => {
+			try {
+				await vscode.commands.executeCommand('localcode.onboarding.show', { reason: 'command' });
+			} catch (e) {
+				log.info(`Setup: onboarding unavailable (${e instanceof Error ? e.message : String(e)}); using the setup wizard`);
+				await runSetupWizard(setupDeps);
+			}
+		}),
 		vscode.commands.registerCommand('localcode.chooseAutoModels', () => chooseAutoModels({ service, online, shared })),
 		vscode.commands.registerCommand('localcode.switchAutoMode', () => switchAutoMode({ service, online, shared })),
 		vscode.commands.registerCommand('localcode.retryWithModel', (prompt?: string) => retryWithModel(prompt)),

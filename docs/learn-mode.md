@@ -10,7 +10,7 @@ Most AI coding tools write the answer for you. That's quick, but you don't learn
 
 ## Turn it on
 
-- During setup (**LocalCode: Set Up LocalCode**), choose **I'm Learning: Hints, Not Answers**, or
+- In the setup guide (**LocalCode: Set Up LocalCode**), choose **Learn mode** in the "How you want help" step, or
 - run **LocalCode: Toggle Learn Mode**, or
 - for a single question, type `/learn` before it in chat: `/learn why does my loop never stop?`
 

@@ -171,7 +171,7 @@ def getting_started_content(text):
 	setup_step = """const LocalCodeSetupStep: BuiltinGettingStartedStep = {
 	id: 'localcodeSetup',
 	title: localize('gettingStarted.localcodeSetup.title', "Personalize LocalCode"),
-	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Choose the language for AI explanations, online or local-only models, the battery mode, and Learn mode for hints instead of finished answers.\\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Set Up LocalCode"), 'command:localcode.setup')),
+	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Open the setup guide to choose the language for AI explanations, a theme, online or local-only models, a free local model to install, the battery mode, Learn mode and classroom sharing.\\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Open the Setup Guide"), 'command:localcode.setup')),
 	completionEvents: ['onCommand:localcode.setup'],
 	media: {
 		type: 'svg', altText: 'LocalCode settings', path: 'settings.svg'
@@ -198,6 +198,29 @@ def getting_started_content(text):
 
 edit('src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts', chat_shared_contribution)
 edit('src/vs/workbench/contrib/welcomeGettingStarted/common/gettingStartedContent.ts', getting_started_content)
+
+
+# ---- LocalCode onboarding modal: contrib/localCodeOnboarding/ is LocalCode's own folder (first-run
+# setup guide, opened by `localcode.onboarding.show`); register it with the workbench and ship its
+# theme preview in builds. ----------------------------------------------------------------------
+def localcode_onboarding_import(text):
+	line = "import './contrib/localCodeOnboarding/browser/localCodeOnboarding.contribution.js';\n"
+	if line in text:
+		return text
+	anchor = "import './contrib/welcomeOnboarding/browser/welcomeOnboarding.contribution.js';\n"
+	return text.replace(anchor, anchor + line, 1)
+
+
+def localcode_onboarding_resources(text):
+	line = "\t'vs/workbench/contrib/localCodeOnboarding/browser/media/*.svg',\n"
+	anchor = "\t'vs/workbench/contrib/welcomeOnboarding/browser/media/*.svg',\n"
+	if line in text:
+		return text
+	return text.replace(anchor, anchor + line)
+
+
+edit('src/vs/workbench/workbench.common.main.ts', localcode_onboarding_import)
+edit('build/next/resources.ts', localcode_onboarding_resources)
 
 
 # ---- Agents window: it runs on the agent host, which LocalCode turns off, so hide its title-bar

@@ -9,6 +9,7 @@ import * as os from 'os';
 import { once } from 'events';
 import * as vscode from 'vscode';
 import { LocalModelService } from './modelService';
+import { IStartSharingResult } from './models/onboarding';
 import { Admission, BEACON_PORT, DEFAULT_SHARE_PORT, bearerToken, broadcastAddress, buildRoutingTable, cleanHostName, encodeBeacon, ensureMachineId, formatJoinCode, generateJoinCode, isPrivateAddress, joinCodesEqual, modelListBody, routeFor, shareableModels } from './models/sharing';
 
 const CODE_SECRET = 'localcode.share.code';
@@ -39,7 +40,7 @@ export class ShareHost implements vscode.Disposable {
 	private readonly failures = new Map<string, { count: number; blocks: number; blockedUntil: number }>();
 	private lastActiveClients = 0;
 	private beaconErrorLogged = false;
-	private starting: Promise<boolean> | undefined;
+	private starting: Promise<string | undefined> | undefined;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -92,7 +93,9 @@ export class ShareHost implements vscode.Disposable {
 			if (choice !== 'Share') {
 				return;
 			}
-			if (!await this.startSharing(true)) {
+			const error = await this.startSharing(true);
+			if (error) {
+				vscode.window.showErrorMessage(error);
 				return;
 			}
 		}
@@ -106,6 +109,29 @@ export class ShareHost implements vscode.Disposable {
 		if (pick === copy && this.joinCode) {
 			await vscode.env.clipboard.writeText(this.joinCode);
 		}
+	}
+
+	/**
+	 * Starts sharing like {@link start}, without the consent dialog or the message: the onboarding
+	 * shows the consent and the join code itself. Already sharing: returns the current code.
+	 */
+	async startWithoutPrompt(): Promise<IStartSharingResult> {
+		const error = this.server ? undefined : await this.startSharing(true);
+		if (error) {
+			return { ok: false, message: error };
+		}
+		const joinCode = this.joinCode;
+		if (!joinCode) {
+			return { ok: false, message: 'Can\'t share this computer\'s models right now. Try again.' };
+		}
+		await this.context.globalState.update(ENABLED_KEY, true);
+		return { ok: true, joinCode, modelCount: shareableModels(this.service.models).length };
+	}
+
+	/** Stops sharing without a message (the onboarding shows the result itself). */
+	async stopWithoutMessage(): Promise<void> {
+		await this.context.globalState.update(ENABLED_KEY, false);
+		await this.stopSharing();
 	}
 
 	/** Stop Sharing. */
@@ -138,16 +164,17 @@ export class ShareHost implements vscode.Disposable {
 		return cleanHostName(os.hostname()) || 'LocalCode computer';
 	}
 
-	private startSharing(interactive: boolean): Promise<boolean> {
+	/** Starts the server; resolves to an error message, or `undefined` once sharing. */
+	private startSharing(interactive: boolean): Promise<string | undefined> {
 		if (!this.starting) {
 			this.starting = this.doStartSharing(interactive).finally(() => this.starting = undefined);
 		}
 		return this.starting;
 	}
 
-	private async doStartSharing(interactive: boolean): Promise<boolean> {
+	private async doStartSharing(interactive: boolean): Promise<string | undefined> {
 		if (this.server) {
-			return true;
+			return undefined;
 		}
 		// Starting to share by hand makes a new code, so a code given out before stops working.
 		// Restoring after a restart keeps the code people already have.
@@ -180,17 +207,14 @@ export class ShareHost implements vscode.Disposable {
 				? `Can't share this computer's models: port ${port} is already in use (another LocalCode window may already be sharing). Close that program or choose another port in the localcode.share.port setting.`
 				: `Can't share this computer's models: ${e instanceof Error ? e.message : String(e)}`;
 			this.log.warn(`Sharing: ${message}`);
-			if (interactive) {
-				vscode.window.showErrorMessage(message);
-			}
-			return false;
+			return message;
 		}
 		server.on('error', e => this.log.error(`Sharing: server error: ${e.message}`));
 		this.server = server;
 		this.startBeacon(port);
 		this.log.info(`Sharing: serving ${shareableModels(this.service.models).length} models on port ${port}`);
 		this.emitter.fire();
-		return true;
+		return undefined;
 	}
 
 	private async stopSharing(): Promise<void> {
@@ -209,7 +233,10 @@ export class ShareHost implements vscode.Disposable {
 
 	private async restartServer(): Promise<void> {
 		await this.stopSharing();
-		await this.startSharing(true);
+		const error = await this.startSharing(true);
+		if (error) {
+			vscode.window.showErrorMessage(error);
+		}
 	}
 
 	// -----------------------------------------------------------------------------------------

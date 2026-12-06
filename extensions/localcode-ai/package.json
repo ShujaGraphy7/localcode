@@ -25,7 +25,16 @@
 		"ui"
 	],
 	"activationEvents": [
-		"onStartupFinished"
+		"onStartupFinished",
+		"onCommand:localcode.onboarding.getState",
+		"onCommand:localcode.onboarding.applySettings",
+		"onCommand:localcode.onboarding.installModel",
+		"onCommand:localcode.onboarding.installStatus",
+		"onCommand:localcode.onboarding.cancelInstall",
+		"onCommand:localcode.onboarding.startSharing",
+		"onCommand:localcode.onboarding.stopSharing",
+		"onCommand:localcode.onboarding.joinShared",
+		"onCommand:localcode.onboarding.didClose"
 	],
 	"capabilities": {
 		"virtualWorkspaces": true,

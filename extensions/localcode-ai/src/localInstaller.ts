@@ -9,6 +9,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { ModelFit, SystemInfo, pullOllamaModel, suggestModels } from './models/modelCatalog';
 import { LocalModelService } from './modelService';
+import { IInstallOutcome, IInstallStatus } from './models/onboarding';
 
 const OLLAMA = 'http://127.0.0.1:11434';
 const OLLAMA_DOWNLOAD_URL = 'https://ollama.com/download';
@@ -37,7 +38,8 @@ const FIT_TEXT: Record<ModelFit, string> = {
 	'no-disk': 'Not enough free disk space',
 };
 
-async function ollamaRunning(): Promise<boolean> {
+/** Whether Ollama answers on this computer. */
+export async function ollamaRunning(): Promise<boolean> {
 	try {
 		return (await fetch(`${OLLAMA}/api/version`, { signal: AbortSignal.timeout(2000) })).ok;
 	} catch {
@@ -45,7 +47,8 @@ async function ollamaRunning(): Promise<boolean> {
 	}
 }
 
-async function installedOllamaModels(): Promise<string[]> {
+/** Names of the models Ollama has installed (empty when Ollama is not running). */
+export async function installedOllamaModels(): Promise<string[]> {
 	try {
 		const body = await (await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(3000) })).json() as { models?: { name: string }[] };
 		return (body.models ?? []).map(m => m.name);
@@ -92,11 +95,12 @@ interface ModelPickItem extends vscode.QuickPickItem {
  */
 export class LocalModelInstaller implements vscode.Disposable {
 	private download: { readonly name: string; readonly abort: AbortController; cancelled: boolean } | undefined;
-	private readonly status = vscode.window.createStatusBarItem('localcode.install', vscode.StatusBarAlignment.Right, 99);
+	private readonly statusItem = vscode.window.createStatusBarItem('localcode.install', vscode.StatusBarAlignment.Right, 99);
 	private hideTimer: ReturnType<typeof setTimeout> | undefined;
+	private current: IInstallStatus = { state: 'idle' };
 
 	constructor(private readonly service: LocalModelService, private readonly log: vscode.LogOutputChannel) {
-		this.status.name = 'LocalCode Model Download';
+		this.statusItem.name = 'LocalCode Model Download';
 	}
 
 	async pickAndInstall(): Promise<void> {
@@ -169,13 +173,24 @@ export class LocalModelInstaller implements vscode.Disposable {
 		await this.install(name, picked.role);
 	}
 
-	async install(name: string, role: 'chat' | 'tab' | undefined): Promise<void> {
+	/** The live state of the current (or last) download. */
+	status(): IInstallStatus {
+		return { ...this.current };
+	}
+
+	/** Downloads a model; resolves when the download finished, failed or was cancelled. */
+	async install(name: string, role: 'chat' | 'tab' | undefined): Promise<IInstallOutcome> {
 		if (this.download) {
-			this.flash('$(info) A model is already downloading', `Wait for **${this.download.name}** to finish, or cancel it from the status bar.`, 4000);
-			return;
+			if (this.download.cancelled) {
+				this.flash('$(info) Checking a cancelled download', `Wait a moment: LocalCode is checking that the download of **${this.download.name}** stopped.`, 4000);
+			} else {
+				this.flash('$(info) A model is already downloading', `Wait for **${this.download.name}** to finish, or cancel it from the status bar.`, 4000);
+			}
+			return { kind: 'busy' };
 		}
 		const abort = new AbortController();
 		this.download = { name, abort, cancelled: false };
+		this.current = { state: 'downloading', name, detail: 'Starting…' };
 		this.showProgress(name, undefined, 'Starting…');
 		let lastBytes = 0;
 		let lastTime = Date.now();
@@ -192,6 +207,10 @@ export class LocalModelInstaller implements vscode.Disposable {
 				const detail = p.fraction !== undefined && p.totalBytes
 					? `${gb(p.completedBytes)} of ${gb(p.totalBytes)} GB${speed > 0 ? ` · ${(speed / 1e6).toFixed(1)} MB/s` : ''}`
 					: p.status.replace(/^pulling manifest$/, 'Starting…').replace(/^verifying sha256 digest$/, 'Verifying…').replace(/^writing manifest$/, 'Finishing…');
+				if (!this.download?.cancelled) {
+					const verifying = /^(verifying sha256 digest|writing manifest|removing any unused layers|success)$/.test(p.status);
+					this.current = { state: verifying ? 'verifying' : 'downloading', name, fraction: p.fraction ?? this.current.fraction, detail };
+				}
 				this.showProgress(name, p.fraction, detail);
 			});
 		} catch (e) {
@@ -199,21 +218,28 @@ export class LocalModelInstaller implements vscode.Disposable {
 				const message = e instanceof Error ? e.message : `Installing ${name} failed.`;
 				this.log.error(`Installing ${name} failed: ${message}`);
 				this.download = undefined;
+				this.current = { state: 'failed', name, error: message };
 				this.flash(`$(error) Couldn't install ${name}`, message, 10_000);
-				return;
+				return { kind: 'failed', message };
 			}
 		}
-		const cancelled = this.download.cancelled;
-		this.download = undefined;
-		if (cancelled) {
-			await this.confirmCancelled(name);
-			return;
+		if (this.download.cancelled) {
+			// The download stays marked as cancelling until the check ends, so a new install waits
+			// (`busy`) instead of being overwritten by the check's result.
+			try {
+				return await this.confirmCancelled(name) ? { kind: 'installed' } : { kind: 'cancelled' };
+			} finally {
+				this.download = undefined;
+			}
 		}
+		this.download = undefined;
 		this.log.info(`Installed ${name}`);
+		this.current = { state: 'done', name, fraction: 1 };
 		await this.service.refresh();
 		this.flash(`$(check) ${name} installed`, role === 'tab'
 			? `**${name}** is installed. [Use it for Tab autocomplete](command:localcode.useForTab?${encodeURIComponent(JSON.stringify([name]))})`
 			: `**${name}** is installed. Choose it in the chat model picker, or use Auto.`, 8000);
+		return { kind: 'installed' };
 	}
 
 	/** Asks (without a dialog) whether to cancel the running download. */
@@ -235,6 +261,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		if (this.download && !this.download.cancelled) {
 			this.download.cancelled = true;
 			this.download.abort.abort();
+			this.current = { state: 'cancelled', name: this.download.name, detail: 'Cancelling…' };
 			this.showProgress(this.download.name, undefined, 'Cancelling…');
 		}
 	}
@@ -244,31 +271,34 @@ export class LocalModelInstaller implements vscode.Disposable {
 		const percent = fraction !== undefined ? Math.floor(fraction * 100) : undefined;
 		const cells = 8;
 		const filled = percent !== undefined ? Math.round((percent / 100) * cells) : 0;
-		this.status.text = percent !== undefined ? `$(cloud-download) ${'▰'.repeat(filled)}${'▱'.repeat(cells - filled)} ${percent}%` : `$(loading~spin) ${detail}`;
+		this.statusItem.text = percent !== undefined ? `$(cloud-download) ${'▰'.repeat(filled)}${'▱'.repeat(cells - filled)} ${percent}%` : `$(loading~spin) ${detail}`;
 		const tooltip = new vscode.MarkdownString(`**Installing ${name}**${percent !== undefined ? ` — ${percent}%` : ''}\n\n${detail}\n\n[Cancel download](command:localcode.cancelInstall)`, true);
 		tooltip.isTrusted = { enabledCommands: ['localcode.cancelInstall'] };
-		this.status.tooltip = tooltip;
-		this.status.command = 'localcode.cancelInstallWithConfirmation';
-		this.status.show();
+		this.statusItem.tooltip = tooltip;
+		this.statusItem.command = 'localcode.cancelInstallWithConfirmation';
+		this.statusItem.show();
 	}
 
 	/** Shows a result in the same status bar entry for a few seconds, then hides it. */
 	private flash(text: string, tooltip: string, ms: number): void {
 		const md = new vscode.MarkdownString(tooltip, true);
 		md.isTrusted = { enabledCommands: ['localcode.useForTab', 'localcode.installModel'] };
-		this.status.text = text;
-		this.status.tooltip = md;
-		this.status.command = undefined;
-		this.status.show();
+		this.statusItem.text = text;
+		this.statusItem.tooltip = md;
+		this.statusItem.command = undefined;
+		this.statusItem.show();
 		if (this.hideTimer) {
 			clearTimeout(this.hideTimer);
 		}
-		this.hideTimer = setTimeout(() => !this.download && this.status.hide(), ms);
+		this.hideTimer = setTimeout(() => !this.download && this.statusItem.hide(), ms);
 	}
 
-	/** Verifies a cancel: the download stopped (no more bytes arrive) and the model is not installed. */
-	private async confirmCancelled(name: string): Promise<void> {
-		this.status.text = '$(loading~spin) Checking the download stopped…';
+	/**
+	 * Verifies a cancel: the download stopped (no more bytes arrive) and the model is not installed.
+	 * Returns whether the model got installed anyway (it finished just before the cancel).
+	 */
+	private async confirmCancelled(name: string): Promise<boolean> {
+		this.statusItem.text = '$(loading~spin) Checking the download stopped…';
 		await new Promise(r => setTimeout(r, 1000)); // let writes already in flight land
 		const before = partialDownloadBytes();
 		await new Promise(r => setTimeout(r, 2500));
@@ -277,13 +307,17 @@ export class LocalModelInstaller implements vscode.Disposable {
 		const installed = (await installedOllamaModels()).includes(name);
 		this.log.info(`Cancel of ${name} verified: download ${stillGrowing ? 'still running' : 'stopped'}, ${installed ? 'installed' : 'not installed'}`);
 		if (installed) {
+			this.current = { state: 'done', name, fraction: 1 };
 			await this.service.refresh();
 			this.flash(`$(check) ${name} installed`, `**${name}** finished downloading just before you cancelled, so it is installed.`, 8000);
 		} else if (stillGrowing) {
+			this.current = { state: 'cancelled', name, detail: 'Ollama is still downloading. Quit and restart Ollama to stop it.' };
 			this.flash('$(warning) Download still running', `Ollama is still downloading **${name}**. Quit and restart Ollama to stop it.`, 12_000);
 		} else {
+			this.current = { state: 'cancelled', name, detail: 'Download cancelled. Installing it again resumes where it stopped.' };
 			this.flash('$(circle-slash) Download cancelled', `Download cancelled and stopped: **${name}** was not installed. The part already downloaded is kept, so installing it again resumes where it stopped.`, 6000);
 		}
+		return installed;
 	}
 
 	dispose(): void {
@@ -291,7 +325,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		if (this.hideTimer) {
 			clearTimeout(this.hideTimer);
 		}
-		this.status.dispose();
+		this.statusItem.dispose();
 	}
 
 	/** On startup with no local models: offer to install one that suits this computer. */

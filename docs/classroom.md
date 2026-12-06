@@ -10,7 +10,7 @@ Good coding models need 16–32 GB of memory, but many laptops have 8 GB. If one
 ## Share your computer's models (host)
 
 1. Install models on the stronger computer (**LocalCode: Install Local Model**). Bigger models such as `qwen3:14b` or `qwen3-coder:30b` are what make sharing worthwhile.
-2. Run **LocalCode: Share This Computer's Models** and confirm.
+2. Run **LocalCode: Share This Computer's Models** and confirm (or choose **Share** in the classroom step of the setup guide).
 3. LocalCode shows a **join code** such as `K7P-4QD`. Click **Copy Code** and give it to the people who should connect (write it on the board, send it in your class chat).
 4. The status bar shows `$(broadcast)` while sharing. Hover it to see the code and how many computers are using it.
 
@@ -27,7 +27,7 @@ The host answers up to two requests at the same time (`localcode.share.maxConcur
 ## Use a shared computer (client)
 
 1. When a sharing computer is on the same network, the status bar shows `1 shared computer nearby`.
-2. Run **LocalCode: Join Shared Computer**, pick the computer and enter the join code.
+2. Run **LocalCode: Join Shared Computer** (or choose **Join** in the classroom step of the setup guide), pick the computer and enter the join code.
 3. Its models appear in the **Shared Computers** tab of the chat model picker. **Auto** uses them too, and the chat shows `Auto: qwen3:14b (shared from Lab-PC)`.
 
 If the computer is not listed (some school and office networks block discovery), choose **Enter address manually…** and type the host's address, for example `192.168.1.20` (the host can find it in its network settings).

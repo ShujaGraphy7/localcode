@@ -1,0 +1,300 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+import assert from 'assert';
+import { $ } from '../../../../../base/browser/dom.js';
+import { mainWindow } from '../../../../../base/browser/window.js';
+import { timeout } from '../../../../../base/common/async.js';
+import { toDisposable } from '../../../../../base/common/lifecycle.js';
+import { runWithFakedTimers } from '../../../../../base/test/common/timeTravelScheduler.js';
+import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import { ICommandService } from '../../../../../platform/commands/common/commands.js';
+import { ILayoutService } from '../../../../../platform/layout/browser/layoutService.js';
+import { IStorageService, StorageScope } from '../../../../../platform/storage/common/storage.js';
+import { ColorThemeData } from '../../../../services/themes/common/colorThemeData.js';
+import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
+import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
+import { LocalCodeOnboardingModal } from '../../browser/localCodeOnboardingModal.js';
+import { LocalCodeOnboardingService } from '../../browser/localCodeOnboardingService.js';
+import { DEFAULT_ONBOARDING_SETTINGS, IDidCloseOnboardingArgs, IInstallOutcome, IInstallStatus, IJoinResult, IJoinTarget, ILocalCodeOnboardingBackend, IOnboardingState, ISettingsPatch, IStartSharingResult, LOCAL_CODE_ONBOARDING_SHOWN_KEY } from '../../common/localCodeOnboarding.js';
+
+function createState(overrides: Partial<IOnboardingState> = {}): IOnboardingState {
+	return {
+		version: 1,
+		system: { totalRamGB: 16, freeDiskGB: 100, appleSilicon: true, platform: 'darwin' },
+		ollamaRunning: true,
+		installedModels: [],
+		models: [
+			{ name: 'qwen3:8b', role: 'chat', sizeGB: 5.2, note: 'Good all-rounder', fit: 'fits', installed: false, recommended: true },
+			{ name: 'big:70b', role: 'chat', sizeGB: 40, note: '', fit: 'too-large', installed: false, recommended: false },
+		],
+		onlineConsent: 'Consent text.',
+		settings: { ...DEFAULT_ONBOARDING_SETTINGS },
+		sharing: { sharing: false, joinedHosts: [] },
+		nearbyHosts: [],
+		install: { state: 'idle' },
+		...overrides,
+	};
+}
+
+class FakeBackend implements ILocalCodeOnboardingBackend {
+	readonly calls: (string | object)[] = [];
+	installStatusCalls = 0;
+	status: IInstallStatus = { state: 'downloading', name: 'qwen3:8b', fraction: 0.3 };
+	/** Answers of the next `installStatus` calls, before {@link status}. */
+	readonly statusQueue: (IInstallStatus | undefined)[] = [];
+	saveSettings = true;
+	joinResult: IJoinResult = { kind: 'wrongCode' };
+	getStateCalls = 0;
+
+	constructor(private readonly state: IOnboardingState | undefined) { }
+
+	async getState(): Promise<IOnboardingState | undefined> { this.getStateCalls++; return this.state; }
+	async applySettings(patch: ISettingsPatch): Promise<ISettingsPatch | undefined> { this.calls.push({ applySettings: patch }); return this.saveSettings ? patch : undefined; }
+	installModel(name: string): Promise<IInstallOutcome> { this.calls.push({ installModel: name }); return new Promise<IInstallOutcome>(() => { }); }
+	async installStatus(): Promise<IInstallStatus | undefined> { this.installStatusCalls++; return this.statusQueue.length ? this.statusQueue.shift() : this.status; }
+	async cancelInstall(): Promise<void> { this.calls.push('cancelInstall'); }
+	async startSharing(): Promise<IStartSharingResult> { return { ok: true, joinCode: 'K7P4QD', modelCount: 1 }; }
+	async stopSharing(): Promise<void> { }
+	async joinShared(target: IJoinTarget, code: string): Promise<IJoinResult> { this.calls.push({ joinShared: target, code }); return this.joinResult; }
+	async didClose(args: IDidCloseOnboardingArgs): Promise<void> { this.calls.push({ didClose: args }); }
+}
+
+suite('LocalCode onboarding', () => {
+	const store = ensureNoDisposablesAreLeakedInTestSuite();
+
+	function setup(state: IOnboardingState | 'unavailable' = createState()) {
+		const container = mainWindow.document.body.appendChild($('div'));
+		store.add(toDisposable(() => container.remove()));
+		const instantiationService = workbenchInstantiationService(undefined, store);
+		instantiationService.stub(ILayoutService, { activeContainer: container });
+		instantiationService.stub(IWorkbenchThemeService, {
+			getColorTheme: () => ColorThemeData.createLoadedEmptyTheme('test', 'Dark 2026'),
+			getColorThemes: async () => [],
+		});
+		const commands: string[] = [];
+		instantiationService.stub(ICommandService, { executeCommand: async (id: string) => { commands.push(id); return undefined; } });
+		const backend = new FakeBackend(state === 'unavailable' ? undefined : state);
+		const open = () => {
+			const modal = store.add(instantiationService.createInstance(LocalCodeOnboardingModal, backend));
+			modal.show();
+			return modal;
+		};
+		return { container, backend, commands, instantiationService, open };
+	}
+
+	const query = <T extends HTMLElement = HTMLElement>(container: HTMLElement, selector: string) => container.querySelector<T>(selector);
+	const next = (container: HTMLElement) => query(container, '.lco-footer-right .lco-btn-primary')!.click();
+	const keydown = (target: Element, key: string, keyCode: number, shiftKey = false) => target.dispatchEvent(new KeyboardEvent('keydown', { key, keyCode, shiftKey, bubbles: true }));
+	const stepId = (container: HTMLElement) => query(container, '.lco-step-content')?.dataset.step;
+
+	async function goTo(container: HTMLElement, steps: number): Promise<void> {
+		await timeout(0);
+		for (let i = 0; i < steps; i++) {
+			next(container);
+		}
+	}
+
+	test('walks through every step in order and Finish opens the chat', async () => {
+		const { container, backend, commands, open } = setup();
+		open();
+		await timeout(0);
+		const visited: (string | undefined)[] = [];
+		const labels: (string | null | undefined)[] = [];
+		for (let i = 0; i < 7; i++) {
+			visited.push(stepId(container));
+			labels.push(query(container, '.lco-step-label')?.textContent);
+			next(container);
+		}
+		await timeout(0);
+		assert.deepStrictEqual({ visited, first: labels[0], last: labels[6], closed: !query(container, '.lco-overlay'), commands, calls: backend.calls }, {
+			visited: ['welcome', 'theme', 'models', 'computer', 'help', 'sharing', 'finish'],
+			first: 'Step 1 of 7',
+			last: 'Step 7 of 7',
+			closed: true,
+			commands: ['workbench.action.chat.open'],
+			calls: [{ didClose: { completed: true, installedModel: false } }],
+		});
+	});
+
+	test('low bandwidth options show only with online models on, and the daily limit only when enabled', async () => {
+		const observed = [];
+		for (const onlineEnabled of [false, true]) {
+			const { container, backend, open } = setup(createState({ settings: { ...DEFAULT_ONBOARDING_SETTINGS, onlineEnabled } }));
+			const modal = open();
+			await goTo(container, 3);
+			const before = { switch: !!query(container, '.lco-bandwidth .lco-switch'), limit: !!query(container, '.lco-daily-limit') };
+			query(container, '.lco-bandwidth .lco-switch')?.click();
+			observed.push({ onlineEnabled, before, after: { limit: !!query(container, '.lco-daily-limit') }, calls: backend.calls });
+			modal.close(false);
+		}
+		assert.deepStrictEqual(observed, [
+			{ onlineEnabled: false, before: { switch: false, limit: false }, after: { limit: false }, calls: [{ didClose: { completed: false, installedModel: false } }] },
+			{ onlineEnabled: true, before: { switch: true, limit: false }, after: { limit: true }, calls: [{ applySettings: { lowBandwidthEnabled: true } }, { didClose: { completed: false, installedModel: false } }] },
+		]);
+	});
+
+	test('Escape closes the modal, restores focus and the service sets the first-run flag', async () => {
+		const { container, backend, instantiationService } = setup();
+		const outside = mainWindow.document.body.appendChild($<HTMLButtonElement>('button'));
+		store.add(toDisposable(() => outside.remove()));
+		outside.focus();
+		const service = store.add(instantiationService.createInstance(LocalCodeOnboardingService));
+		service.show('firstRun', backend);
+		service.show('command', backend); // focuses the open modal instead of opening another
+		const overlays = container.querySelectorAll('.lco-overlay').length;
+		keydown(mainWindow.document.activeElement!, 'Escape', 27);
+		await timeout(0);
+		assert.deepStrictEqual({
+			overlays,
+			closed: !query(container, '.lco-overlay'),
+			showing: service.isShowing,
+			focusRestored: mainWindow.document.activeElement === outside,
+			flag: instantiationService.get(IStorageService).getBoolean(LOCAL_CODE_ONBOARDING_SHOWN_KEY, StorageScope.APPLICATION),
+			calls: backend.calls,
+		}, { overlays: 1, closed: true, showing: false, focusRestored: true, flag: true, calls: [{ didClose: { completed: false, installedModel: false } }] });
+	});
+
+	test('Escape closes the join form before the modal', async () => {
+		const { container, open } = setup();
+		open();
+		await goTo(container, 5);
+		query(container, '.lco-choice-card[data-value="join"]')!.click();
+		const formOpen = !!query(container, '.lco-code-input');
+		keydown(query(container, '.lco-code-input')!, 'Escape', 27);
+		assert.deepStrictEqual({ formOpen, formAfterEscape: !!query(container, '.lco-code-input'), modalOpen: !!query(container, '.lco-overlay'), focused: (mainWindow.document.activeElement as HTMLElement).dataset.value }, {
+			formOpen: true, formAfterEscape: false, modalOpen: true, focused: 'join',
+		});
+	});
+
+	test('Tab is trapped inside the modal', async () => {
+		const { container, open } = setup();
+		open();
+		await timeout(0);
+		const nextButton = query(container, '.lco-footer-right .lco-btn-primary')!;
+		const closeButton = query(container, '.lco-close-btn')!;
+		nextButton.focus();
+		keydown(nextButton, 'Tab', 9);
+		const afterTab = mainWindow.document.activeElement === closeButton;
+		keydown(closeButton, 'Tab', 9, true);
+		assert.deepStrictEqual({ afterTab, afterShiftTab: mainWindow.document.activeElement === nextButton }, { afterTab: true, afterShiftTab: true });
+	});
+
+	test('arrow keys move through a radiogroup and apply the choice', async () => {
+		const { container, backend, open } = setup();
+		open();
+		await timeout(0);
+		const cards = () => [...container.querySelectorAll<HTMLElement>('.lco-language-grid .lco-choice-card')];
+		keydown(cards()[0], 'ArrowRight', 39);
+		assert.deepStrictEqual({
+			checked: cards().map(card => card.getAttribute('aria-checked')).slice(0, 3),
+			tabStops: cards().filter(card => card.tabIndex === 0).length,
+			focused: mainWindow.document.activeElement === cards()[1],
+			calls: backend.calls,
+		}, { checked: ['false', 'true', 'false'], tabStops: 1, focused: true, calls: [{ applySettings: { explanationLanguage: 'English' } }] });
+	});
+
+	test('install progress is polled until the modal closes', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
+		const { container, backend, open } = setup();
+		const modal = open();
+		await goTo(container, 2);
+		query(container, '.lco-model .lco-btn-primary')!.click();
+		await timeout(1600);
+		const bar = query(container, '.lco-progress-bar');
+		const whileOpen = { polls: backend.installStatusCalls, value: bar?.getAttribute('aria-valuenow'), role: bar?.getAttribute('role') };
+		modal.close(false);
+		const pollsAtClose = backend.installStatusCalls;
+		await timeout(2000);
+		assert.deepStrictEqual({ whileOpen, pollsAfterClose: backend.installStatusCalls - pollsAtClose, install: backend.calls[0] }, {
+			whileOpen: { polls: 3, value: '30', role: 'progressbar' },
+			pollsAfterClose: 0,
+			install: { installModel: 'qwen3:8b' },
+		});
+	}));
+
+	test('install progress polling continues over an unanswered status', () => runWithFakedTimers({ useFakeTimers: true }, async () => {
+		const { container, backend, open } = setup();
+		const modal = open();
+		await goTo(container, 2);
+		backend.statusQueue.push(undefined, undefined);
+		backend.status = { state: 'downloading', name: 'qwen3:8b', fraction: 0.6 };
+		query(container, '.lco-model .lco-btn-primary')!.click();
+		await timeout(1600);
+		const result = { polls: backend.installStatusCalls, value: query(container, '.lco-progress-bar')?.getAttribute('aria-valuenow') };
+		modal.close(false);
+		assert.deepStrictEqual(result, { polls: 3, value: '60' });
+	}));
+
+	test('a choice the extension does not save is reverted with an error', async () => {
+		const { container, backend, open } = setup();
+		open();
+		await timeout(0);
+		backend.saveSettings = false;
+		const cards = () => [...container.querySelectorAll<HTMLElement>('.lco-language-grid .lco-choice-card')];
+		cards()[1].click();
+		await timeout(0);
+		assert.deepStrictEqual({
+			checked: cards().map(card => card.getAttribute('aria-checked')).slice(0, 3),
+			tabStops: cards().map(card => card.tabIndex).slice(0, 3),
+			error: query(container, '.lco-settings-error.error')?.textContent,
+			calls: backend.calls,
+		}, {
+			checked: ['true', 'false', 'false'],
+			tabStops: [0, -1, -1],
+			error: 'Couldn\'t save this choice. LocalCode AI isn\'t available right now.',
+			calls: [{ applySettings: { explanationLanguage: 'English' } }],
+		});
+	});
+
+	test('joining a nearby host sends the address shown and handles a moved host', async () => {
+		const host = { id: 'h1', name: 'Teacher', address: '192.168.1.20', port: 47610, models: 2, busy: 0, max: 4 };
+		const { container, backend, open } = setup(createState({ nearbyHosts: [host] }));
+		open();
+		await goTo(container, 5);
+		query(container, '.lco-choice-card[data-value="join"]')!.click();
+		query(container, '.lco-segment[data-value="h1"]')!.click();
+		const label = query(container, '.lco-segment[data-value="h1"]')?.textContent;
+		const codeInput = query<HTMLInputElement>(container, '.lco-code-input')!;
+		codeInput.value = 'K7P-4QD';
+		codeInput.dispatchEvent(new Event('input'));
+		backend.joinResult = { kind: 'moved' };
+		const getStateCallsBefore = backend.getStateCalls;
+		query(container, '.lco-join-form .lco-btn-primary')!.click();
+		await timeout(0);
+		await timeout(0);
+		assert.deepStrictEqual({
+			label,
+			calls: backend.calls,
+			message: query(container, '.lco-sharing-panel .lco-message')?.textContent,
+			selected: query(container, '.lco-segment[aria-checked="true"]')?.dataset.value,
+			refreshed: backend.getStateCalls > getStateCallsBefore,
+		}, {
+			label: 'Teacher (192.168.1.20:47610, 2 models)',
+			calls: [{ joinShared: { hostId: 'h1', address: '192.168.1.20', port: 47610 }, code: 'K7P-4QD' }],
+			message: 'Teacher moved to a different address. Choose it again.',
+			selected: '',
+			refreshed: true,
+		});
+	});
+
+	test('extension-backed steps show unavailable and Ollama-missing states', async () => {
+		const observed = [];
+		for (const state of ['unavailable' as const, createState({ ollamaRunning: false })]) {
+			const { container, open } = setup(state);
+			const modal = open();
+			await goTo(container, 2);
+			observed.push({
+				unavailable: !!query(container, '.lco-unavailable'),
+				ollamaMissing: !!query(container, '.lco-ollama-missing'),
+				installEnabled: [...container.querySelectorAll<HTMLButtonElement>('.lco-model .lco-btn')].filter(button => !button.disabled).length,
+			});
+			modal.close(false);
+		}
+		assert.deepStrictEqual(observed, [
+			{ unavailable: true, ollamaMissing: false, installEnabled: 0 },
+			{ unavailable: false, ollamaMissing: true, installEnabled: 0 },
+		]);
+	});
+});

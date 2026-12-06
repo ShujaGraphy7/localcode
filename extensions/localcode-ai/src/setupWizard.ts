@@ -8,6 +8,7 @@ import { LocalModelInstaller } from './localInstaller';
 import { LocalModelService } from './modelService';
 import { OnlineModelService } from './onlineModels';
 import { explanationLanguage, languageForDisplayCode } from './models/language';
+import { EXPLANATION_LANGUAGES, ONLINE_CONSENT } from './models/onboarding';
 
 /** What the setup wizard needs. */
 export interface SetupDeps {
@@ -18,13 +19,11 @@ export interface SetupDeps {
 }
 
 const SETUP_SHOWN_KEY = 'localcode.setupShown';
-const OFFER_DELAY_MS = 3000;
 
-const LANGUAGES = ['English', 'Urdu', 'Hindi', 'Bengali', 'Arabic', 'Spanish', 'Portuguese', 'French', 'Indonesian', 'Turkish', 'Chinese'];
+const LANGUAGES = EXPLANATION_LANGUAGES.filter(l => l !== 'auto');
 
-/** Same consent text as the `localcode.online.enable` command. */
-/** Consent text shown before free online models are turned on. */
-export const ONLINE_CONSENT = 'Your prompts and the code you share with chat will be sent to free online providers (Pollinations without an account; OpenRouter, Groq and Google Gemini if you add a free key). Free services may log requests. Local models keep working, and you can turn this off at any time.';
+/** Consent text shown before free online models are turned on (shared with the onboarding). */
+export { ONLINE_CONSENT };
 
 type StepId = 'language' | 'online' | 'power' | 'bandwidth' | 'learn' | 'install';
 const STEP_ORDER: readonly StepId[] = ['language', 'online', 'power', 'bandwidth', 'learn', 'install'];
@@ -210,24 +209,12 @@ function summary(deps: SetupDeps): string {
 	return `LocalCode is set up: ${parts.join(', ')}. Run "Set Up LocalCode" again any time to change this.`;
 }
 
-/** On first start, offer the setup wizard once (replaces the separate install and online prompts). */
+/**
+ * On first start, only remembers that setup was offered: the LocalCode onboarding modal (core)
+ * owns the first run, so there is no notification. `runSetupWizard` stays as the fallback.
+ */
 export async function offerSetupOnce(deps: SetupDeps): Promise<void> {
-	const { context } = deps;
-	if (context.globalState.get<boolean>(SETUP_SHOWN_KEY)) {
-		return;
+	if (!deps.context.globalState.get<boolean>(SETUP_SHOWN_KEY)) {
+		await deps.context.globalState.update(SETUP_SHOWN_KEY, true);
 	}
-	await new Promise<void>(resolve => setTimeout(resolve, OFFER_DELAY_MS));
-	if (context.globalState.get<boolean>(SETUP_SHOWN_KEY)) {
-		return; // set up from the walkthrough or the command meanwhile
-	}
-	await context.globalState.update(SETUP_SHOWN_KEY, true);
-	const setUp = 'Set Up';
-	const later = 'Later';
-	const choice = await vscode.window.showInformationMessage('Welcome to LocalCode. Set it up in one minute: language, online models, battery and more.', setUp, later);
-	if (choice === setUp) {
-		await runSetupWizard(deps);
-		return;
-	}
-	// Dismissed or later: still offer a free local model once if there is none.
-	await deps.installer.suggestIfNoModels(context);
 }

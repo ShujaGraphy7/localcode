@@ -114,9 +114,9 @@ Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached,
 
 **LocalCode: Show Savings** shows how many AI requests you've made, how many ran on your own computer, on shared computers or offline, and an estimate of the money saved compared with paid AI tools. There are two comparisons: the same tokens at typical paid API prices ($3 per million input and $15 per million output tokens), and a typical $20 a month AI editor plan; the headline figure is the larger of the two. **Copy to Share** copies a short summary. The numbers are estimates, stay on your computer, and can be turned off with `localcode.savings.enabled`.
 
-## Setup wizard
+## Setup guide
 
-**LocalCode: Set Up LocalCode** (offered on first start, and in the welcome walkthrough) walks through explanation language, free online models, battery mode, low-bandwidth mode, Learn mode and installing a model. Every choice can be changed later in Settings.
+On first start, LocalCode opens a setup guide over the window: explanation language, theme (with live preview), free online models, installing a recommended model with the download shown in the guide, battery and low-bandwidth mode, Learn mode, classroom sharing and a short shortcuts tour. Open it again with **LocalCode: Set Up LocalCode** or from the Welcome page. Choices are saved as you make them, and every one can be changed later in Settings.
 
 ## Look and feel
 

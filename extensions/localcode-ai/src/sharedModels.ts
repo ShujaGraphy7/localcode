@@ -8,6 +8,7 @@ import * as vscode from 'vscode';
 import { LocalModel, RateLimitedError, isNetworkError } from './models/localModels';
 import { BEACON_PORT, DEFAULT_SHARE_PORT, ensureMachineId, isPrivateAddress, normalizeJoinCode, isValidJoinCode, parseBeacon, parseHostAddress, parseSharedModelList, sharedEndpoint } from './models/sharing';
 import { timeoutSignal } from './models/streaming';
+import { IJoinResult, IJoinTarget, joinFailureResult, joinResultMessage } from './models/onboarding';
 
 /** A LocalCode computer on the local network that shares its models. */
 export interface SharedHost {
@@ -195,9 +196,11 @@ export class SharedModelService implements vscode.Disposable {
 		if (!picked) {
 			return;
 		}
-		let target: { id?: string; name: string; address: string; port: number };
+		let target: IJoinTarget;
+		let targetName: string;
 		if (picked.host) {
-			target = { id: picked.host.id, name: picked.host.name, address: picked.host.address, port: picked.host.port };
+			target = { hostId: picked.host.id, address: picked.host.address, port: picked.host.port };
+			targetName = picked.host.name;
 		} else {
 			const input = await vscode.window.showInputBox({
 				title: 'Join Shared Computer',
@@ -207,15 +210,16 @@ export class SharedModelService implements vscode.Disposable {
 				validateInput: value => parseHostAddress(value, defaultPort) ? undefined : 'Enter an address like 192.168.1.20 or 192.168.1.20:47610',
 			});
 			const parsed = input ? parseHostAddress(input, defaultPort) : undefined;
-			if (!parsed) {
+			if (!input || !parsed) {
 				return;
 			}
-			target = { name: parsed.address, ...parsed };
+			target = { address: input };
+			targetName = parsed.address;
 		}
 
 		const code = await vscode.window.showInputBox({
-			title: `Join ${target.name}`,
-			prompt: `Join code shown on ${target.name}`,
+			title: `Join ${targetName}`,
+			prompt: `Join code shown on ${targetName}`,
 			placeHolder: 'K7P-4QD',
 			ignoreFocusOut: true,
 			validateInput: value => isValidJoinCode(value) ? undefined : 'A join code has 6 letters and digits, like K7P-4QD',
@@ -223,28 +227,58 @@ export class SharedModelService implements vscode.Disposable {
 		if (!code) {
 			return;
 		}
+		const result = await vscode.window.withProgress(
+			{ location: vscode.ProgressLocation.Notification, title: `Connecting to ${targetName}…` },
+			() => this.joinTarget(target, code));
+		const message = joinResultMessage(result, targetName);
+		if (result.kind === 'ok') {
+			vscode.window.showInformationMessage(message);
+		} else if (result.kind === 'self') {
+			vscode.window.showWarningMessage(message);
+		} else {
+			vscode.window.showErrorMessage(message);
+		}
+	}
+
+	/**
+	 * Joins a shared computer without any UI: checks the join code, refuses this computer, saves
+	 * the code in secrets and loads the computer's models.
+	 */
+	async joinTarget(joinTarget: IJoinTarget, code: string): Promise<IJoinResult> {
+		const defaultPort = vscode.workspace.getConfiguration('localcode').get<number>('share.port', DEFAULT_SHARE_PORT);
+		let target: { id?: string; name: string; address: string; port: number };
+		if ('hostId' in joinTarget) {
+			// Beacons are not authenticated: send the code only to the address and port the user saw
+			// and chose, and only while the computer is still seen there.
+			const seen = this.nearby.get(joinTarget.hostId)?.host;
+			if (!seen || seen.address !== joinTarget.address || seen.port !== joinTarget.port) {
+				this.log.warn(`Shared: not joining ${seen?.name ?? joinTarget.hostId}: it is no longer seen at ${joinTarget.address}:${joinTarget.port}`);
+				return { kind: 'moved' };
+			}
+			target = { id: seen.id, name: seen.name, address: joinTarget.address, port: joinTarget.port };
+		} else {
+			const parsed = parseHostAddress(joinTarget.address, defaultPort);
+			if (!parsed) {
+				return { kind: 'invalidAddress' };
+			}
+			target = { name: parsed.address, ...parsed };
+		}
+		if (!isValidJoinCode(code)) {
+			return { kind: 'invalidCode' };
+		}
 		const token = normalizeJoinCode(code);
 		// Checks the code; the models are fetched again below once the computer's id is known.
-		const result = await vscode.window.withProgress(
-			{ location: vscode.ProgressLocation.Notification, title: `Connecting to ${target.name}…` },
-			() => this.fetchModels({ id: target.id ?? 'pending', name: target.name, address: target.address, port: target.port }, token));
-		if (result.kind === 'wrongCode') {
-			vscode.window.showErrorMessage(`Wrong join code. Check the code shown on ${target.name} and try again.`);
-			return;
-		}
-		if (result.kind === 'unreachable') {
-			vscode.window.showErrorMessage(`Can't reach ${target.address}:${target.port}. Check that ${target.name} is sharing its models, that both computers are on the same network, and that its firewall allows LocalCode.`);
-			return;
-		}
-		if (result.kind === 'error') {
-			vscode.window.showErrorMessage(`${target.name} answered with an error (${result.status}). Make sure it runs LocalCode and is sharing its models.`);
-			return;
+		const result = await this.fetchModels({ id: target.id ?? 'pending', name: target.name, address: target.address, port: target.port }, token);
+		if (result.kind !== 'ok') {
+			if (result.kind === 'unreachable') {
+				this.log.warn(`Shared: can't reach ${target.address}:${target.port}: ${result.message}`);
+			}
+			return joinFailureResult(result, target);
 		}
 
 		const id = result.host?.id ?? target.id ?? `manual-${target.address.replace(/[^A-Za-z0-9]/g, '-')}`;
 		if (id === this.machineId) {
-			vscode.window.showWarningMessage('That is this computer. Its models are already in the model picker.');
-			return;
+			return { kind: 'self' };
 		}
 		const host: JoinedHost = { id, name: result.host?.name ?? target.name, address: target.address, port: target.port };
 		await this.context.secrets.store(tokenKey(id), token);
@@ -260,7 +294,7 @@ export class SharedModelService implements vscode.Disposable {
 		this.emitter.fire();
 		const count = this.hostModels.get(id)?.length ?? 0;
 		this.log.info(`Shared: joined ${host.name} (${host.address}:${host.port}), ${count} models`);
-		vscode.window.showInformationMessage(`Joined ${host.name}: ${count} model${count === 1 ? '' : 's'} in the Shared Computers tab of the model picker. Auto uses them too.`);
+		return { kind: 'ok', hostName: host.name, modelCount: count };
 	}
 
 	/** Leave Shared Computer: pick a joined computer to forget. */

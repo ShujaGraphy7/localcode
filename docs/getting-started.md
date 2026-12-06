@@ -28,16 +28,17 @@ pnpm run compile
 
 ## 4. First start: Set Up LocalCode
 
-When LocalCode opens for the first time it offers a one-minute setup. Choose **Set Up** (or run **LocalCode: Set Up LocalCode** later, or use the **Personalize LocalCode** step on the Welcome page):
+When LocalCode opens for the first time, the **setup guide** opens over the window. It takes about a minute; every step can be skipped, and you can open it again any time with **LocalCode: Set Up LocalCode** or the **Personalize LocalCode** step on the Welcome page.
 
-1. **Explanation language.** English, Urdu, Hindi, Bengali, Arabic, Spanish and more. Code stays in English.
-2. **Free online models.** **Use Online Models** for the most capable free models (your prompts and shared code are then sent to the free providers), or **Local Only** to keep everything on your computer.
-3. **Battery and heat mode.** **Auto** (recommended) uses smaller models on battery, when memory is low or when your laptop is hot.
-4. **Slow or limited internet?** Shown if you chose online models. Sends less data and can set a daily limit.
-5. **How do you want help?** **Normal Answers**, or **I'm Learning** for [Learn mode](learn-mode.md), which gives hints instead of finished code.
-6. **Install a model.** Shown if none is installed yet.
+1. **Welcome and language.** Choose the language for AI explanations: English, Urdu, Hindi, Bengali, Arabic, Spanish and more. Code stays in English.
+2. **Theme.** Pick LocalCode Dark or another theme; it changes as you click, so you can compare.
+3. **AI models.** Turn free online models on (your prompts and shared code are then sent to the free providers; the guide shows exactly what that means) or keep everything local. Install a recommended model for your computer and watch the download right in the guide. If Ollama isn't running yet, the guide links to the download and checks again.
+4. **Your computer.** Battery and heat mode (**Auto** is recommended), and, if you use online models, low-bandwidth mode with an optional daily data limit.
+5. **How you want help.** **Normal** answers, or **Learn mode**, which gives hints instead of finished code ([Learn mode](learn-mode.md)).
+6. **Classroom sharing (optional).** Share this computer's models and get a join code, or join a computer nearby ([Classroom sharing](classroom.md)).
+7. **Shortcuts.** The keys worth knowing: `Cmd/Ctrl+L` chat, `Cmd/Ctrl+I` agent, `Cmd/Ctrl+K` inline edit, `Tab` autocomplete, and `/` commands. **Finish** opens the chat.
 
-You can change every choice later in Settings (search for `localcode`).
+Choices are saved as you make them, so closing the guide early keeps what you picked. Change anything later in Settings (search for `localcode`).
 
 ## 5. Install models
 

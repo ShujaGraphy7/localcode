@@ -226,7 +226,7 @@ const LocalCodeAIStep: BuiltinGettingStartedStep = {
 const LocalCodeSetupStep: BuiltinGettingStartedStep = {
 	id: 'localcodeSetup',
 	title: localize('gettingStarted.localcodeSetup.title', "Personalize LocalCode"),
-	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Choose the language for AI explanations, online or local-only models, the battery mode, and Learn mode for hints instead of finished answers.\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Set Up LocalCode"), 'command:localcode.setup')),
+	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Open the setup guide to choose the language for AI explanations, a theme, online or local-only models, a free local model to install, the battery mode, Learn mode and classroom sharing.\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Open the Setup Guide"), 'command:localcode.setup')),
 	completionEvents: ['onCommand:localcode.setup'],
 	media: {
 		type: 'svg', altText: 'LocalCode settings', path: 'settings.svg'

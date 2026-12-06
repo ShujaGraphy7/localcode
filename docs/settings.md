@@ -43,7 +43,7 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 
 | Command | What it does |
 |---|---|
-| **LocalCode: Set Up LocalCode** | Choose language, online models, battery mode, low bandwidth and Learn mode |
+| **LocalCode: Set Up LocalCode** | Open the setup guide: language, theme, models, battery, low bandwidth, Learn mode, sharing |
 | **LocalCode: Install Local Model** | Recommend and install free local models for this computer |
 | **LocalCode: Manage Free AI Providers** | Turn online models or single providers on or off, get and paste free keys |
 | **LocalCode: Enable Free Online Models** / **Turn Off Free Online Models** | Switch online models on or off |
