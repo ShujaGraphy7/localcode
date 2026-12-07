@@ -121,6 +121,8 @@ export interface IProductConfiguration {
 	readonly date?: string;
 	readonly quality?: string;
 	readonly commit?: string;
+	/** LocalCode: its own version, e.g. `0.2.0`, set from the release tag when building a release. */
+	readonly localCodeVersion?: string;
 
 	readonly nameShort: string;
 	readonly nameLong: string;

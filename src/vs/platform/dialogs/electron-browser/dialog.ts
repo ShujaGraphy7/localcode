@@ -42,8 +42,10 @@ export function createNativeAboutDialogDetails(productService: IProductService, 
 		);
 	};
 
-	const details = getDetails(true);
-	const detailsToCopy = getDetails(false);
+	// LocalCode: its own version above VS Code's.
+	const localCodeVersion = localize('localCodeVersion', "LocalCode: {0}", productService.localCodeVersion ?? localize('localCodeDevelopmentBuild', "Development Build"));
+	const details = `${localCodeVersion}\n${getDetails(true)}`;
+	const detailsToCopy = `${localCodeVersion}\n${getDetails(false)}`;
 
 	return {
 		title: productService.nameLong,

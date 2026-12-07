@@ -149,7 +149,7 @@ LocalCode checks GitHub for a new release when it starts and every few hours.
 - **Windows** (installed with the setup): the update downloads in the background; **Restart to Update** installs it. With the portable `.zip`, LocalCode offers the download instead.
 - **macOS:** LocalCode shows that an update is available and **Download Update** opens the right `.dmg` for your Mac. macOS only lets apps install updates by themselves when they are signed with a paid Apple Developer ID, which LocalCode doesn't have yet.
 
-Choose how often in **LocalCode Settings → General → Updates**: **Automatically** (default), **When LocalCode Starts**, **Only When I Check** or **Never**; **Check Now** checks right away (also **Check for Updates…** in the gear menu). This is VS Code's `update.mode` setting. Versions and what changed are listed in the [changelog](../CHANGELOG.md).
+Choose how often in **LocalCode Settings → General → Updates**: **Automatically** (default), **When LocalCode Starts**, **Only When I Check** or **Never**; **Check Now** checks right away (also **Check for Updates…** in the gear menu). This is VS Code's `update.mode` setting. Versions and what changed are listed in the [changelog](../CHANGELOG.md). **Help → About** (on macOS **LocalCode → About LocalCode**) shows which LocalCode version you have, above the VS Code version it is based on.
 
 ## AI accounts
 

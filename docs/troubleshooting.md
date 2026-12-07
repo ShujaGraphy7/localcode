@@ -30,6 +30,8 @@
 
 ## FAQ
 
+**Which version do I have?** **Help → About** (on macOS **LocalCode → About LocalCode**): the first line is the LocalCode version. Copy it into bug reports.
+
 **Is LocalCode really free?** Yes. It is open source (MIT), uses free models, and has no paid plan. Free online providers have usage limits; local models have none.
 
 **Is this Cursor?** No. LocalCode is an independent, open-source editor that works in a similar way (chat, agent, Tab autocomplete, inline edit). It is not affiliated with Cursor or Anysphere.
