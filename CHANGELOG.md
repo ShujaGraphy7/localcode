@@ -2,7 +2,7 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
-## Unreleased
+## v0.2.2 — Delete local models and fewer Ollama errors
 
 - **Delete local models:** LocalCode: Delete Local Model, or Delete next to a model in LocalCode Settings → Models. It asks first, shows how much disk space it frees, and updates the Tab autocomplete and Auto settings if they used the model.
 - **Fewer "Ollama chat failed (500)" errors on computers with little memory:** when Ollama's model process stops or runs out of memory before answering ("An existing connection was forcibly closed…"), LocalCode retries once with half the context window and keeps it for that model. If it still fails, the message explains what to do instead of showing Ollama's raw error.
