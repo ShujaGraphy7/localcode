@@ -34,6 +34,7 @@
 	"command.online.manageProviders": "Manage Free AI Providers",
 	"config.online.imageModel": "Image model used for generated images when a Pollinations key is saved, e.g. `black-forest-labs/flux.1-schnell` (cheapest) or `tongyi-mai/z-image-turbo`. Without a key the keyless image model is used.",
 	"command.installModel": "Install Local Model",
+	"command.deleteModel": "Delete Local Model",
 	"command.installFromHuggingFace": "Install Model from Hugging Face",
 	"config.localModels.suggestOnStartup": "Offer to install a free local model that suits this computer when none is installed. [Install a local model now](command:localcode.installModel) — LocalCode recommends models based on this computer's memory and disk space, and downloads them through Ollama.",
 	"vendor.shared": "Shared Computers",

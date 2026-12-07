@@ -246,6 +246,11 @@ function renderLocalModels(card: HTMLElement, context: ISettingsPageContext): vo
 			if (info.tabModel === model.name) {
 				renderBadge(controls, localize('lcs.models.tab', "Tab"), 'ok');
 			}
+			if (model.deletable && model.id) {
+				const id = model.id;
+				const remove = renderButton(controls, context.store, localize('lcs.models.delete', "Delete"), { icon: Codicon.trash }, () => context.runCommand('localcode.deleteModel', id));
+				remove.setAttribute('aria-label', localize('lcs.models.deleteAria', "Delete {0}", model.name));
+			}
 		}
 	}
 	const { controls } = renderRow(card, localize('lcs.models.add', "Add Models"), localize('lcs.models.add.description', "Free models recommended for this computer's memory and disk"));

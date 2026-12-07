@@ -47,7 +47,7 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Chat quick actions** | `/` in chat, buttons under answers | `/explain`, `/fix`, `/tests`, `/doc`, `/review`, `/commit`; follow-up buttons; which model answered, time and tokens; retry with another model. |
 | **Prompt refinement** | automatic | A local model rewrites your request into a clearer prompt before it is answered (same intent, nothing added). |
 | **Image generation** | ask the agent | "Generate an app icon and save it as assets/icon.png" — uses a free image model. |
-| **Model installer** | `LocalCode: Install Local Model` | Recommends free models for your computer and downloads them with a minimal progress indicator you can cancel. |
+| **Model installer** | `LocalCode: Install Local Model` | Recommends free models for your computer and downloads them with a minimal progress indicator you can cancel. **LocalCode: Delete Local Model** (or Delete in LocalCode Settings → Models) frees the disk space again. |
 | **Automatic updates** | LocalCode Settings → General → Updates | New versions download and install on restart on Windows; on macOS LocalCode tells you and opens the download. |
 | **Hugging Face models** | `LocalCode: Install Model from Hugging Face` | Search any GGUF model on Hugging Face (fine-tunes, uncensored/abliterated models) or paste a link, pick a size that fits your computer, and install it through Ollama. |
 | **Free provider manager** | `LocalCode: Manage Free AI Providers` | Shows every free online provider, opens the page to create a free key, and stores keys securely. |

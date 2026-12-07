@@ -20,6 +20,10 @@ The list is tailored to your computer:
 
 A model needs roughly 1.25× its download size in memory plus about 1 GB. Apple silicon Macs share memory with the GPU and run larger models well (up to about 70% of memory comfortably); other computers about 60%, and large models there run on the CPU, which is slower.
 
+### Deleting models
+
+Run **LocalCode: Delete Local Model**, or click **Delete** next to a model in **LocalCode Settings → Models**. LocalCode asks first and says how much disk space the model frees; you can install it again later. Deleting your Tab autocomplete model makes LocalCode pick another one, and a deleted model is removed from the models Auto may use. Only models installed with Ollama can be deleted from LocalCode; delete LM Studio models in LM Studio.
+
 ### Models from Hugging Face
 
 Run **LocalCode: Install Model from Hugging Face**, or choose **Search Hugging Face…** in **Install Local Model** or in the setup guide's models step. Ollama downloads the model straight from Hugging Face.

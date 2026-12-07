@@ -69,6 +69,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		registerOnboardingCommands({ context, service, online, installer, shared, shareHost, accounts, log }),
 		registerSettingsCommands({ context, service, online, shared, shareHost, accounts, stats }),
 		vscode.commands.registerCommand('localcode.installModel', () => installer.pickAndInstall()),
+		vscode.commands.registerCommand('localcode.deleteModel', (modelId?: unknown) => installer.deleteModel(modelId)),
 		vscode.commands.registerCommand('localcode.installFromHuggingFace', (query?: unknown) => installer.pickFromHuggingFace(typeof query === 'string' ? query : '')),
 		vscode.commands.registerCommand('localcode.cancelInstall', () => installer.cancel()),
 		vscode.commands.registerCommand('localcode.cancelInstallWithConfirmation', () => installer.cancelWithConfirmation()),
@@ -120,6 +121,7 @@ export function activate(context: vscode.ExtensionContext): void {
 					? { label: '$(globe) Turn off free online models', action: () => vscode.commands.executeCommand('localcode.online.disable') }
 					: { label: '$(globe) Enable free online models…', action: () => vscode.commands.executeCommand('localcode.online.enable') },
 				{ label: '$(cloud-download) Install a local model…', action: () => vscode.commands.executeCommand('localcode.installModel') },
+				{ label: '$(trash) Delete a local model…', action: () => vscode.commands.executeCommand('localcode.deleteModel') },
 				{ label: '$(key) Manage free AI providers and keys…', action: () => vscode.commands.executeCommand('localcode.online.manageProviders') },
 				{ label: '$(refresh) Refresh', action: () => vscode.commands.executeCommand('localcode.refreshModels') },
 				{ label: '$(symbol-keyword) Select Tab autocomplete model…', action: () => vscode.commands.executeCommand('localcode.selectAutocompleteModel') },

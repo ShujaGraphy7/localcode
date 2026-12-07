@@ -29,7 +29,8 @@ export interface SettingsDeps {
 }
 
 function toSettingsModel(model: LocalModel, server: string): ISettingsModel {
-	return { name: model.name, server, sizeGB: toGB(model.sizeBytes), parameterSize: model.parameterSize };
+	const deletable = model.endpoint.kind === 'ollama' && !model.endpoint.shared && !model.endpoint.online;
+	return { name: model.name, server, sizeGB: toGB(model.sizeBytes), parameterSize: model.parameterSize, id: model.id, ...(deletable ? { deletable } : {}) };
 }
 
 /**

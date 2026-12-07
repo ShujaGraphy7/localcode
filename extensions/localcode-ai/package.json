@@ -634,6 +634,11 @@
 				"category": "LocalCode"
 			},
 			{
+				"command": "localcode.deleteModel",
+				"title": "%command.deleteModel%",
+				"category": "LocalCode"
+			},
+			{
 				"command": "localcode.installFromHuggingFace",
 				"title": "%command.installFromHuggingFace%",
 				"category": "LocalCode"

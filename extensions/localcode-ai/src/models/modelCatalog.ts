@@ -139,3 +139,21 @@ export async function pullOllamaModel(baseUrl: string, name: string, fetchFn: Fe
 		throw new LocalModelError(`The download of ${name} ended unexpectedly. Is Ollama still running?`);
 	}
 }
+
+/**
+ * Deletes an installed model with Ollama's `DELETE /api/delete`, freeing its disk space. Layers that
+ * other installed models share stay on disk.
+ */
+export async function deleteOllamaModel(baseUrl: string, name: string, fetchFn: FetchLike, signal?: AbortSignal): Promise<void> {
+	const res = await fetchFn(`${baseUrl}/api/delete`, {
+		method: 'DELETE',
+		headers: { 'Content-Type': 'application/json' },
+		// `model` is the current field; older Ollama versions read `name`.
+		body: JSON.stringify({ model: name, name }),
+		signal,
+	});
+	if (!res.ok) {
+		const text = (await res.text().catch(() => '')).slice(0, 300);
+		throw new LocalModelError(res.status === 404 ? `${name} is not installed in Ollama.` : `Ollama could not delete ${name} (${res.status}): ${text}`, res.status);
+	}
+}

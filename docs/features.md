@@ -76,6 +76,8 @@ With free online models on, ask the agent for images: *"Generate a 512x512 app i
 
 **LocalCode: Install Local Model** lists free models that suit your computer, based on memory, free disk and chip, with the best one per role marked ★. Downloads go through Ollama, show in the status bar, and can be cancelled. A cancel is verified: LocalCode confirms the download stopped and the model was not installed. See [Models](models.md).
 
+**LocalCode: Delete Local Model** (also **Delete** next to each model in LocalCode Settings → Models, and in the status bar menu) removes a model installed with Ollama after asking, and says how much disk space it frees. If the model was your Tab autocomplete model or in the list Auto may use, LocalCode updates those settings.
+
 **LocalCode: Install Model from Hugging Face** (also in the installer list and the setup guide) searches Hugging Face for GGUF models, most downloaded first, or looks up a pasted link or `user/repo`. Choose a repo, then a size (quantization): each shows its download size and whether it runs well here, with the best fit marked ★. An **Uncensored / abliterated** shortcut finds models with their refusal training removed. See [Models from Hugging Face](models.md#models-from-hugging-face).
 
 ## Free provider manager

@@ -7,7 +7,8 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ModelFit, SystemInfo, pullOllamaModel, suggestModels } from './models/modelCatalog';
+import { ModelFit, SystemInfo, deleteOllamaModel, pullOllamaModel, suggestModels } from './models/modelCatalog';
+import { LocalModel } from './models/localModels';
 import { LocalModelService } from './modelService';
 import { IInstallOutcome, IInstallStatus } from './models/onboarding';
 import { HUGGING_FACE_URL, HuggingFaceRepo, UNCENSORED_NOTE, UNCENSORED_QUERY, formatCount, listHuggingFaceQuants, parseHuggingFaceReference, searchHuggingFace, suggestQuants } from './models/huggingFace';
@@ -106,6 +107,15 @@ const SEARCH_TIMEOUT = 15_000;
 
 function errorMessage(e: unknown): string {
 	return e instanceof Error ? e.message : String(e);
+}
+
+/** Models LocalCode can delete: installed in an Ollama on this computer or network. */
+function isDeletable(model: LocalModel): boolean {
+	return model.endpoint.kind === 'ollama' && !model.endpoint.shared && !model.endpoint.online;
+}
+
+function sizeText(model: LocalModel): string | undefined {
+	return model.sizeBytes ? `${(model.sizeBytes / 1e9).toFixed(1)} GB` : undefined;
 }
 
 /** Whether `name` is installed. Ollama keeps the case of `hf.co/...` names, but compare loosely. */
@@ -386,6 +396,75 @@ export class LocalModelInstaller implements vscode.Disposable {
 			}
 		}
 		await this.install(picked.name, 'chat');
+	}
+
+	/**
+	 * "Delete Local Model": removes an Ollama model after a confirmation that says how much disk it
+	 * frees and what uses it. Without `modelId`, asks which one. Only Ollama models can be deleted
+	 * this way (other servers have no API for it; shared models belong to another computer).
+	 */
+	async deleteModel(modelId?: unknown): Promise<boolean> {
+		await this.service.whenReady();
+		const deletable = this.service.models.filter(isDeletable);
+		let model = typeof modelId === 'string' ? deletable.find(m => m.id === modelId) ?? deletable.find(m => m.name === modelId) : undefined;
+		if (!model) {
+			if (!deletable.length) {
+				vscode.window.showInformationMessage(this.service.models.length
+					? 'Only models installed with Ollama can be deleted from LocalCode. Delete other models in the app that downloaded them, such as LM Studio.'
+					: 'No local models are installed.');
+				return false;
+			}
+			const tab = this.service.autocompleteModel();
+			const picked = await vscode.window.showQuickPick(deletable.map(m => ({
+				label: m.name,
+				description: [sizeText(m), m.parameterSize, m.id === tab?.id ? 'Tab autocomplete model' : undefined].filter(Boolean).join(' · '),
+				model: m,
+			})), { title: 'Delete a local model', placeHolder: 'Choose the model to delete. You can install it again later.' });
+			model = picked?.model;
+		}
+		if (!model) {
+			return false;
+		}
+		if (this.download && this.download.name.toLowerCase() === model.name.toLowerCase()) {
+			vscode.window.showWarningMessage(`${model.name} is downloading. Cancel the download first.`);
+			return false;
+		}
+
+		const cfg = vscode.workspace.getConfiguration('localcode');
+		const tabSetting = cfg.get<string>('autocomplete.model', '').trim();
+		const usedForTab = tabSetting === model.name || tabSetting === model.id || this.service.autocompleteModel()?.id === model.id;
+		const autoPool = cfg.get<string[]>('auto.localModels', []);
+		const inAutoPool = autoPool.includes(model.name);
+		const lastModel = this.service.models.filter(m => !m.endpoint.shared && !m.endpoint.online).length === 1;
+		const notes = [
+			`This removes it from Ollama${model.sizeBytes ? ` and frees about ${sizeText(model)} of disk space` : ''}. You can install it again later.`,
+			usedForTab ? 'It is your Tab autocomplete model; LocalCode will pick another one.' : undefined,
+			inAutoPool ? 'It is removed from the models Auto may use.' : undefined,
+			lastModel ? 'It is your only local model: chat will need an online or shared model, or a new local model.' : undefined,
+		].filter(Boolean).join('\n\n');
+		const confirm = 'Delete';
+		if (await vscode.window.showWarningMessage(`Delete ${model.name}?`, { modal: true, detail: notes }, confirm) !== confirm) {
+			return false;
+		}
+
+		try {
+			await deleteOllamaModel(model.endpoint.baseUrl, model.name, fetch, AbortSignal.timeout(30_000));
+		} catch (e) {
+			const message = e instanceof Error ? e.message : String(e);
+			this.log.error(`Deleting ${model.name} failed: ${message}`);
+			vscode.window.showErrorMessage(`Couldn't delete ${model.name}: ${message}`);
+			return false;
+		}
+		this.log.info(`Deleted ${model.name}`);
+		if (tabSetting === model.name || tabSetting === model.id) {
+			await cfg.update('autocomplete.model', undefined, vscode.ConfigurationTarget.Global);
+		}
+		if (inAutoPool) {
+			await cfg.update('auto.localModels', autoPool.filter(n => n !== model.name), vscode.ConfigurationTarget.Global);
+		}
+		await this.service.refresh();
+		this.flash(`$(trash) ${model.name} deleted`, `**${model.name}** was deleted${model.sizeBytes ? `, freeing about ${sizeText(model)}` : ''}.`, 6000);
+		return true;
 	}
 
 	/** The live state of the current (or last) download. */

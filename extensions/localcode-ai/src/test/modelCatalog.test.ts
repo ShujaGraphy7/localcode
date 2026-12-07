@@ -5,7 +5,7 @@
 
 import assert from 'assert';
 import { FetchLike } from '../models/localModels';
-import { PullProgress, pullOllamaModel, suggestModels } from '../models/modelCatalog';
+import { PullProgress, deleteOllamaModel, pullOllamaModel, suggestModels } from '../models/modelCatalog';
 
 const recommended = (rows: ReturnType<typeof suggestModels>) => rows.filter(r => r.recommended).map(r => `${r.model.role}:${r.model.name}`);
 const fitOf = (rows: ReturnType<typeof suggestModels>, name: string, role = 'chat') => rows.find(r => r.model.name === name && r.model.role === role)?.fit;
@@ -57,5 +57,21 @@ suite('LocalCode - local model suggestions and installs', () => {
 		const abort = new AbortController();
 		abort.abort();
 		await pullOllamaModel('http://h', 'm:1b', ndjsonFetch([{ status: 'pulling a', digest: 'a', total: 10, completed: 1 }]), abort.signal, () => { });
+	});
+
+	test('delete sends the model to DELETE /api/delete and explains failures', async () => {
+		const calls: { url: string; method?: string; body?: string }[] = [];
+		const fetchFn = (status: number, text = ''): FetchLike => async (url, init) => {
+			calls.push({ url, method: init?.method, body: init?.body as string });
+			return new Response(text, { status });
+		};
+		await deleteOllamaModel('http://h:11434', 'qwen3:8b', fetchFn(200));
+		const missing = await deleteOllamaModel('http://h:11434', 'gone:1b', fetchFn(404, '{"error":"model not found"}')).catch((e: Error) => e.message);
+		const failed = await deleteOllamaModel('http://h:11434', 'busy:1b', fetchFn(500, 'disk error')).catch((e: Error) => e.message);
+		assert.deepStrictEqual({ first: calls[0], missing, failed }, {
+			first: { url: 'http://h:11434/api/delete', method: 'DELETE', body: '{"model":"qwen3:8b","name":"qwen3:8b"}' },
+			missing: 'gone:1b is not installed in Ollama.',
+			failed: 'Ollama could not delete busy:1b (500): disk error',
+		});
 	});
 });

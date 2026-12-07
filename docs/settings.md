@@ -49,6 +49,7 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 | **LocalCode: Open LocalCode Settings** | Every LocalCode option on one page (also the gear at the top right, `Cmd/Ctrl+Shift+J`) |
 | **LocalCode: Set Up LocalCode** | Open the setup guide: language, theme, models, battery, low bandwidth, Learn mode, sharing |
 | **LocalCode: Install Local Model** | Recommend and install free local models for this computer |
+| **LocalCode: Delete Local Model** | Delete a model installed with Ollama to free disk space (asks first) |
 | **LocalCode: Install Model from Hugging Face** | Search Hugging Face for GGUF models (including uncensored/abliterated ones) or paste a link, and install one through Ollama |
 | **LocalCode: Manage Free AI Providers** | Turn online models or single providers on or off, get and paste free keys |
 | **LocalCode: Enable Free Online Models** / **Turn Off Free Online Models** | Switch online models on or off |

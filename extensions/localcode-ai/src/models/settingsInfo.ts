@@ -14,6 +14,10 @@ export interface ISettingsModel {
 	readonly server: string;
 	readonly sizeGB?: number;
 	readonly parameterSize?: string;
+	/** Model id, for actions on it. */
+	readonly id?: string;
+	/** Whether LocalCode can delete it (installed with Ollama). */
+	readonly deletable?: boolean;
 }
 
 /** An online provider, free or on the user's own paid key. */

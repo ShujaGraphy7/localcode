@@ -4,6 +4,7 @@ LocalCode's versions follow [semantic versioning](https://semver.org): while in 
 
 ## Unreleased
 
+- **Delete local models:** LocalCode: Delete Local Model, or Delete next to a model in LocalCode Settings → Models. It asks first, shows how much disk space it frees, and updates the Tab autocomplete and Auto settings if they used the model.
 - **Fewer "Ollama chat failed (500)" errors on computers with little memory:** when Ollama's model process stops or runs out of memory before answering ("An existing connection was forcibly closed…"), LocalCode retries once with half the context window and keeps it for that model. If it still fails, the message explains what to do instead of showing Ollama's raw error.
 
 ## v0.2.1 — LocalCode version in the About box
