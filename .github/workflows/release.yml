@@ -97,6 +97,19 @@ jobs:
       - name: Apply LocalCode patches
         run: python3 scripts/localcode/apply-localcode.py
 
+      - name: Set the LocalCode version
+        # Shown in the About box (product.json `localCodeVersion`), from the release tag.
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open('product.json', encoding='utf-8') as f:
+              product = json.load(f)
+          product['localCodeVersion'] = os.environ['TAG'].lstrip('v')
+          with open('product.json', 'w', encoding='utf-8') as f:
+              f.write(json.dumps(product, indent='\t', ensure_ascii=False) + '\n')
+          print('LocalCode', product['localCodeVersion'])
+          PY
+
       - name: Install dependencies
         # The in-tree Copilot Chat extension is not shipped; skip its dependencies.
         run: pnpm install --frozen-lockfile --filter '!copilot-chat' --filter '!@vscode/chat-lib'
