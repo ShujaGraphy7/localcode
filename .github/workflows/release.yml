@@ -1,6 +1,8 @@
 # Builds LocalCode installers for macOS and Windows on GitHub's runners and publishes them as a
 # GitHub Release. Run it by pushing a tag (`git tag v0.1.0 && git push github v0.1.0`) or from the
-# Actions tab ("Run workflow", with the tag to create or update).
+# Actions tab ("Run workflow", with the tag to create or update). A manual run can build only some
+# platforms and also publish the installers an earlier run built (`reuse_run`), so a platform that
+# failed can be rebuilt without rebuilding the others.
 
 name: Release
 
@@ -12,6 +14,14 @@ on:
       tag:
         description: Release tag, e.g. v0.1.0
         required: true
+      platforms:
+        description: Platforms to build
+        type: choice
+        options: [all, mac, windows]
+        default: all
+      reuse_run:
+        description: Also publish the installers built by this earlier run (run id, optional)
+        required: false
 
 permissions:
   contents: write
@@ -24,26 +34,33 @@ env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
+        run: |
+          mac='{"name":"macOS (Apple silicon)","os":"macos-15","platform":"darwin","arch":"arm64"},{"name":"macOS (Intel)","os":"macos-15-intel","platform":"darwin","arch":"x64"}'
+          win='{"name":"Windows (x64)","os":"windows-latest","platform":"win32","arch":"x64"}'
+          case "$PLATFORMS" in
+            mac) include="$mac" ;;
+            windows) include="$win" ;;
+            *) include="$mac,$win" ;;
+          esac
+          echo "matrix={\"include\":[$include]}" >> "$GITHUB_OUTPUT"
+
   build:
     name: ${{ matrix.name }}
+    needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: macOS (Apple silicon)
-            os: macos-15
-            platform: darwin
-            arch: arm64
-          - name: macOS (Intel)
-            os: macos-15-intel
-            platform: darwin
-            arch: x64
-          - name: Windows (x64)
-            os: windows-latest
-            platform: win32
-            arch: x64
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -66,6 +83,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Put signtool on the PATH
+        # Packaging strips old signatures from bundled native files with the Windows SDK's signtool.
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          Write-Output "Using $($signtool.FullName)"
+          Add-Content -Path $env:GITHUB_PATH -Value $signtool.DirectoryName
 
       - name: Apply LocalCode patches
         run: python3 scripts/localcode/apply-localcode.py
@@ -107,6 +134,8 @@ jobs:
   release:
     name: Publish release
     needs: build
+    # Publish what was built even if one platform failed; it can be rebuilt later with `platforms`.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,11 +145,24 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Download installers from an earlier run
+        if: github.event.inputs.reuse_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+          run-id: ${{ github.event.inputs.reuse_run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -l dist
+          if [ -z "$(ls -A dist 2>/dev/null)" ]; then
+            echo "::error::No installers were built."
+            exit 1
+          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
