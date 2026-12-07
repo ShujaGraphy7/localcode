@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { ChatChunk, FetchLike, LocalEndpoint, LocalModel, ToolsUnsupportedError } from '../models/localModels';
+import { ChatChunk, FetchLike, LocalEndpoint, LocalModel, ModelProcessError, ToolsUnsupportedError, looksLikeModelProcessFailure } from '../models/localModels';
 import { OllamaProvider } from '../models/providers/ollama';
 import { OpenAICompatibleProvider } from '../models/providers/openaiCompatible';
 import { ModelRegistry, isTooSmallForChat, pickDefaultAutocompleteModel, pickDefaultChatModel } from '../models/modelDiscovery';
@@ -98,6 +98,19 @@ suite('LocalCode - local models', () => {
 			collect(p.chat({ model: model('deepseek-coder', ollamaEp), messages: [], tools: [{ name: 't', description: '', parameters: {} }] })),
 			ToolsUnsupportedError,
 		);
+	});
+
+	test('ollama: a crashed or out-of-memory model process -> ModelProcessError', async () => {
+		const crash = 'an error was encountered while running the model: read tcp 127.0.0.1:59704->127.0.0.1:59665: wsarecv: An existing connection was forcibly closed by the remote host.';
+		const p = new OllamaProvider(fakeFetch({ 'http://h:11434/api/chat': () => json({ error: crash }, 500) }));
+		await assert.rejects(collect(p.chat({ model: model('qwen2.5-coder:1.5b', ollamaEp), messages: [] })), ModelProcessError);
+		assert.deepStrictEqual([
+			looksLikeModelProcessFailure(500, crash),
+			looksLikeModelProcessFailure(500, 'model requires more system memory (9.1 GiB) than is available (6.2 GiB)'),
+			looksLikeModelProcessFailure(500, 'llama runner process has terminated: exit status 2'),
+			looksLikeModelProcessFailure(400, crash),
+			looksLikeModelProcessFailure(500, 'template: :1: function "x" not defined'),
+		], [true, true, true, false, false]);
 	});
 
 	test('ollama: FIM uses raw template for known coder models', async () => {

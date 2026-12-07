@@ -208,6 +208,23 @@ export class ToolsUnsupportedError extends LocalModelError {
 	}
 }
 
+/**
+ * The runtime's model process stopped or couldn't get the memory it needs before answering (for
+ * Ollama: the runner crashed or the model didn't fit). Thrown before any reply arrives, so callers
+ * can retry, for example with a smaller context window.
+ */
+export class ModelProcessError extends LocalModelError {
+	constructor(message: string, status?: number) {
+		super(message, status);
+		this.name = 'ModelProcessError';
+	}
+}
+
+/** Ollama answers that mean its model process crashed or ran out of memory (Windows says `wsarecv`). */
+export function looksLikeModelProcessFailure(status: number | undefined, message: string): boolean {
+	return status === 500 && /forcibly closed|wsarecv|connection reset|broken pipe|unexpected EOF|runner process (has )?(terminated|no longer running)|exit status|error was encountered while running the model|out of memory|insufficient memory|requires more system memory/i.test(message);
+}
+
 export function looksLikeToolsUnsupported(status: number | undefined, message: string): boolean {
 	return (status === 400 || status === 500) && /does not support tools|tool(s)? (is|are) not supported|tool_choice|function calling/i.test(message);
 }

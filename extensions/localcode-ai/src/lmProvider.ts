@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { ChatMessage, ChatUsage, LocalModel, RateLimitedError, ToolCall, ToolDefinition, ToolsUnsupportedError } from './models/localModels';
+import { ChatMessage, ChatUsage, LocalModel, ModelProcessError, RateLimitedError, ToolCall, ToolDefinition, ToolsUnsupportedError } from './models/localModels';
 import { textToolInstructions } from './models/toolCallParser';
 import { ToolAwareTextStream } from './models/toolStream';
 import { LocalModelService } from './modelService';
@@ -110,6 +110,9 @@ export interface ProviderDeps {
  * only after the user enables them) and one vendor `localcode-shared` (models other LocalCode
  * computers on the local network share).
  */
+/** Smallest context window a failed local request is retried with. */
+const MIN_RETRY_CONTEXT = 4096;
+
 export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvider<LocalModelInfo> {
 
 	private readonly _onDidChange = new vscode.EventEmitter<void>();
@@ -117,6 +120,11 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 
 	/** Models that rejected native tools; we use JSON-in-text tool calling for them. */
 	private readonly noNativeTools = new Set<string>();
+	/**
+	 * Smaller context windows for local models whose process stopped or ran out of memory with the
+	 * configured one (this session only), so the next requests don't fail the same way.
+	 */
+	private readonly reducedContext = new Map<string, number>();
 
 	private readonly service: LocalModelService;
 	private readonly online: OnlineModelService;
@@ -436,15 +444,35 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	private async runWithToolFallback(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
 		const useNative = tools.length > 0 && !this.noNativeTools.has(model.id) && model.toolCalling !== false;
 		try {
-			await this.run(model, messages, tools, useNative, progress, token, signal, requestId);
+			await this.runWithSmallerContextOnFailure(model, messages, tools, useNative, progress, token, signal, requestId);
 		} catch (e) {
 			if (e instanceof ToolsUnsupportedError) {
 				this.log.info(`${model.name} has no native tool support; using text tool calls`);
 				this.noNativeTools.add(model.id);
-				await this.run(model, messages, tools, false, progress, token, signal, requestId);
+				await this.runWithSmallerContextOnFailure(model, messages, tools, false, progress, token, signal, requestId);
 			} else {
 				throw e;
 			}
+		}
+	}
+
+	/**
+	 * When a local model's process stops or runs out of memory before answering (common on computers
+	 * with little memory), retries once with half the context window and keeps that for the model.
+	 */
+	private async runWithSmallerContextOnFailure(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], native: boolean, progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
+		try {
+			await this.run(model, messages, tools, native, progress, token, signal, requestId);
+		} catch (e) {
+			const context = this.localContextFor(model);
+			const local = !model.endpoint.online && !model.endpoint.shared;
+			if (!(e instanceof ModelProcessError) || !local || context <= MIN_RETRY_CONTEXT || token.isCancellationRequested) {
+				throw e;
+			}
+			const smaller = Math.max(MIN_RETRY_CONTEXT, Math.floor(context / 2));
+			this.reducedContext.set(model.id, smaller);
+			this.log.warn(`${model.name}: the model process stopped with a ${context}-token context (${e.message}); retrying with ${smaller}`);
+			await this.run(model, messages, tools, native, progress, token, signal, requestId);
 		}
 	}
 
@@ -481,7 +509,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				model,
 				messages: msgs,
 				tools: native ? tools : undefined,
-				contextLength: local ? this.contextSize() : contextSetting(),
+				contextLength: local ? this.localContextFor(model) : contextSetting(),
 				keepAlive: local ? this.power.policy.keepAlive : undefined,
 				signal,
 			})) {
@@ -526,6 +554,11 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	/** Context window for local models: the setting, capped by the power policy while saving power. */
 	private contextSize(): number {
 		return Math.min(contextSetting(), this.power.policy.contextLength ?? Infinity);
+	}
+
+	/** {@link contextSize}, or less for a model that failed with it this session. */
+	private localContextFor(model: LocalModel): number {
+		return Math.min(this.contextSize(), this.reducedContext.get(model.id) ?? Infinity);
 	}
 
 	async provideTokenCount(_model: LocalModelInfo, text: string | vscode.LanguageModelChatRequestMessage, _token: vscode.CancellationToken): Promise<number> {

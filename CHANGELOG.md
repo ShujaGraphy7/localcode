@@ -2,6 +2,10 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## Unreleased
+
+- **Fewer "Ollama chat failed (500)" errors on computers with little memory:** when Ollama's model process stops or runs out of memory before answering ("An existing connection was forcibly closed…"), LocalCode retries once with half the context window and keeps it for that model. If it still fails, the message explains what to do instead of showing Ollama's raw error.
+
 ## v0.2.1 — LocalCode version in the About box
 
 - **See which LocalCode you have:** Help → About (on macOS LocalCode → About LocalCode) now starts with the LocalCode version, above the VS Code version it is based on. Include it when you report a problem.

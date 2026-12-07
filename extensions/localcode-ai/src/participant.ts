@@ -909,7 +909,10 @@ function friendlyError(message: string, model: string): string {
 		return `${model} isn't loaded on its server anymore. Pick another model or run "LocalCode: Refresh Local Models".`;
 	}
 	if (/out of memory|insufficient memory|requires more system memory/i.test(message)) {
-		return `${model} ran out of memory. Try a smaller model or lower \`localcode.contextLength\`.`;
+		return `${model} ran out of memory. Close other apps, choose a smaller model, or lower Context Length in LocalCode Settings (\`localcode.contextLength\`).`;
+	}
+	if (/forcibly closed|wsarecv|connection reset|broken pipe|unexpected EOF|runner process|exit status|error was encountered while running the model/i.test(message)) {
+		return `Ollama's process for ${model} stopped while answering. This usually means the computer ran out of memory: close other apps, choose a smaller model, or lower Context Length in LocalCode Settings (\`localcode.contextLength\`). If it keeps happening, restart Ollama or update it.`;
 	}
 	return message;
 }

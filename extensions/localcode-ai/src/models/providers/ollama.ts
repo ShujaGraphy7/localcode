@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { ChatChunk, ChatMessage, ChatRequest, FetchLike, FimRequest, LocalEndpoint, LocalModel, LocalModelError, ModelProvider, ToolsUnsupportedError, looksLikeToolsUnsupported } from '../localModels';
+import { ChatChunk, ChatMessage, ChatRequest, FetchLike, FimRequest, LocalEndpoint, LocalModel, LocalModelError, ModelProcessError, ModelProvider, ToolsUnsupportedError, looksLikeModelProcessFailure, looksLikeToolsUnsupported } from '../localModels';
 import { cleanFimCompletion, fimTemplateFor } from '../fim';
 import { ensureOk, readNdjson, timeoutSignal } from '../streaming';
 
@@ -87,6 +87,9 @@ export class OllamaProvider implements ModelProvider {
 			const text = await res.text().catch(() => '');
 			if (request.tools?.length && looksLikeToolsUnsupported(res.status, text)) {
 				throw new ToolsUnsupportedError(request.model.name);
+			}
+			if (looksLikeModelProcessFailure(res.status, text)) {
+				throw new ModelProcessError(`Ollama chat failed (${res.status}): ${text.slice(0, 500)}`, res.status);
 			}
 			throw new LocalModelError(`Ollama chat failed (${res.status}): ${text.slice(0, 500)}`, res.status);
 		}
