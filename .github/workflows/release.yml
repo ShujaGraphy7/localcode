@@ -154,6 +154,22 @@ jobs:
           run-id: ${{ github.event.inputs.reuse_run }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Title and notes from CHANGELOG.md
+        # The `## vX.Y.Z — Name` section of this tag gives the release title and notes; the download
+        # and first-start instructions follow.
+        run: |
+          section=$(awk -v tag="$TAG" '/^## / { if (found) exit; if ($2 == tag) found = 1 } found { print }' CHANGELOG.md)
+          if [ -n "$section" ]; then
+            title="LocalCode $(printf '%s\n' "$section" | head -n 1 | sed 's/^## //')"
+            printf '%s\n\n' "$(printf '%s\n' "$section" | tail -n +2)" > notes.md
+          else
+            echo "::warning::CHANGELOG.md has no section for $TAG"
+            title="LocalCode $TAG"
+            : > notes.md
+          fi
+          cat .github/release-notes.md >> notes.md
+          echo "TITLE=$title" >> "$GITHUB_ENV"
+
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -165,6 +181,7 @@ jobs:
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md
           else
-            gh release create "$TAG" dist/* --title "LocalCode $TAG" --notes-file .github/release-notes.md --target "$GITHUB_SHA" --prerelease
+            gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" --prerelease
           fi

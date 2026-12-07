@@ -1,0 +1,14 @@
+# Changelog
+
+LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
+
+## v0.1.0 — First release: local AI editor with Mac and Windows installers
+
+The first downloadable LocalCode.
+
+- **AI that runs on your computer:** chat, edit and agent modes with local models (Ollama, LM Studio and any OpenAI-compatible server), multi-line Tab autocomplete, inline chat and edit review.
+- **Install models from inside LocalCode:** recommendations for your computer's memory and disk, and any GGUF model from Hugging Face, including uncensored (abliterated) models.
+- **Free online models (optional)** with Auto modes that pick a model for you, plus your own Claude Code, Codex, Anthropic and OpenAI accounts.
+- **LocalCode Settings:** every option on one page, and importing settings, shortcuts and extensions from VS Code.
+- **For classrooms and slow computers:** sharing models over the local network, Learn mode, power saving, low-bandwidth mode and Secret guard.
+- **Setup guide** on first start.

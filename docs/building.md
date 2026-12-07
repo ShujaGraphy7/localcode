@@ -35,12 +35,18 @@ LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for ev
 
 ## Releases (installers)
 
-`.github/workflows/release.yml` builds the macOS (Apple silicon and Intel) DMGs and the Windows setup and portable zip on GitHub's runners, then publishes them as a GitHub Release. Start it by pushing a tag:
+`.github/workflows/release.yml` builds the macOS (Apple silicon and Intel) DMGs and the Windows setup and portable zip on GitHub's runners, then publishes them as a GitHub Release. To release:
+
+1. Choose the version from what changed ([semantic versioning](https://semver.org); while in 0.x, new features raise the middle number, fixes the last).
+2. Add a section to `CHANGELOG.md` headed `## vX.Y.Z — Short name of the main changes`. Its heading becomes the release title and its text the release notes, followed by `.github/release-notes.md` (downloads and first-start help).
+3. Commit, then tag and push the tag:
 
 ```sh
-git tag v0.1.0
-git push github v0.1.0
+git tag -a v0.2.0 -m "LocalCode v0.2.0"
+git push github v0.2.0
 ```
+
+The root `package.json` version stays at VS Code's version (extensions check compatibility against it).
 
 or from the **Actions** tab (**Release → Run workflow**, with the tag). Packaging runs `gulp vscode-<platform>-<arch>-min`; `apply-localcode.py` removes the Copilot Chat extension from it. The apps are signed ad hoc only (no Apple Developer ID or Windows certificate), so users see a first-start warning; `.github/release-notes.md` explains how to open the app.
 
