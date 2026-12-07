@@ -124,6 +124,33 @@ jobs:
           cp ".build/win32-${{ matrix.arch }}/user-setup/VSCodeSetup.exe" "dist/LocalCode-${TAG}-windows-${{ matrix.arch }}-setup.exe"
           (cd "../VSCode-win32-${{ matrix.arch }}" && 7z a -tzip "$GITHUB_WORKSPACE/dist/LocalCode-${TAG}-windows-${{ matrix.arch }}.zip" . > /dev/null)
 
+      - name: Write the update feed
+        # LocalCode reads update-<platform>.json from the latest release to offer updates (see
+        # "Updates" in apply-localcode.py): the build's commit, the version and the download.
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          BASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/download
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess, time
+          tag, arch = os.environ['TAG'], os.environ['ARCH']
+          commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          if os.environ['PLATFORM'] == 'darwin':
+              feeds = {f'darwin-{arch}': f'LocalCode-{tag}-mac-{arch}.dmg'}
+          else:
+              feeds = {f'win32-{arch}-user': f'LocalCode-{tag}-windows-{arch}-setup.exe', f'win32-{arch}-archive': f'LocalCode-{tag}-windows-{arch}.zip'}
+          for platform, name in feeds.items():
+              digest = hashlib.sha256()
+              with open(os.path.join('dist', name), 'rb') as f:
+                  for chunk in iter(lambda: f.read(1 << 20), b''):
+                      digest.update(chunk)
+              feed = {'version': commit, 'productVersion': tag.lstrip('v'), 'url': f"{os.environ['BASE_URL']}/{tag}/{name}", 'sha256hash': digest.hexdigest(), 'timestamp': int(time.time() * 1000)}
+              with open(os.path.join('dist', f'update-{platform}.json'), 'w') as f:
+                  json.dump(feed, f)
+              print(platform, feed)
+          PY
+
       - uses: actions/upload-artifact@v4
         with:
           name: localcode-${{ matrix.platform }}-${{ matrix.arch }}
@@ -181,7 +208,8 @@ jobs:
           fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md
+            gh release edit "$TAG" --title "$TITLE" --notes-file notes.md --prerelease=false --latest
           else
-            gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" --prerelease
+            # A full release (not a pre-release): installed apps find updates through releases/latest.
+            gh release create "$TAG" dist/* --title "$TITLE" --notes-file notes.md --target "$GITHUB_SHA" --latest
           fi
