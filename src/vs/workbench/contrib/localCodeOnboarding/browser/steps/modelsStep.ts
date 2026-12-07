@@ -156,8 +156,10 @@ function renderHuggingFace(container: HTMLElement, context: IOnboardingStepConte
 		} else {
 			session.huggingFaceRepo = undefined;
 			session.huggingFaceMessage = result.kind === 'ok'
-				? { text: localize('lco.hf.noGguf', "{0} has no GGUF file Ollama can download. Look for a GGUF version of it.", repo.id), error: true }
-				: { text: withDetail(localize('lco.hf.listFailed', "Couldn't list the files of {0}.", repo.id), result.message), error: true };
+				? { text: localize('lco.hf.noGguf', "{0} has no GGUF model file Ollama can download. Look for another upload of this model.", repo.id), error: true }
+				: result.kind === 'splitOnly'
+					? { text: localize('lco.hf.splitOnly', "{0} only has sizes split into several files ({1}), which Ollama can't download yet. Look for an upload of this model in one file.", repo.id, result.splitQuants.join(', ')), error: true }
+					: { text: withDetail(localize('lco.hf.listFailed', "Couldn't list the files of {0}.", repo.id), result.message), error: true };
 			context.alert(session.huggingFaceMessage.text);
 		}
 		context.rerenderStep();
@@ -231,10 +233,19 @@ function renderRepo(list: HTMLElement, context: IOnboardingStepContext, repo: IH
 	if (repo.gated) {
 		append(nameRow, $('span.lco-tag')).textContent = localize('lco.hf.gatedTag', "Needs Access");
 	}
-	append(info, $('.lco-model-meta')).textContent = localize('lco.hf.stats', "{0} downloads · {1} likes", formatCount(repo.downloads), formatCount(repo.likes));
+	if (repo.splitOnly) {
+		append(nameRow, $('span.lco-tag')).textContent = localize('lco.hf.splitTag', "Split Files Only");
+	}
+	const meta = append(info, $('.lco-model-meta'));
+	meta.textContent = repo.splitOnly
+		? localize('lco.hf.splitMeta', "{0} downloads · Split into several files, which Ollama can't download yet. Look for another upload of this model.", formatCount(repo.downloads))
+		: localize('lco.hf.stats', "{0} downloads · {1} likes", formatCount(repo.downloads), formatCount(repo.likes));
 	const button = renderButton(row, context, localize('lco.hf.choose', "Choose Size"), 'secondary', onChoose);
 	button.setAttribute('aria-label', localize('lco.hf.chooseAria', "Choose a size of {0}", repo.id));
 	setButtonBusy(button, !!context.session.huggingFaceBusy);
+	if (repo.splitOnly) {
+		button.disabled = true;
+	}
 }
 
 function renderModel(list: HTMLElement, context: IOnboardingStepContext, model: IOnboardingModel, installDisabled: boolean): void {

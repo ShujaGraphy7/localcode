@@ -32,6 +32,8 @@ export interface HuggingFaceRepo {
 	readonly uncensored: boolean;
 	/** The repo needs access approval; Ollama can't download it without extra setup. */
 	readonly gated: boolean;
+	/** Every size is split into several files, which Ollama can't download (yet). */
+	readonly splitOnly: boolean;
 }
 
 /** One quantization of a repo, downloadable with {@link ollamaName}. */
@@ -56,6 +58,7 @@ interface ApiModel {
 	readonly lastModified?: string;
 	readonly gated?: boolean | string;
 	readonly tags?: readonly string[];
+	readonly siblings?: readonly { readonly rfilename?: string }[];
 }
 
 interface ApiTreeEntry {
@@ -66,6 +69,28 @@ interface ApiTreeEntry {
 }
 
 const REPO_ID = /^[\w.\-]+\/[\w.\-]+$/;
+const SPLIT_PART = /-\d{5}-of-\d{5}\.gguf$/i;
+/** GGUF files that aren't models: vision projectors, speculative-decoding heads, adapters, control vectors. */
+const NOT_A_MODEL = /(^|[-_./])(mmproj|mtp|lora|adapter|draft)([-_.]|$)|refusal[-_]?direction|control[-_]?vector/i;
+
+/**
+ * What a repo file is to Ollama: a `single` model file it can download by size (top folder, one
+ * file), a `split` part (`-00001-of-00003`, not downloadable), or nothing (`undefined`).
+ */
+export function classifyGguf(path: string): { kind: 'single' | 'split'; quant: string } | undefined {
+	const name = path.split('/').pop() ?? '';
+	if (!/\.gguf$/i.test(name) || NOT_A_MODEL.test(name)) {
+		return undefined;
+	}
+	const quant = quantOf(name);
+	if (!quant) {
+		return undefined;
+	}
+	if (SPLIT_PART.test(name)) {
+		return { kind: 'split', quant };
+	}
+	return path.includes('/') ? undefined : { kind: 'single', quant };
+}
 const UNCENSORED = /abliterat|uncensor/i;
 
 /**
@@ -93,7 +118,7 @@ export function parseHuggingFaceReference(text: string): { repo: string; quant?:
 /** The quantization in a GGUF file name (the last match), e.g. `Q4_K_M` in `Model-7B.Q4_K_M.gguf`. */
 export function quantOf(file: string): string | undefined {
 	const base = file.split('/').pop()!.replace(/\.gguf$/i, '');
-	const matches = [...base.matchAll(/(?<![A-Za-z0-9])(?<quant>I?Q\d(?:_[A-Za-z0-9]+)*|BF16|F16|F32)(?![A-Za-z0-9])/gi)];
+	const matches = [...base.matchAll(/(?<![A-Za-z0-9])(?<quant>[IT]?Q\d(?:_[A-Za-z0-9]+)*|BF16|F16|F32)(?![A-Za-z0-9])/gi)];
 	return matches.length ? matches[matches.length - 1].groups!.quant.toUpperCase() : undefined;
 }
 
@@ -113,7 +138,14 @@ function toRepo(model: ApiModel): HuggingFaceRepo | undefined {
 		...(model.lastModified ? { lastModified: model.lastModified } : {}),
 		uncensored: UNCENSORED.test(model.id) || (model.tags ?? []).some(t => UNCENSORED.test(t)),
 		gated: !!model.gated,
+		splitOnly: isSplitOnly((model.siblings ?? []).map(f => f.rfilename ?? '')),
 	};
+}
+
+/** Whether a repo's files hold only split models (and at least one). */
+function isSplitOnly(files: readonly string[]): boolean {
+	const kinds = files.map(classifyGguf);
+	return kinds.some(k => k?.kind === 'split') && !kinds.some(k => k?.kind === 'single');
 }
 
 async function getJson<T>(fetchFn: FetchLike, url: string, signal?: AbortSignal): Promise<T> {
@@ -135,32 +167,43 @@ export async function searchHuggingFace(query: string, fetchFn: FetchLike, signa
 		return repo ? [repo] : [];
 	}
 	const params = new URLSearchParams({ search: query.trim(), filter: 'gguf', sort: 'downloads', direction: '-1', limit: String(limit) });
+	// The file lists (siblings) show which repos have only split files.
+	for (const field of ['downloads', 'likes', 'lastModified', 'gated', 'tags', 'siblings']) {
+		params.append('expand[]', field);
+	}
 	const models = await getJson<ApiModel[]>(fetchFn, `${HUGGING_FACE_URL}/api/models?${params}`, signal);
-	return (Array.isArray(models) ? models : []).map(toRepo).filter((r): r is HuggingFaceRepo => !!r);
+	const repos = (Array.isArray(models) ? models : []).map(toRepo).filter((r): r is HuggingFaceRepo => !!r);
+	// Installable repos first; each group keeps Hugging Face's order (most downloaded first).
+	return [...repos.filter(r => !r.splitOnly), ...repos.filter(r => r.splitOnly)];
 }
 
 /**
- * The quantizations Ollama can download from a repo: single-file GGUFs in the repo's top folder.
- * Split files (`-00001-of-00003`) and vision projectors (`mmproj`) are left out. Smallest first.
+ * The quantizations Ollama can download from a repo (`quants`, smallest first): single-file GGUF
+ * models in the repo's top folder. `splitQuants` names the sizes only available split into several
+ * files (`-00001-of-00003`), which Ollama can't download. Files that aren't models are left out.
  */
-export async function listHuggingFaceQuants(repo: string, fetchFn: FetchLike, signal?: AbortSignal): Promise<HuggingFaceQuant[]> {
+export async function listHuggingFaceQuants(repo: string, fetchFn: FetchLike, signal?: AbortSignal): Promise<{ quants: HuggingFaceQuant[]; splitQuants: string[] }> {
 	if (!REPO_ID.test(repo)) {
 		throw new LocalModelError('Use a Hugging Face model like user/repo.');
 	}
-	const entries = await getJson<ApiTreeEntry[]>(fetchFn, `${HUGGING_FACE_URL}/api/models/${repo}/tree/main`, signal);
+	// Recursive, so split sizes kept in folders (`IQ3_S/model-IQ3_S-00001-of-00002.gguf`) are seen.
+	const entries = await getJson<ApiTreeEntry[]>(fetchFn, `${HUGGING_FACE_URL}/api/models/${repo}/tree/main?recursive=true`, signal);
 	const quants = new Map<string, HuggingFaceQuant>();
+	const splitQuants = new Set<string>();
 	for (const entry of Array.isArray(entries) ? entries : []) {
 		const file = entry.path ?? '';
-		if (entry.type !== 'file' || !/\.gguf$/i.test(file) || /mmproj/i.test(file) || /-\d{5}-of-\d{5}\.gguf$/i.test(file)) {
-			continue;
-		}
-		const quant = quantOf(file);
+		const kind = entry.type === 'file' ? classifyGguf(file) : undefined;
 		const bytes = entry.lfs?.size ?? entry.size ?? 0;
-		if (quant && bytes > 0 && !quants.has(quant)) {
-			quants.set(quant, { quant, file, sizeGB: bytes / 1e9, ollamaName: ollamaName(repo, quant) });
+		if (kind?.kind === 'split') {
+			splitQuants.add(kind.quant);
+		} else if (kind?.kind === 'single' && bytes > 0 && !quants.has(kind.quant)) {
+			quants.set(kind.quant, { quant: kind.quant, file, sizeGB: bytes / 1e9, ollamaName: ollamaName(repo, kind.quant) });
 		}
 	}
-	return [...quants.values()].sort((a, b) => a.sizeGB - b.sizeGB);
+	return {
+		quants: [...quants.values()].sort((a, b) => a.sizeGB - b.sizeGB),
+		splitQuants: [...splitQuants].filter(q => !quants.has(q)).sort(),
+	};
 }
 
 /** Preferred quantizations, best balance of quality, speed and memory first. */
@@ -178,6 +221,12 @@ export function suggestQuants(quants: readonly HuggingFaceQuant[], system: Syste
 		best.recommended = true;
 	}
 	return rows;
+}
+
+/** Why a repo can't be installed when it only has split files (English; the extension is the source). */
+export function splitOnlyMessage(repo: string, splitQuants: readonly string[]): string {
+	const sizes = splitQuants.length ? ` (${splitQuants.slice(0, 6).join(', ')}${splitQuants.length > 6 ? ', …' : ''})` : '';
+	return `${repo} only has sizes split into several files${sizes}, which Ollama can't download yet. Search for an upload of this model in one file.`;
 }
 
 /** `85.6k`, `1.2M` */

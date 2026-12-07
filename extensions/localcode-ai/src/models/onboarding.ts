@@ -45,13 +45,17 @@ export interface ISetApiKeyResult { kind: 'ok' | 'rejected' | 'unverified' }
 
 
 /** A Hugging Face repo with GGUF files, found by the onboarding's search. */
-export interface IHuggingFaceRepo { id: string; downloads: number; likes: number; uncensored: boolean; gated: boolean }
+/** `splitOnly`: every size is split into several files, which Ollama can't download. */
+export interface IHuggingFaceRepo { id: string; downloads: number; likes: number; uncensored: boolean; gated: boolean; splitOnly?: boolean }
 
 /** Result of searching Hugging Face (or looking up a pasted link). `message` is the extension's English text. */
 export type IHuggingFaceSearchResult = { kind: 'ok'; repos: IHuggingFaceRepo[] } | { kind: 'error'; message: string };
 
-/** A repo's quantizations as installable models (`name` is the Ollama name, `label` the quantization). */
-export type IHuggingFaceModelsResult = { kind: 'ok'; models: IOnboardingModel[] } | { kind: 'error'; message: string };
+/**
+ * A repo's quantizations as installable models (`name` is the Ollama name, `label` the quantization),
+ * or `splitOnly` with the sizes that exist only split into several files (Ollama can't download them).
+ */
+export type IHuggingFaceModelsResult = { kind: 'ok'; models: IOnboardingModel[] } | { kind: 'splitOnly'; splitQuants: string[] } | { kind: 'error'; message: string };
 
 /** The live state of a model download. */
 export interface IInstallStatus { state: 'idle' | 'downloading' | 'verifying' | 'done' | 'cancelled' | 'failed'; name?: string; fraction?: number; detail?: string; error?: string }

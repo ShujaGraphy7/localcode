@@ -241,6 +241,9 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			if (isObject(result) && result.kind === 'ok' && Array.isArray(result.models)) {
 				return result;
 			}
+			if (isObject(result) && result.kind === 'splitOnly' && Array.isArray(result.splitQuants)) {
+				return { kind: 'splitOnly', splitQuants: result.splitQuants.filter((q): q is string => typeof q === 'string') };
+			}
 			return { kind: 'error', message: errorMessageOf(result) };
 		} catch (error) {
 			return { kind: 'error', message: toErrorMessage(error) };

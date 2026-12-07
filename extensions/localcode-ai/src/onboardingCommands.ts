@@ -140,7 +140,7 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 		}
 		try {
 			const repos = await searchHuggingFace(query, fetch, AbortSignal.timeout(HUGGING_FACE_TIMEOUT));
-			return { kind: 'ok', repos: repos.map(r => ({ id: r.id, downloads: r.downloads, likes: r.likes, uncensored: r.uncensored, gated: r.gated })) };
+			return { kind: 'ok', repos: repos.map(r => ({ id: r.id, downloads: r.downloads, likes: r.likes, uncensored: r.uncensored, gated: r.gated, splitOnly: r.splitOnly })) };
 		} catch (e) {
 			log.warn(`Onboarding: Hugging Face search failed: ${errorMessage(e)}`);
 			return { kind: 'error', message: errorMessage(e) };
@@ -152,7 +152,10 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 			return { kind: 'error', message: 'Use a Hugging Face model like user/repo.' };
 		}
 		try {
-			const [quants, installed] = await Promise.all([listHuggingFaceQuants(repo, fetch, AbortSignal.timeout(HUGGING_FACE_TIMEOUT)), installedOllamaModels()]);
+			const [{ quants, splitQuants }, installed] = await Promise.all([listHuggingFaceQuants(repo, fetch, AbortSignal.timeout(HUGGING_FACE_TIMEOUT)), installedOllamaModels()]);
+			if (!quants.length && splitQuants.length) {
+				return { kind: 'splitOnly', splitQuants };
+			}
 			const lowerInstalled = installed.map(i => i.toLowerCase());
 			return {
 				kind: 'ok',

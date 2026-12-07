@@ -37,7 +37,9 @@ Run **LocalCode: Install Model from Hugging Face**, or choose **Search Hugging F
 Limits:
 
 - Only **GGUF** files can be installed, since Ollama runs GGUF. For a model published only as safetensors, search for a GGUF version of it (uploaders such as bartowski, unsloth, mlabonne and huihui-ai publish them for most popular models).
-- Models split into several files (`-00001-of-00003.gguf`) and gated repos (marked **Needs Access**) usually can't be downloaded by Ollama.
+- **Split files:** Ollama can't yet download models split into several files (`-00001-of-00003.gguf`, often one folder per size). Repos that only have split sizes are marked **Split Files Only**, listed last and can't be chosen; search for another upload of the same model, since many uploaders offer single-file sizes.
+- **Not models:** files such as vision add-ons (`mmproj`), speculative-decoding heads (`mtp-…`) and control vectors (`…refusal-direction…`) aren't offered as sizes.
+- **Gated repos** (marked **Needs Access**) usually can't be downloaded by Ollama.
 - Fine-tunes may not support tool calling. Agent mode then falls back to tools written as text, which works less reliably.
 
 ### Recommended free models

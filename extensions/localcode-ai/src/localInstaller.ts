@@ -11,7 +11,7 @@ import { ModelFit, SystemInfo, deleteOllamaModel, pullOllamaModel, suggestModels
 import { LocalModel } from './models/localModels';
 import { LocalModelService } from './modelService';
 import { IInstallOutcome, IInstallStatus } from './models/onboarding';
-import { HUGGING_FACE_URL, HuggingFaceRepo, UNCENSORED_NOTE, UNCENSORED_QUERY, formatCount, listHuggingFaceQuants, parseHuggingFaceReference, searchHuggingFace, suggestQuants } from './models/huggingFace';
+import { HUGGING_FACE_URL, HuggingFaceRepo, UNCENSORED_NOTE, UNCENSORED_QUERY, formatCount, listHuggingFaceQuants, parseHuggingFaceReference, searchHuggingFace, splitOnlyMessage, suggestQuants } from './models/huggingFace';
 
 /** globalState key, set once the "install a local model" offer was shown. */
 export const INSTALL_SUGGESTED_KEY = 'localcode.installSuggested';
@@ -252,9 +252,10 @@ export class LocalModelInstaller implements vscode.Disposable {
 				{ label: '$(code) Coding models', detail: 'Popular GGUF coding models.', query: 'coder', alwaysShow: true },
 			];
 			const repoItem = (repo: HuggingFaceRepo): RepoPickItem => ({
-				label: repo.id,
+				label: repo.splitOnly ? `$(circle-slash) ${repo.id}` : repo.id,
 				description: `$(cloud-download) ${formatCount(repo.downloads)}  $(heart) ${formatCount(repo.likes)}`,
 				detail: [
+					repo.splitOnly ? 'Split into several files: Ollama can\'t download it yet' : undefined,
 					repo.uncensored ? 'Uncensored' : undefined,
 					repo.gated ? 'Needs access approval on Hugging Face; Ollama may not be able to download it' : undefined,
 					repo.lastModified ? `Updated ${repo.lastModified.slice(0, 10)}` : undefined,
@@ -335,10 +336,10 @@ export class LocalModelInstaller implements vscode.Disposable {
 		pick.busy = true;
 		pick.matchOnDetail = true;
 		pick.show();
-		let quants;
+		let listed;
 		let installed: string[];
 		try {
-			[quants, installed] = await Promise.all([
+			[listed, installed] = await Promise.all([
 				listHuggingFaceQuants(repo.id, fetch, AbortSignal.timeout(SEARCH_TIMEOUT)),
 				installedOllamaModels(),
 			]);
@@ -348,10 +349,12 @@ export class LocalModelInstaller implements vscode.Disposable {
 			vscode.window.showErrorMessage(`Couldn't list the files of ${repo.id}: ${errorMessage(e)}`);
 			return;
 		}
+		const quants = listed.quants;
 		if (!quants.length) {
 			pick.dispose();
 			const open = 'Open on Hugging Face';
-			if (await vscode.window.showWarningMessage(`${repo.id} has no GGUF file Ollama can download.`, { detail: 'Ollama needs a single-file GGUF. Search for a "GGUF" version of this model instead.' }, open) === open) {
+			const message = listed.splitQuants.length ? splitOnlyMessage(repo.id, listed.splitQuants) : `${repo.id} has no GGUF model file Ollama can download.`;
+			if (await vscode.window.showWarningMessage(message, { detail: 'Ollama downloads models that come as one .gguf file. Search for another upload of this model; many uploaders offer single-file sizes.' }, open) === open) {
 				await vscode.env.openExternal(vscode.Uri.parse(`${HUGGING_FACE_URL}/${repo.id}`));
 			}
 			return;
