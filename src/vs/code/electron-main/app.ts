@@ -89,7 +89,6 @@ import { getPiiPathsFromEnvironment, getTelemetryLevel, getUserContentPathsFromE
 import { IUpdateService } from '../../platform/update/common/update.js';
 import { UpdateChannel } from '../../platform/update/common/updateIpc.js';
 import { NotAvailableUpdateDialog } from '../../platform/update/electron-main/notAvailableUpdateDialog.js';
-import { DarwinUpdateService } from '../../platform/update/electron-main/updateService.darwin.js';
 import { LinuxUpdateService } from '../../platform/update/electron-main/updateService.linux.js';
 import { SnapUpdateService } from '../../platform/update/electron-main/updateService.snap.js';
 import { Win32UpdateService } from '../../platform/update/electron-main/updateService.win32.js';
@@ -1252,7 +1251,8 @@ export class CodeApplication extends Disposable {
 				break;
 
 			case 'darwin':
-				services.set(IUpdateService, new SyncDescriptor(DarwinUpdateService));
+				// LocalCode: unsigned builds can't be installed by Squirrel.Mac; offer the download instead.
+				services.set(IUpdateService, new SyncDescriptor(LinuxUpdateService));
 				break;
 		}
 

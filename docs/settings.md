@@ -8,6 +8,7 @@ You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localco
 
 | Setting | Default | Description |
 |---|---|---|
+| `update.mode` | `default` | Checking for new LocalCode versions: `default` (automatically), `start` (only at startup), `manual` (only when you check) or `none`. On Windows updates install on restart; on macOS LocalCode offers the download |
 | `localcode.autoDetect` | `true` | Find local model servers on their default ports (Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, GPT4All) |
 | `localcode.endpoints` | `[]` | Extra servers: `{ "kind": "ollama" \| "openai-compatible", "baseUrl", "label?", "apiKey?" }` |
 | `localcode.refreshIntervalSeconds` | `30` | How often to look for new servers and models |

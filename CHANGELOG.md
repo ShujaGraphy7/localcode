@@ -2,6 +2,16 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## v0.2.0 — Automatic updates
+
+LocalCode now keeps itself up to date.
+
+- **Windows:** new versions download in the background and install when you restart LocalCode (**Restart to Update**).
+- **macOS:** LocalCode tells you when a new version is out and opens the download for your Mac; drag it to Applications as before. (Installing by itself on macOS needs a paid Apple certificate.)
+- **Choose how often** in LocalCode Settings → General → Updates (**Automatically**, **When LocalCode Starts**, **Only When I Check** or **Never**), or check right away with **Check Now**.
+
+Updating from v0.1.0: download v0.2.0 once by hand; from then on, updates come to you.
+
 ## v0.1.0 — First release: local AI editor with Mac and Windows installers
 
 The first downloadable LocalCode.

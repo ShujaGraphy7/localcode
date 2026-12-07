@@ -9,6 +9,10 @@ LocalCode is private by default.
 - **Telemetry** is off. LocalCode is built from Code - OSS, which sends no usage data, and LocalCode adds none.
 - **No account.** LocalCode has no sign-in and no GitHub Copilot integration.
 
+## Update checks
+
+LocalCode checks for new versions by downloading a small file from LocalCode's GitHub releases (when it starts and every few hours), and downloads an update from there when one is available. The request carries no code, prompts or account; GitHub sees your IP address, as with any download. Turn it off with **LocalCode Settings → General → Updates → Never** (`"update.mode": "none"`).
+
 ## Sent online — only when you turn it on
 
 Free online models are **off** until you choose to use them. When they are on:

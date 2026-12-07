@@ -254,5 +254,7 @@
 		"controlUrl": "",
 		"nlsBaseUrl": "",
 		"publisherUrl": ""
-	}
+	},
+	"quality": "release",
+	"updateUrl": "https://github.com/ShujaGraphy7/localcode/releases/latest/download"
 }

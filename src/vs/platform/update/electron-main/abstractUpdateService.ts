@@ -31,6 +31,10 @@ export interface IUpdateURLOptions {
 }
 
 export function createUpdateURL(baseUpdateUrl: string, platform: string, quality: string, commit: string, options?: IUpdateURLOptions): string {
+	// LocalCode: a static feed attached to each GitHub release, e.g. update-win32-x64-user.json.
+	if (baseUpdateUrl.includes('/releases/')) {
+		return `${baseUpdateUrl}/update-${platform}.json`;
+	}
 	const url = new URL(`${baseUpdateUrl}/api/update/${platform}/${quality}/${commit}`);
 
 	if (options?.background) {

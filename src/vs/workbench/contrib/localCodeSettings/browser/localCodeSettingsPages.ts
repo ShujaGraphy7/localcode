@@ -370,6 +370,13 @@ const LANGUAGES: readonly ISelectOption[] = [
 	...['English', 'Urdu', 'Hindi', 'Bengali', 'Arabic', 'Spanish', 'Portuguese', 'French', 'Indonesian', 'Turkish', 'Chinese'].map(language => ({ value: language, label: language })),
 ];
 
+const UPDATE_MODES: readonly ISelectOption[] = [
+	{ value: 'default', label: localize('lcs.updates.default', "Automatically") },
+	{ value: 'start', label: localize('lcs.updates.start', "When LocalCode Starts") },
+	{ value: 'manual', label: localize('lcs.updates.manual', "Only When I Check") },
+	{ value: 'none', label: localize('lcs.updates.none', "Never") },
+];
+
 /** The pages of the LocalCode Settings editor, in sidebar order. */
 export function settingsPages(): readonly ISettingsPage[] {
 	return [
@@ -398,6 +405,13 @@ export function settingsPages(): readonly ISettingsPage[] {
 					rows: [
 						{ kind: 'custom', label: localize('lcs.layout', "Window Layout"), keywords: 'agent editor chat maximize', render: renderWindowLayout },
 						{ kind: 'custom', label: localize('lcs.theme', "Color Theme"), keywords: 'dark light colors appearance', render: renderTheme },
+					],
+				},
+				{
+					title: localize('lcs.group.updates', "Updates"),
+					rows: [
+						{ kind: 'select', key: 'update.mode', label: localize('lcs.updates', "Check for Updates"), description: localize('lcs.updates.description', "New LocalCode versions: on Windows they download and install on restart; on macOS LocalCode offers the download"), keywords: 'update version upgrade new release', options: () => UPDATE_MODES },
+						{ kind: 'buttons', label: localize('lcs.updates.now', "Check Now"), description: localize('lcs.updates.now.description', "See if a newer version of LocalCode is available"), keywords: 'update version upgrade', buttons: () => [{ label: localize('lcs.updates.check', "Check"), run: context => context.runCommand('update.checkForUpdate') }] },
 					],
 				},
 				{

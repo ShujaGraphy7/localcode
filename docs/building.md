@@ -46,6 +46,8 @@ git tag -a v0.2.0 -m "LocalCode v0.2.0"
 git push github v0.2.0
 ```
 
+Each build also attaches `update-<platform>.json` (the build's commit, the version, the download URL and its SHA-256). Installed LocalCode reads it from `releases/latest/download/`, so a release must be a full release, not a pre-release, to reach users. `apply-localcode.py` points VS Code's update service at this feed (`updateUrl`, `quality: release`); macOS uses the download-only update service because installing updates needs an Apple Developer ID.
+
 The root `package.json` version stays at VS Code's version (extensions check compatibility against it).
 
 or from the **Actions** tab (**Release → Run workflow**, with the tag). Packaging runs `gulp vscode-<platform>-<arch>-min`; `apply-localcode.py` removes the Copilot Chat extension from it. The apps are signed ad hoc only (no Apple Developer ID or Windows certificate), so users see a first-start warning; `.github/release-notes.md` explains how to open the app.
