@@ -31,7 +31,18 @@ The first build downloads Electron and takes 10–20 minutes. Later starts are q
 
 ## Platforms
 
-LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for every platform are generated from the LocalCode artwork with `python3 scripts/localcode/make-icon.py --all` and copied into place by `apply-localcode.py`. Installers must be built on each platform (VS Code includes native modules), for example on a Windows PC or a CI runner. So far LocalCode has been developed and tested on macOS.
+LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for every platform are generated from the LocalCode artwork with `python3 scripts/localcode/make-icon.py --all` and copied into place by `apply-localcode.py`. Installers must be built on each platform (VS Code includes native modules), which the release workflow does on GitHub's runners (see [Releases](#releases-installers)). So far LocalCode has been developed and tested on macOS.
+
+## Releases (installers)
+
+`.github/workflows/release.yml` builds the macOS (Apple silicon and Intel) DMGs and the Windows setup and portable zip on GitHub's runners, then publishes them as a GitHub Release. Start it by pushing a tag:
+
+```sh
+git tag v0.1.0
+git push github v0.1.0
+```
+
+or from the **Actions** tab (**Release → Run workflow**, with the tag). Packaging runs `gulp vscode-<platform>-<arch>-min`; `apply-localcode.py` removes the Copilot Chat extension from it. The apps are signed ad hoc only (no Apple Developer ID or Windows certificate), so users see a first-start warning; `.github/release-notes.md` explains how to open the app.
 
 ## Project layout
 

@@ -20,6 +20,22 @@ The list is tailored to your computer:
 
 A model needs roughly 1.25× its download size in memory plus about 1 GB. Apple silicon Macs share memory with the GPU and run larger models well (up to about 70% of memory comfortably); other computers about 60%, and large models there run on the CPU, which is slower.
 
+### Models from Hugging Face
+
+Run **LocalCode: Install Model from Hugging Face**, or choose **Search Hugging Face…** in **Install Local Model** or in the setup guide's models step. Ollama downloads the model straight from Hugging Face.
+
+1. **Search** with any words (`qwen coder`, `llama 3.2 3b`), or paste a link such as `https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF` or just `user/repo`. Results are repos with GGUF files, most downloaded first.
+2. **Choose a size.** Each quantization (`Q4_K_M`, `Q5_K_M`, `Q8_0`…) shows its download size and whether it runs well on this computer, rated as above. ★ marks the best fit, usually `Q4_K_M`. Smaller sizes use less memory; larger ones answer a little better.
+3. The model installs as `hf.co/<user>/<repo>:<size>` and appears in the chat model picker like any other Ollama model.
+
+**Uncensored / abliterated models.** The **Uncensored / abliterated** shortcut searches for models whose refusal training was removed ("abliterated"), so they answer requests other models decline. They are marked **Uncensored** in the results. You are responsible for how you use them.
+
+Limits:
+
+- Only **GGUF** files can be installed, since Ollama runs GGUF. For a model published only as safetensors, search for a GGUF version of it (uploaders such as bartowski, unsloth, mlabonne and huihui-ai publish them for most popular models).
+- Models split into several files (`-00001-of-00003.gguf`) and gated repos (marked **Needs Access**) usually can't be downloaded by Ollama.
+- Fine-tunes may not support tool calling. Agent mode then falls back to tools written as text, which works less reliably.
+
 ### Recommended free models
 
 | Model | Size | Use | Good for |

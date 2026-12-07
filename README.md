@@ -48,6 +48,7 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Prompt refinement** | automatic | A local model rewrites your request into a clearer prompt before it is answered (same intent, nothing added). |
 | **Image generation** | ask the agent | "Generate an app icon and save it as assets/icon.png" — uses a free image model. |
 | **Model installer** | `LocalCode: Install Local Model` | Recommends free models for your computer and downloads them with a minimal progress indicator you can cancel. |
+| **Hugging Face models** | `LocalCode: Install Model from Hugging Face` | Search any GGUF model on Hugging Face (fine-tunes, uncensored/abliterated models) or paste a link, pick a size that fits your computer, and install it through Ollama. |
 | **Free provider manager** | `LocalCode: Manage Free AI Providers` | Shows every free online provider, opens the page to create a free key, and stores keys securely. |
 | **Learn mode** | `LocalCode: Toggle Learn Mode` or `/learn` | An AI tutor for students: hints, guiding questions and step-by-step error explanations instead of finished code, plus a list of concepts practiced. |
 | **Your language** | `localcode.explanationLanguage` | Explanations in Urdu, Hindi, Bengali, Arabic, Spanish and more, with code kept in English. |
@@ -56,6 +57,7 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Secret guard** | automatic | Removes API keys, passwords and `.env` values before anything is sent to an online model or shared computer. |
 | **Low-bandwidth mode** | `localcode.lowBandwidth.enabled` | Sends less data to online models and enforces an optional daily data limit. |
 | **Savings meter** | `LocalCode: Show Savings` | Shows how much LocalCode saved you compared with paid AI tools. |
+| **LocalCode Settings** | gear at the top right, or `Cmd/Ctrl+Shift+J` | Every LocalCode option on one page with a sidebar, like Cursor's settings: models, Auto, online providers and keys, agents, Tab, Learn mode, privacy, power, classroom sharing and usage. Also imports settings, keyboard shortcuts and extensions from VS Code, shows hidden "Don't ask again" warnings again, and switches between the Agent and Editor window layouts. |
 | **AI accounts** | `LocalCode: AI Accounts` | One click to Anthropic's official Claude Code and OpenAI's official Codex extensions (sign in with your own account), or add your own Anthropic and OpenAI API keys to use Claude and GPT in LocalCode's chat. |
 
 <p align="center">
@@ -65,17 +67,9 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 
 ## Quick start
 
-> LocalCode is an early preview: for now you build it from source (about 15 minutes). Ready-to-install downloads for macOS, Windows and Linux are planned.
-
-1. **Install Ollama** (free) from [ollama.com/download](https://ollama.com/download) and start it.
-2. **Build and run LocalCode** — see [Building from source](docs/building.md):
-   ```sh
-   git clone https://github.com/ShujaGraphy7/localcode.git
-   cd localcode
-   pnpm install --filter '!copilot-chat' --filter '!@vscode/chat-lib'
-   pnpm run compile
-   ./scripts/code.sh            # Windows: scripts\code.bat
-   ```
+1. **Download LocalCode** from the **[latest release](https://github.com/ShujaGraphy7/localcode/releases/latest)**: the `.dmg` for Mac (`arm64` for Apple silicon, `x64` for Intel) or the `-setup.exe` for Windows. No build or clone needed. LocalCode isn't signed with a paid certificate yet, so the first start shows a warning; the release page explains how to open it.
+2. **Install Ollama** (free) from [ollama.com/download](https://ollama.com/download) and start it.
+   Developers can also [build from source](docs/building.md); Linux users build from source for now.
 3. **Install a model from inside LocalCode:** open the Command Palette (`Cmd/Ctrl+Shift+P`) and run **LocalCode: Install Local Model**. Pick the ★ recommended chat model and Tab model for your computer.
 4. **Set up in one minute:** on first start choose **Set Up** to pick your explanation language, free online models, battery mode and Learn mode.
 5. **Press `Cmd/Ctrl+L`** and start coding with AI.

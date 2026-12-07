@@ -10,6 +10,10 @@ import * as path from 'path';
 import { ModelFit, SystemInfo, pullOllamaModel, suggestModels } from './models/modelCatalog';
 import { LocalModelService } from './modelService';
 import { IInstallOutcome, IInstallStatus } from './models/onboarding';
+import { HUGGING_FACE_URL, HuggingFaceRepo, UNCENSORED_NOTE, UNCENSORED_QUERY, formatCount, listHuggingFaceQuants, parseHuggingFaceReference, searchHuggingFace, suggestQuants } from './models/huggingFace';
+
+/** globalState key, set once the "install a local model" offer was shown. */
+export const INSTALL_SUGGESTED_KEY = 'localcode.installSuggested';
 
 const OLLAMA = 'http://127.0.0.1:11434';
 const OLLAMA_DOWNLOAD_URL = 'https://ollama.com/download';
@@ -86,6 +90,27 @@ interface ModelPickItem extends vscode.QuickPickItem {
 	readonly fit?: ModelFit;
 	readonly custom?: boolean;
 	readonly role?: 'chat' | 'tab';
+	/** Opens the Hugging Face search, with this text. */
+	readonly huggingFace?: string;
+}
+
+interface RepoPickItem extends vscode.QuickPickItem {
+	readonly repo?: HuggingFaceRepo;
+	/** Searches for this text instead of picking a repo. */
+	readonly query?: string;
+}
+
+/** How long to wait after typing before searching Hugging Face. */
+const SEARCH_DELAY = 350;
+const SEARCH_TIMEOUT = 15_000;
+
+function errorMessage(e: unknown): string {
+	return e instanceof Error ? e.message : String(e);
+}
+
+/** Whether `name` is installed. Ollama keeps the case of `hf.co/...` names, but compare loosely. */
+function isInstalled(installed: readonly string[], name: string): boolean {
+	return installed.some(i => i.toLowerCase() === name.toLowerCase());
 }
 
 /**
@@ -103,19 +128,27 @@ export class LocalModelInstaller implements vscode.Disposable {
 		this.statusItem.name = 'LocalCode Model Download';
 	}
 
+	/** Whether Ollama runs; if not, explains how to get it. */
+	private async ensureOllama(): Promise<boolean> {
+		if (await ollamaRunning()) {
+			return true;
+		}
+		const download = 'Download Ollama';
+		const retry = 'Retry';
+		const choice = await vscode.window.showWarningMessage(
+			'LocalCode installs local models with Ollama, which is not running.',
+			{ detail: 'Install Ollama (free) and start it, then try again. Models you install run entirely on this computer.' },
+			download, retry);
+		if (choice === download) {
+			await vscode.env.openExternal(vscode.Uri.parse(OLLAMA_DOWNLOAD_URL));
+		} else if (choice === retry) {
+			return this.ensureOllama();
+		}
+		return false;
+	}
+
 	async pickAndInstall(): Promise<void> {
-		if (!(await ollamaRunning())) {
-			const download = 'Download Ollama';
-			const retry = 'Retry';
-			const choice = await vscode.window.showWarningMessage(
-				'LocalCode installs local models with Ollama, which is not running.',
-				{ detail: 'Install Ollama (free) and start it, then try again. Models you install run entirely on this computer.' },
-				download, retry);
-			if (choice === download) {
-				await vscode.env.openExternal(vscode.Uri.parse(OLLAMA_DOWNLOAD_URL));
-			} else if (choice === retry) {
-				await this.pickAndInstall();
-			}
+		if (!(await this.ensureOllama())) {
 			return;
 		}
 		const system = systemInfo();
@@ -139,6 +172,8 @@ export class LocalModelInstaller implements vscode.Disposable {
 			...suggestions.filter(s => !usable(s.fit)).map(item),
 			{ label: '', kind: vscode.QuickPickItemKind.Separator },
 			{ label: '$(edit) Another Ollama model…', detail: 'Type any model name from ollama.com/library, e.g. llama3.1:8b', custom: true },
+			{ label: '$(search) Search Hugging Face…', detail: 'Any GGUF model on huggingface.co, including fine-tunes. Paste a link or user/repo, or search.', huggingFace: '' },
+			{ label: '$(unlock) Uncensored / abliterated models…', detail: 'Hugging Face models with their refusal training removed.', huggingFace: UNCENSORED_QUERY },
 		];
 		const picked = await vscode.window.showQuickPick(items, {
 			title: `Install a free local model — ${describeSystem(system)}`,
@@ -146,6 +181,10 @@ export class LocalModelInstaller implements vscode.Disposable {
 			matchOnDetail: true,
 		});
 		if (!picked) {
+			return;
+		}
+		if (picked.huggingFace !== undefined) {
+			await this.pickFromHuggingFace(picked.huggingFace, false);
 			return;
 		}
 		let name = picked.name;
@@ -171,6 +210,182 @@ export class LocalModelInstaller implements vscode.Disposable {
 			}
 		}
 		await this.install(name, picked.role);
+	}
+
+	/**
+	 * "Install from Hugging Face": search GGUF repos (or paste a link), choose a quantization that
+	 * suits this computer, and download it through Ollama as `hf.co/<user>/<repo>:<quant>`.
+	 */
+	async pickFromHuggingFace(query = '', checkOllama = true): Promise<void> {
+		if (checkOllama && !(await this.ensureOllama())) {
+			return;
+		}
+		const picked = await this.pickHuggingFaceRepo(query);
+		if (picked) {
+			await this.pickHuggingFaceQuant(picked.repo, picked.quant);
+		}
+	}
+
+	private pickHuggingFaceRepo(initialQuery: string): Promise<{ repo: HuggingFaceRepo; quant?: string } | undefined> {
+		return new Promise(resolve => {
+			const disposables: vscode.Disposable[] = [];
+			const pick = vscode.window.createQuickPick<RepoPickItem>();
+			disposables.push(pick);
+			pick.title = 'Install from Hugging Face';
+			pick.placeholder = 'Search GGUF models, or paste a Hugging Face link or user/repo';
+			pick.matchOnDescription = false;
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			let search: AbortController | undefined;
+			let done = false;
+			const shortcuts: RepoPickItem[] = [
+				{ label: '$(unlock) Uncensored / abliterated models', detail: UNCENSORED_NOTE, query: UNCENSORED_QUERY, alwaysShow: true },
+				{ label: '$(code) Coding models', detail: 'Popular GGUF coding models.', query: 'coder', alwaysShow: true },
+			];
+			const repoItem = (repo: HuggingFaceRepo): RepoPickItem => ({
+				label: repo.id,
+				description: `$(cloud-download) ${formatCount(repo.downloads)}  $(heart) ${formatCount(repo.likes)}`,
+				detail: [
+					repo.uncensored ? 'Uncensored' : undefined,
+					repo.gated ? 'Needs access approval on Hugging Face; Ollama may not be able to download it' : undefined,
+					repo.lastModified ? `Updated ${repo.lastModified.slice(0, 10)}` : undefined,
+				].filter(Boolean).join(' · '),
+				repo,
+				alwaysShow: true, // Hugging Face already filtered; the quick pick's own filter would hide matches
+			});
+			const run = (value: string) => {
+				if (timer) {
+					clearTimeout(timer);
+				}
+				search?.abort();
+				search = undefined;
+				if (!value.trim()) {
+					pick.busy = false;
+					pick.items = shortcuts;
+					return;
+				}
+				pick.busy = true;
+				timer = setTimeout(async () => {
+					const abort = new AbortController();
+					search = abort;
+					try {
+						const repos = await searchHuggingFace(value, fetch, AbortSignal.any([abort.signal, AbortSignal.timeout(SEARCH_TIMEOUT)]));
+						if (!abort.signal.aborted) {
+							pick.items = repos.length ? repos.map(repoItem) : [{ label: 'No GGUF models found', detail: 'Ollama runs GGUF files. Try other words, or look for a "GGUF" version of the model.', alwaysShow: true }];
+						}
+					} catch (e) {
+						if (!abort.signal.aborted) {
+							this.log.warn(`Hugging Face search failed: ${errorMessage(e)}`);
+							pick.items = [{ label: `$(error) Couldn't search Hugging Face`, detail: errorMessage(e), alwaysShow: true }];
+						}
+					} finally {
+						if (search === abort) {
+							pick.busy = false;
+						}
+					}
+				}, SEARCH_DELAY);
+			};
+			const finish = (result: { repo: HuggingFaceRepo; quant?: string } | undefined) => {
+				if (!done) {
+					done = true;
+					resolve(result);
+				}
+				pick.hide();
+			};
+			disposables.push(
+				pick.onDidChangeValue(run),
+				pick.onDidAccept(() => {
+					const item = pick.selectedItems[0];
+					if (item?.query !== undefined) {
+						pick.value = item.query;
+						run(item.query);
+					} else if (item?.repo) {
+						finish({ repo: item.repo, quant: parseHuggingFaceReference(pick.value)?.quant });
+					}
+				}),
+				pick.onDidHide(() => {
+					if (timer) {
+						clearTimeout(timer);
+					}
+					search?.abort();
+					finish(undefined);
+					vscode.Disposable.from(...disposables).dispose();
+				}),
+			);
+			pick.value = initialQuery;
+			run(initialQuery);
+			pick.show();
+		});
+	}
+
+	private async pickHuggingFaceQuant(repo: HuggingFaceRepo, preferredQuant: string | undefined): Promise<void> {
+		const system = systemInfo();
+		const pick = vscode.window.createQuickPick<ModelPickItem>();
+		pick.title = `${repo.id} — choose a size (${describeSystem(system)})`;
+		pick.placeholder = 'Smaller quantizations use less memory; larger ones answer a little better. ★ suits this computer best.';
+		pick.busy = true;
+		pick.matchOnDetail = true;
+		pick.show();
+		let quants;
+		let installed: string[];
+		try {
+			[quants, installed] = await Promise.all([
+				listHuggingFaceQuants(repo.id, fetch, AbortSignal.timeout(SEARCH_TIMEOUT)),
+				installedOllamaModels(),
+			]);
+		} catch (e) {
+			pick.dispose();
+			this.log.warn(`Listing ${repo.id} failed: ${errorMessage(e)}`);
+			vscode.window.showErrorMessage(`Couldn't list the files of ${repo.id}: ${errorMessage(e)}`);
+			return;
+		}
+		if (!quants.length) {
+			pick.dispose();
+			const open = 'Open on Hugging Face';
+			if (await vscode.window.showWarningMessage(`${repo.id} has no GGUF file Ollama can download.`, { detail: 'Ollama needs a single-file GGUF. Search for a "GGUF" version of this model instead.' }, open) === open) {
+				await vscode.env.openExternal(vscode.Uri.parse(`${HUGGING_FACE_URL}/${repo.id}`));
+			}
+			return;
+		}
+		const usable = (fit: ModelFit) => fit === 'fits' || fit === 'tight';
+		const items = suggestQuants(quants, system).map((q): ModelPickItem => {
+			const done = isInstalled(installed, q.ollamaName);
+			return {
+				label: `${done ? '$(check)' : q.recommended ? '$(star-full)' : usable(q.fit) ? '$(cloud-download)' : '$(circle-slash)'} ${q.quant}`,
+				description: `${q.sizeGB.toFixed(1)} GB${done ? ' · installed' : q.recommended ? ' · recommended' : ''}`,
+				detail: `${FIT_TEXT[q.fit]}.${repo.uncensored ? ` ${UNCENSORED_NOTE}` : ''}`,
+				name: q.ollamaName,
+				fit: q.fit,
+				role: 'chat',
+			};
+		});
+		pick.items = items;
+		const preferred = items.find(i => preferredQuant && i.name?.endsWith(`:${preferredQuant}`)) ?? items.find(i => i.label.includes('$(star-full)'));
+		if (preferred) {
+			pick.activeItems = [preferred];
+		}
+		pick.busy = false;
+		const listeners: vscode.Disposable[] = [];
+		const picked = await new Promise<ModelPickItem | undefined>(resolve => {
+			listeners.push(
+				pick.onDidAccept(() => resolve(pick.selectedItems[0])),
+				pick.onDidHide(() => resolve(undefined)),
+			);
+		});
+		vscode.Disposable.from(...listeners, pick).dispose();
+		if (!picked?.name) {
+			return;
+		}
+		if (isInstalled(installed, picked.name)) {
+			vscode.window.showInformationMessage(`${picked.name} is already installed.`);
+			return;
+		}
+		if (picked.fit === 'too-large' || picked.fit === 'no-disk') {
+			const anyway = 'Install Anyway';
+			if (await vscode.window.showWarningMessage(`${picked.name}: ${FIT_TEXT[picked.fit]}.`, { modal: true, detail: 'It may not run, or may slow down the whole computer.' }, anyway) !== anyway) {
+				return;
+			}
+		}
+		await this.install(picked.name, 'chat');
 	}
 
 	/** The live state of the current (or last) download. */
@@ -330,14 +545,14 @@ export class LocalModelInstaller implements vscode.Disposable {
 
 	/** On startup with no local models: offer to install one that suits this computer. */
 	async suggestIfNoModels(context: vscode.ExtensionContext): Promise<void> {
-		if (!vscode.workspace.getConfiguration('localcode').get<boolean>('localModels.suggestOnStartup', true) || context.globalState.get('localcode.installSuggested')) {
+		if (!vscode.workspace.getConfiguration('localcode').get<boolean>('localModels.suggestOnStartup', true) || context.globalState.get(INSTALL_SUGGESTED_KEY)) {
 			return;
 		}
 		await this.service.whenReady();
 		if (this.service.models.length) {
 			return;
 		}
-		await context.globalState.update('localcode.installSuggested', true);
+		await context.globalState.update(INSTALL_SUGGESTED_KEY, true);
 		const install = 'Choose a Model…';
 		if (await vscode.window.showInformationMessage('No local models found. Install a free model that suits this computer, so LocalCode also works offline?', install) === install) {
 			await this.pickAndInstall();

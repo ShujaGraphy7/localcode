@@ -76,6 +76,8 @@ With free online models on, ask the agent for images: *"Generate a 512x512 app i
 
 **LocalCode: Install Local Model** lists free models that suit your computer, based on memory, free disk and chip, with the best one per role marked ★. Downloads go through Ollama, show in the status bar, and can be cancelled. A cancel is verified: LocalCode confirms the download stopped and the model was not installed. See [Models](models.md).
 
+**LocalCode: Install Model from Hugging Face** (also in the installer list and the setup guide) searches Hugging Face for GGUF models, most downloaded first, or looks up a pasted link or `user/repo`. Choose a repo, then a size (quantization): each shows its download size and whether it runs well here, with the best fit marked ★. An **Uncensored / abliterated** shortcut finds models with their refusal training removed. See [Models from Hugging Face](models.md#models-from-hugging-face).
+
 ## Free provider manager
 
 **LocalCode: Manage Free AI Providers** turns free online models on or off, shows each provider and its limits, opens the page to create a free key, and stores keys in your system keychain after checking them. See [Models](models.md).
@@ -114,9 +116,31 @@ Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached,
 
 **LocalCode: Show Savings** shows how many AI requests you've made, how many ran on your own computer, on shared computers or offline, and an estimate of the money saved compared with paid AI tools. There are two comparisons: the same tokens at typical paid API prices ($3 per million input and $15 per million output tokens), and a typical $20 a month AI editor plan; the headline figure is the larger of the two. **Copy to Share** copies a short summary. The numbers are estimates, stay on your computer, and can be turned off with `localcode.savings.enabled`.
 
+## LocalCode Settings
+
+Click the gear at the top right of the window, press `Cmd/Ctrl+Shift+J` or run **LocalCode: Open LocalCode Settings**. A sidebar lists the pages, and the search box at the top finds any option (`Cmd/Ctrl+F`). Changes are saved right away.
+
+| Page | What's on it |
+|---|---|
+| **General** | AI accounts (Claude Code, Codex, API keys), the setup guide, Editor Settings, Keyboard Shortcuts, **Import Settings from VS Code**, **Reset "Don't Ask Again" Dialogs**, the **Window Layout** (Agent or Editor), the color theme, the explanation language and answer details |
+| **VS Code Settings** ↗ | Opens the full VS Code settings editor |
+| **Usage** | Requests, where they ran, tokens, online data used today and the estimated money saved; the savings meter switch |
+| **Models** | Local models found on this computer (and which one Tab uses), Install Model, Refresh, models from shared computers, server detection, other servers, context length, and your own paid API keys |
+| **Auto** | Which models Auto may choose from, and switching the Auto mode |
+| **Online Models** | The free online models switch, every free provider with its status, Get Free Key, Paste Key, Remove and an on/off switch, refreshing the lists, the image model |
+| **Agents** | Maximum agent steps, prompt refinement on/off, its model and time limit |
+| **Tab** | Tab autocomplete on/off, the Tab model, the delay after typing and the longest suggestion |
+| **Learn Mode** | Learn mode, allowing full solutions, learning progress |
+| **Privacy & Network** | Secret guard, low-bandwidth mode, the daily data limit |
+| **Power** | Battery and heat mode |
+| **Classroom** | Start or stop sharing (with the join code shown), join or leave a shared computer, computers sharing on this network, the sharing port, requests answered at once and discovery |
+| **Docs** ↗ | Opens this documentation |
+
+**Import Settings from VS Code** looks for VS Code on this computer and offers its settings (only those you have not set in LocalCode), keyboard shortcuts and extensions. Extensions are installed from Open VSX when they are available there; GitHub Copilot is skipped. **Reset "Don't Ask Again" Dialogs** lists the confirmations and warnings you hid (deleting files, Git sync and force push, terminal paste, extension recommendations, the local model offer, and more) and shows the ones you choose again. The **Agent** layout puts the chat in front and hides the files; **Editor** shows files and code with the chat beside them.
+
 ## Setup guide
 
-On first start, LocalCode opens a setup guide over the window: explanation language, theme (with live preview), free online models, installing a recommended model with the download shown in the guide, battery and low-bandwidth mode, Learn mode, classroom sharing and a short shortcuts tour. Open it again with **LocalCode: Set Up LocalCode** or from the Welcome page. Choices are saved as you make them, and every one can be changed later in Settings.
+On first start, LocalCode opens a setup guide over the window: explanation language, theme (with live preview), free online models, installing a recommended model (or any GGUF model from Hugging Face) with the download shown in the guide, battery and low-bandwidth mode, Learn mode, classroom sharing and a short shortcuts tour. Open it again with **LocalCode: Set Up LocalCode** or from the Welcome page. Choices are saved as you make them, and every one can be changed later in Settings.
 
 ## AI accounts
 

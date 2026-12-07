@@ -7,7 +7,8 @@ import * as vscode from 'vscode';
 import { AiAccounts } from './aiAccounts';
 import { LocalModelInstaller, installedOllamaModels, ollamaRunning, systemInfo } from './localInstaller';
 import { LocalModelService } from './modelService';
-import { IConnectExtensionResult, IInstallOutcome, IInstallStatus, IJoinResult, IOnboardingState, ISetApiKeyResult, ISettingsPatch, IStartSharingResult, ONBOARDING_SETTING_KEYS, buildOnboardingState, normalizeApiKey, parseApiKeyProvider, parseConnectExtensionKind, parseJoinTarget, validateSettingsPatch } from './models/onboarding';
+import { IConnectExtensionResult, IHuggingFaceModelsResult, IHuggingFaceSearchResult, IInstallOutcome, IInstallStatus, IJoinResult, IOnboardingState, ISetApiKeyResult, ISettingsPatch, IStartSharingResult, ONBOARDING_SETTING_KEYS, buildOnboardingState, normalizeApiKey, parseApiKeyProvider, parseConnectExtensionKind, parseJoinTarget, validateSettingsPatch } from './models/onboarding';
+import { listHuggingFaceQuants, searchHuggingFace, suggestQuants } from './models/huggingFace';
 import { OnlineModelService } from './onlineModels';
 import { SharedModelService } from './sharedModels';
 import { ShareHost } from './shareHost';
@@ -25,6 +26,11 @@ export interface OnboardingDeps {
 }
 
 const MODEL_NAME = /^[a-z0-9][\w.\-/]*(:[\w.\-]+)?$/i;
+const HUGGING_FACE_TIMEOUT = 15_000;
+
+function errorMessage(e: unknown): string {
+	return e instanceof Error ? e.message : String(e);
+}
 
 function config(): vscode.WorkspaceConfiguration {
 	return vscode.workspace.getConfiguration('localcode');
@@ -128,6 +134,45 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 		}
 	};
 
+	const searchHuggingFaceModels = async (query: unknown): Promise<IHuggingFaceSearchResult> => {
+		if (typeof query !== 'string' || !query.trim() || query.length > 300) {
+			return { kind: 'error', message: 'Enter words to search for, or a Hugging Face link.' };
+		}
+		try {
+			const repos = await searchHuggingFace(query, fetch, AbortSignal.timeout(HUGGING_FACE_TIMEOUT));
+			return { kind: 'ok', repos: repos.map(r => ({ id: r.id, downloads: r.downloads, likes: r.likes, uncensored: r.uncensored, gated: r.gated })) };
+		} catch (e) {
+			log.warn(`Onboarding: Hugging Face search failed: ${errorMessage(e)}`);
+			return { kind: 'error', message: errorMessage(e) };
+		}
+	};
+
+	const huggingFaceModels = async (repo: unknown): Promise<IHuggingFaceModelsResult> => {
+		if (typeof repo !== 'string') {
+			return { kind: 'error', message: 'Use a Hugging Face model like user/repo.' };
+		}
+		try {
+			const [quants, installed] = await Promise.all([listHuggingFaceQuants(repo, fetch, AbortSignal.timeout(HUGGING_FACE_TIMEOUT)), installedOllamaModels()]);
+			const lowerInstalled = installed.map(i => i.toLowerCase());
+			return {
+				kind: 'ok',
+				models: suggestQuants(quants, systemInfo()).map(q => ({
+					name: q.ollamaName,
+					label: q.quant,
+					role: 'chat',
+					sizeGB: Math.round(q.sizeGB * 10) / 10,
+					note: '',
+					fit: q.fit,
+					installed: lowerInstalled.includes(q.ollamaName.toLowerCase()),
+					recommended: q.recommended,
+				})),
+			};
+		} catch (e) {
+			log.warn(`Onboarding: listing ${repo} failed: ${errorMessage(e)}`);
+			return { kind: 'error', message: errorMessage(e) };
+		}
+	};
+
 	const didClose = (result?: { completed?: boolean; installedModel?: boolean }): void => {
 		const downloading = (['downloading', 'verifying'] as IInstallStatus['state'][]).includes(installer.status().state);
 		if (result?.installedModel || downloading || suggestedInstall || !config().get<boolean>('localModels.suggestOnStartup', true)) {
@@ -149,6 +194,8 @@ export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposa
 		vscode.commands.registerCommand('localcode.onboarding.joinShared', joinShared),
 		vscode.commands.registerCommand('localcode.onboarding.connectExtension', connectExtension),
 		vscode.commands.registerCommand('localcode.onboarding.setApiKey', setApiKey),
+		vscode.commands.registerCommand('localcode.onboarding.searchHuggingFace', searchHuggingFaceModels),
+		vscode.commands.registerCommand('localcode.onboarding.huggingFaceModels', huggingFaceModels),
 		vscode.commands.registerCommand('localcode.onboarding.didClose', didClose),
 	);
 }

@@ -1,6 +1,8 @@
 # Settings and commands
 
-Open settings with `Cmd/Ctrl+,` and search for `localcode`.
+The easiest way to change LocalCode's options is **LocalCode Settings**: click the gear at the top right of the window or press `Cmd/Ctrl+Shift+J`. It has a page for each area (General, Usage, Models, Auto, Online Models, Agents, Tab, Learn Mode, Privacy & Network, Power, Classroom) and a search box. See [LocalCode Settings](features.md#localcode-settings).
+
+You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localcode`.
 
 ## Settings
 
@@ -43,8 +45,10 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 
 | Command | What it does |
 |---|---|
+| **LocalCode: Open LocalCode Settings** | Every LocalCode option on one page (also the gear at the top right, `Cmd/Ctrl+Shift+J`) |
 | **LocalCode: Set Up LocalCode** | Open the setup guide: language, theme, models, battery, low bandwidth, Learn mode, sharing |
 | **LocalCode: Install Local Model** | Recommend and install free local models for this computer |
+| **LocalCode: Install Model from Hugging Face** | Search Hugging Face for GGUF models (including uncensored/abliterated ones) or paste a link, and install one through Ollama |
 | **LocalCode: Manage Free AI Providers** | Turn online models or single providers on or off, get and paste free keys |
 | **LocalCode: Enable Free Online Models** / **Turn Off Free Online Models** | Switch online models on or off |
 | **LocalCode: Refresh Online Models** | Fetch the latest free model lists now |
@@ -66,6 +70,7 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 
 | Shortcut (macOS / Windows, Linux) | Action |
 |---|---|
+| `Cmd+Shift+J` / `Ctrl+Shift+J` | Open LocalCode Settings |
 | `Cmd+L` / `Ctrl+L` | Open chat |
 | `Cmd+I` / `Ctrl+I` (outside the editor) | Open chat in Agent mode |
 | `Cmd+K` / `Ctrl+K` (in the editor) | Inline edit |

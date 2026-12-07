@@ -1,0 +1,494 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* LocalCode Settings editor: sidebar of pages, cards of rows. */
+
+.lcs-editor {
+	display: flex;
+	box-sizing: border-box;
+	background: var(--vscode-editor-background);
+	color: var(--vscode-editor-foreground);
+	font-size: var(--vscode-fontSize-body1);
+	overflow: hidden;
+}
+
+/* ---- Sidebar ---- */
+
+.lcs-sidebar {
+	flex: 0 0 240px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size120);
+	padding: var(--vscode-spacing-size280) var(--vscode-spacing-size160);
+	box-sizing: border-box;
+	overflow-y: auto;
+}
+
+.lcs-search {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+
+.lcs-search-icon {
+	position: absolute;
+	left: var(--vscode-spacing-size80);
+	display: flex;
+	color: var(--vscode-descriptionForeground);
+	pointer-events: none;
+}
+
+.lcs-search-input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: var(--vscode-spacing-size60) var(--vscode-spacing-size80) var(--vscode-spacing-size60) var(--vscode-spacing-size280);
+	background: var(--vscode-input-background);
+	color: var(--vscode-input-foreground);
+	border: var(--vscode-strokeThickness) solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+	border-radius: var(--vscode-cornerRadius-medium);
+	font: inherit;
+	outline: none;
+}
+
+.lcs-search-input:focus {
+	border-color: var(--vscode-focusBorder);
+}
+
+.lcs-nav {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size20);
+}
+
+.lcs-nav-item {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+	width: 100%;
+	padding: var(--vscode-spacing-size60) var(--vscode-spacing-size80);
+	border: none;
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: transparent;
+	color: var(--vscode-foreground);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.lcs-nav-item:hover {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.lcs-nav-item.selected {
+	background: var(--vscode-list-inactiveSelectionBackground);
+	color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground));
+}
+
+.lcs-nav-item:focus-visible {
+	outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder);
+	outline-offset: -1px;
+}
+
+.lcs-nav-icon,
+.lcs-nav-external {
+	display: flex;
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-nav-external {
+	margin-left: calc(-1 * var(--vscode-spacing-size40));
+}
+
+.lcs-nav-separator {
+	height: var(--vscode-strokeThickness);
+	margin: var(--vscode-spacing-size80) 0;
+	background: var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
+}
+
+/* ---- Content ---- */
+
+.lcs-content {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	outline: none;
+}
+
+.lcs-content-inner {
+	max-width: 820px;
+	margin: 0 auto;
+	padding: var(--vscode-spacing-size280) var(--vscode-spacing-size320) var(--vscode-spacing-size400);
+}
+
+.lcs-page-title {
+	margin: 0 0 var(--vscode-spacing-size200);
+	font-size: var(--vscode-fontSize-heading2);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+.lcs-group {
+	margin-bottom: var(--vscode-spacing-size280);
+}
+
+.lcs-group-title {
+	margin: 0 0 var(--vscode-spacing-size80) var(--vscode-spacing-size40);
+	font-size: var(--vscode-fontSize-body1);
+	font-weight: var(--vscode-fontWeight-regular);
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-group-description {
+	margin: 0 0 var(--vscode-spacing-size120) var(--vscode-spacing-size40);
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-card {
+	background: var(--vscode-editorWidget-background);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+	outline: var(--vscode-strokeThickness) solid var(--vscode-contrastBorder, transparent);
+	border-radius: var(--vscode-cornerRadius-large);
+	padding: 0 var(--vscode-spacing-size200);
+}
+
+.lcs-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--vscode-spacing-size200);
+	min-height: 40px;
+	padding: var(--vscode-spacing-size160) 0;
+}
+
+.lcs-row + .lcs-row,
+.lcs-row + .lcs-usage-headline,
+.lcs-meters + .lcs-row {
+	border-top: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-editorWidget-border, transparent));
+}
+
+.lcs-row-text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size20);
+	min-width: 0;
+}
+
+.lcs-row-label {
+	font-weight: var(--vscode-fontWeight-regular);
+	overflow-wrap: anywhere;
+}
+
+.lcs-row-description {
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+	overflow-wrap: anywhere;
+}
+
+.lcs-row-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--vscode-spacing-size80);
+	flex-shrink: 0;
+	max-width: 60%;
+}
+
+.lcs-note {
+	color: var(--vscode-descriptionForeground);
+	font-size: var(--vscode-fontSize-body2);
+}
+
+.lcs-empty {
+	color: var(--vscode-descriptionForeground);
+}
+
+/* ---- Controls ---- */
+
+.lcs-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size40);
+	padding: var(--vscode-spacing-size40) var(--vscode-spacing-size120);
+	border-radius: var(--vscode-cornerRadius-medium);
+	font: inherit;
+	font-size: var(--vscode-fontSize-body2);
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.lcs-btn-secondary {
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+	border: var(--vscode-strokeThickness) solid var(--vscode-button-border, var(--vscode-contrastBorder, transparent));
+}
+
+.lcs-btn-secondary:hover {
+	background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.lcs-btn-primary {
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+	border: var(--vscode-strokeThickness) solid var(--vscode-button-border, transparent);
+}
+
+.lcs-btn-primary:hover {
+	background: var(--vscode-button-hoverBackground);
+}
+
+.lcs-btn:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.lcs-btn:focus-visible,
+.lcs-switch:focus-visible,
+.lcs-select:focus-visible,
+.lcs-input:focus,
+.lcs-layout-choice:focus-visible {
+	outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder);
+	outline-offset: 1px;
+}
+
+.lcs-btn-icon {
+	display: flex;
+}
+
+.lcs-switch {
+	position: relative;
+	width: 34px;
+	height: 20px;
+	flex-shrink: 0;
+	padding: 0;
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-circle);
+	background: var(--vscode-input-background);
+	cursor: pointer;
+}
+
+.lcs-switch-thumb {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 14px;
+	height: 14px;
+	border-radius: var(--vscode-cornerRadius-circle);
+	background: var(--vscode-descriptionForeground);
+	transition: transform 0.15s ease;
+}
+
+.lcs-switch[aria-checked="true"] {
+	background: var(--vscode-button-background);
+	border-color: var(--vscode-button-background);
+}
+
+.lcs-switch[aria-checked="true"] .lcs-switch-thumb {
+	transform: translateX(14px);
+	background: var(--vscode-button-foreground);
+}
+
+.monaco-reduce-motion .lcs-switch-thumb {
+	transition: none;
+}
+
+.lcs-select,
+.lcs-input {
+	box-sizing: border-box;
+	padding: var(--vscode-spacing-size40) var(--vscode-spacing-size80);
+	background: var(--vscode-input-background);
+	color: var(--vscode-input-foreground);
+	border: var(--vscode-strokeThickness) solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+	border-radius: var(--vscode-cornerRadius-medium);
+	font: inherit;
+	font-size: var(--vscode-fontSize-body2);
+}
+
+.lcs-select {
+	max-width: 280px;
+}
+
+.lcs-input-number {
+	width: 110px;
+}
+
+.lcs-input-text {
+	width: 260px;
+}
+
+.lcs-badge {
+	padding: var(--vscode-spacing-size20) var(--vscode-spacing-size80);
+	border-radius: var(--vscode-cornerRadius-circle);
+	font-size: var(--vscode-fontSize-label2);
+	white-space: nowrap;
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-badge-ok {
+	color: var(--vscode-testing-iconPassed);
+}
+
+.lcs-badge-warn {
+	color: var(--vscode-editorWarning-foreground);
+}
+
+.lcs-join-code {
+	font-family: var(--monaco-monospace-font);
+	font-size: var(--vscode-fontSize-heading3);
+	font-weight: var(--vscode-fontWeight-semiBold);
+	letter-spacing: 0.15em;
+	padding: var(--vscode-spacing-size40) var(--vscode-spacing-size120);
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: var(--vscode-textCodeBlock-background);
+}
+
+/* ---- Window layout picker ---- */
+
+.lcs-layout-picker {
+	display: flex;
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+	border-radius: var(--vscode-cornerRadius-large);
+	overflow: hidden;
+}
+
+.lcs-layout-choice {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--vscode-spacing-size60);
+	padding: var(--vscode-spacing-size120) var(--vscode-spacing-size200);
+	border: none;
+	background: transparent;
+	color: var(--vscode-descriptionForeground);
+	font: inherit;
+	font-size: var(--vscode-fontSize-body2);
+	cursor: pointer;
+}
+
+.lcs-layout-choice + .lcs-layout-choice {
+	border-left: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+}
+
+.lcs-layout-choice:hover {
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+.lcs-layout-choice.selected {
+	background: var(--vscode-list-inactiveSelectionBackground);
+	color: var(--vscode-foreground);
+}
+
+.lcs-layout-preview {
+	display: flex;
+	gap: 2px;
+	width: 64px;
+	height: 40px;
+	padding: var(--vscode-spacing-size40);
+	box-sizing: border-box;
+	border-radius: var(--vscode-cornerRadius-small);
+	background: var(--vscode-editor-background);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+}
+
+.lcs-layout-preview > div {
+	border-radius: var(--vscode-cornerRadius-xSmall);
+	background: var(--vscode-descriptionForeground);
+	opacity: 0.35;
+}
+
+.lcs-layout-side {
+	flex: 0 0 12px;
+}
+
+.lcs-layout-main {
+	flex: 1 1 auto;
+}
+
+.lcs-layout-chat {
+	flex: 0 0 16px;
+	background: var(--vscode-button-background) !important;
+	opacity: 0.8 !important;
+}
+
+.lcs-layout-preview.agent .lcs-layout-side,
+.lcs-layout-preview.agent .lcs-layout-main {
+	display: none;
+}
+
+.lcs-layout-preview.agent .lcs-layout-chat {
+	flex: 1 1 auto;
+}
+
+/* ---- Usage ---- */
+
+.lcs-usage-headline {
+	display: flex;
+	align-items: baseline;
+	gap: var(--vscode-spacing-size120);
+	padding: var(--vscode-spacing-size200) 0 var(--vscode-spacing-size120);
+}
+
+.lcs-usage-saved {
+	font-size: var(--vscode-fontSize-heading1);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+.lcs-usage-caption {
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-stats {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: var(--vscode-spacing-size120);
+	padding-bottom: var(--vscode-spacing-size160);
+}
+
+.lcs-stat {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size20);
+}
+
+.lcs-stat-value {
+	font-size: var(--vscode-fontSize-heading3);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+.lcs-stat-label {
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-meters {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size80);
+	padding-bottom: var(--vscode-spacing-size160);
+}
+
+.lcs-meter-text {
+	display: flex;
+	justify-content: space-between;
+	font-size: var(--vscode-fontSize-body2);
+	margin-bottom: var(--vscode-spacing-size20);
+}
+
+.lcs-meter-value {
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcs-meter-track {
+	height: 6px;
+	border-radius: var(--vscode-cornerRadius-circle);
+	background: var(--vscode-input-background);
+	overflow: hidden;
+}
+
+.lcs-meter-fill {
+	height: 100%;
+	border-radius: var(--vscode-cornerRadius-circle);
+	background: var(--vscode-progressBar-background);
+}

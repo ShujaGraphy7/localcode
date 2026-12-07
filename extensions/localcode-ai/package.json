@@ -36,7 +36,12 @@
 		"onCommand:localcode.onboarding.joinShared",
 		"onCommand:localcode.onboarding.didClose",
 		"onCommand:localcode.onboarding.connectExtension",
-		"onCommand:localcode.onboarding.setApiKey"
+		"onCommand:localcode.onboarding.setApiKey",
+		"onCommand:localcode.onboarding.searchHuggingFace",
+		"onCommand:localcode.onboarding.huggingFaceModels",
+		"onCommand:localcode.settings.getInfo",
+		"onCommand:localcode.settings.providerAction",
+		"onCommand:localcode.settings.showInstallOffer"
 	],
 	"capabilities": {
 		"virtualWorkspaces": true,
@@ -626,6 +631,11 @@
 			{
 				"command": "localcode.installModel",
 				"title": "%command.installModel%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.installFromHuggingFace",
+				"title": "%command.installFromHuggingFace%",
 				"category": "LocalCode"
 			},
 			{

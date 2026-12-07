@@ -101,6 +101,12 @@ export class LocalCodeOnboardingModal extends Disposable {
 		apiKeyBusy: undefined,
 		apiKeyMessages: {},
 		apiKeyDrafts: { anthropic: '', openai: '' },
+		huggingFaceQuery: '',
+		huggingFaceBusy: undefined,
+		huggingFaceRepos: undefined,
+		huggingFaceRepo: undefined,
+		huggingFaceModels: undefined,
+		huggingFaceMessage: undefined,
 	};
 
 	constructor(
@@ -370,6 +376,7 @@ export class LocalCodeOnboardingModal extends Disposable {
 						state: { ...state, installedModels: [...state.installedModels, model.name], models: state.models.map(m => m.name === model.name ? { ...m, installed: true } : m) },
 					};
 				}
+				this.session.huggingFaceModels = this.session.huggingFaceModels?.map(m => m.name === model.name ? { ...m, installed: true } : m);
 				text = localize('lco.install.done', "{0} is installed. It's in the model picker below the chat input.", model.name);
 				break;
 			case 'cancelled':

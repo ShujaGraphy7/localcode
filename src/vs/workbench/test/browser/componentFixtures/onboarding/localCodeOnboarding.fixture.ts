@@ -8,7 +8,7 @@ import { mock } from '../../../../../base/test/common/mock.js';
 import { ILayoutService } from '../../../../../platform/layout/browser/layoutService.js';
 import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
 import { LocalCodeOnboardingModal } from '../../../../contrib/localCodeOnboarding/browser/localCodeOnboardingModal.js';
-import { DEFAULT_ONBOARDING_SETTINGS, IConnectExtensionResult, IInstallOutcome, IInstallStatus, IJoinResult, ILocalCodeOnboardingBackend, IOnboardingState, ISetApiKeyOutcome, ISettingsPatch, IStartSharingResult } from '../../../../contrib/localCodeOnboarding/common/localCodeOnboarding.js';
+import { DEFAULT_ONBOARDING_SETTINGS, IConnectExtensionResult, IHuggingFaceModelsResult, IHuggingFaceSearchResult, IInstallOutcome, IInstallStatus, IJoinResult, ILocalCodeOnboardingBackend, IOnboardingState, ISetApiKeyOutcome, ISettingsPatch, IStartSharingResult } from '../../../../contrib/localCodeOnboarding/common/localCodeOnboarding.js';
 import { ComponentFixtureContext, createEditorServices, defineComponentFixture, defineThemedFixtureGroup } from '../fixtureUtils.js';
 
 const state: IOnboardingState = {
@@ -40,6 +40,8 @@ class FixtureBackend implements ILocalCodeOnboardingBackend {
 	async joinShared(): Promise<IJoinResult> { return { kind: 'wrongCode' }; }
 	async connectExtension(): Promise<IConnectExtensionResult> { return { ok: true }; }
 	async setApiKey(): Promise<ISetApiKeyOutcome> { return { kind: 'ok' }; }
+	async searchHuggingFace(): Promise<IHuggingFaceSearchResult> { return { kind: 'ok', repos: [] }; }
+	async huggingFaceModels(): Promise<IHuggingFaceModelsResult> { return { kind: 'ok', models: [] }; }
 	async didClose(): Promise<void> { }
 }
 

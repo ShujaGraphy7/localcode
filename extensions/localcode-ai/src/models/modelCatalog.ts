@@ -51,7 +51,7 @@ export type ModelFit = 'fits' | 'tight' | 'too-large' | 'no-disk';
  * GPU) a model fits comfortably within about 70% of memory and tightly up to 80%; elsewhere 60% and
  * 70%, since large models then run on the CPU and other apps compete for memory.
  */
-export function fitModel(model: CatalogModel, system: SystemInfo): ModelFit {
+export function fitModel(model: Pick<CatalogModel, 'sizeGB'>, system: SystemInfo): ModelFit {
 	if (system.freeDiskGB !== undefined && system.freeDiskGB < model.sizeGB + 2) {
 		return 'no-disk';
 	}

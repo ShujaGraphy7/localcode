@@ -26,6 +26,7 @@ import { chooseAutoModels, switchAutoMode } from './autoModels';
 import { retryWithModel } from './chatActions';
 import { AiAccounts } from './aiAccounts';
 import { registerOnboardingCommands } from './onboardingCommands';
+import { registerSettingsCommands } from './settingsCommands';
 
 export function activate(context: vscode.ExtensionContext): void {
 	const log = vscode.window.createOutputChannel('LocalCode', { log: true });
@@ -66,7 +67,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		connectivity.onDidChange(isOnline => isOnline && online.refresh(false)),
 		installer,
 		registerOnboardingCommands({ context, service, online, installer, shared, shareHost, accounts, log }),
+		registerSettingsCommands({ context, service, online, shared, shareHost, accounts, stats }),
 		vscode.commands.registerCommand('localcode.installModel', () => installer.pickAndInstall()),
+		vscode.commands.registerCommand('localcode.installFromHuggingFace', (query?: unknown) => installer.pickFromHuggingFace(typeof query === 'string' ? query : '')),
 		vscode.commands.registerCommand('localcode.cancelInstall', () => installer.cancel()),
 		vscode.commands.registerCommand('localcode.cancelInstallWithConfirmation', () => installer.cancelWithConfirmation()),
 		vscode.commands.registerCommand('localcode.useForTab', (name: string) => vscode.workspace.getConfiguration('localcode').update('autocomplete.model', name, vscode.ConfigurationTarget.Global)),

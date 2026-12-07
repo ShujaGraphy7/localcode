@@ -3,20 +3,25 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { $, append } from '../../../../../base/browser/dom.js';
+import { $, EventType, addDisposableListener, append } from '../../../../../base/browser/dom.js';
+import { StandardKeyboardEvent } from '../../../../../base/browser/keyboardEvent.js';
 import { renderIcon } from '../../../../../base/browser/ui/iconLabel/iconLabels.js';
 import { RunOnceScheduler } from '../../../../../base/common/async.js';
 import { Codicon } from '../../../../../base/common/codicons.js';
+import { KeyCode } from '../../../../../base/common/keyCodes.js';
 import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { localize } from '../../../../../nls.js';
-import { IInstallStatus, IOnboardingModel, OnboardingFit } from '../../common/localCodeOnboarding.js';
+import { IHuggingFaceRepo, IInstallStatus, IOnboardingModel, OnboardingFit } from '../../common/localCodeOnboarding.js';
 import { ILocalCodeOnboardingStep, IOnboardingStepContext, LocalCodeOnboardingStepId } from './stepContext.js';
-import { renderBackendState, renderButton, renderLink, renderMessage, renderSection, renderSwitch, setButtonBusy } from './stepWidgets.js';
+import { renderBackendState, renderBusy, renderButton, renderLink, renderMessage, renderSection, renderSwitch, setButtonBusy, withDetail } from './stepWidgets.js';
 
 /** How often a running download is polled. */
 export const INSTALL_POLL_INTERVAL = 500;
 
 const OLLAMA_DOWNLOAD_URL = 'https://ollama.com/download';
+
+/** Search text of the "Uncensored / Abliterated" shortcut (same as the extension's). */
+const UNCENSORED_QUERY = 'abliterated';
 
 function fitBadge(fit: OnboardingFit): { icon: ThemeIcon; label: string } {
 	switch (fit) {
@@ -81,6 +86,8 @@ export const modelsStep: ILocalCodeOnboardingStep = {
 			append(list, $('.lco-hint')).textContent = localize('lco.models.none', "No suggestions for this computer yet.");
 		}
 
+		renderHuggingFace(container, context, running || !state.ollamaRunning);
+
 		if (running && session.install) {
 			renderProgress(container, context, session.install);
 		}
@@ -88,12 +95,154 @@ export const modelsStep: ILocalCodeOnboardingStep = {
 	},
 };
 
+/** `85.6k`, `1.2M` */
+function formatCount(n: number): string {
+	return n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
+}
+
+/** Search Hugging Face (or paste a link), choose a repo, then install one of its sizes. */
+function renderHuggingFace(container: HTMLElement, context: IOnboardingStepContext, installDisabled: boolean): void {
+	const session = context.session;
+	renderSection(container, localize('lco.hf.title', "Models from Hugging Face"),
+		localize('lco.hf.hint', "Search any GGUF model on huggingface.co, or paste a link. Includes fine-tunes and uncensored (abliterated) models."));
+
+	const search = async (query: string) => {
+		if (session.huggingFaceBusy) {
+			return;
+		}
+		query = query.trim();
+		if (!query) {
+			session.huggingFaceMessage = { text: localize('lco.hf.empty', "Enter words to search for, or paste a Hugging Face link."), error: true };
+			context.alert(session.huggingFaceMessage.text);
+			context.rerender();
+			return;
+		}
+		session.huggingFaceQuery = query;
+		session.huggingFaceBusy = 'search';
+		session.huggingFaceMessage = undefined;
+		session.huggingFaceRepo = undefined;
+		session.huggingFaceModels = undefined;
+		context.rerender();
+		const result = await context.backend.searchHuggingFace(query);
+		session.huggingFaceBusy = undefined;
+		if (result.kind === 'ok') {
+			session.huggingFaceRepos = result.repos;
+			session.huggingFaceMessage = result.repos.length
+				? undefined
+				: { text: localize('lco.hf.none', "No GGUF models found. Try other words, or look for a GGUF version of the model."), error: false };
+			context.alert(session.huggingFaceMessage?.text ?? localize('lco.hf.found', "{0} models found", result.repos.length));
+		} else {
+			session.huggingFaceRepos = undefined;
+			session.huggingFaceMessage = { text: withDetail(localize('lco.hf.searchFailed', "Couldn't search Hugging Face."), result.message), error: true };
+			context.alert(session.huggingFaceMessage.text);
+		}
+		context.rerenderStep();
+	};
+
+	const choose = async (repo: IHuggingFaceRepo) => {
+		if (session.huggingFaceBusy) {
+			return;
+		}
+		session.huggingFaceBusy = 'models';
+		session.huggingFaceRepo = repo;
+		session.huggingFaceModels = undefined;
+		session.huggingFaceMessage = undefined;
+		context.rerender();
+		const result = await context.backend.huggingFaceModels(repo.id);
+		session.huggingFaceBusy = undefined;
+		if (result.kind === 'ok' && result.models.length) {
+			session.huggingFaceModels = result.models;
+			context.alert(localize('lco.hf.sizes', "{0}: {1} sizes", repo.id, result.models.length));
+		} else {
+			session.huggingFaceRepo = undefined;
+			session.huggingFaceMessage = result.kind === 'ok'
+				? { text: localize('lco.hf.noGguf', "{0} has no GGUF file Ollama can download. Look for a GGUF version of it.", repo.id), error: true }
+				: { text: withDetail(localize('lco.hf.listFailed', "Couldn't list the files of {0}.", repo.id), result.message), error: true };
+			context.alert(session.huggingFaceMessage.text);
+		}
+		context.rerenderStep();
+	};
+
+	const form = append(container, $('.lco-hf-form'));
+	const input = context.registerFocusable(append(form, $<HTMLInputElement>('input.lco-input.lco-hf-input')));
+	input.type = 'search';
+	input.spellcheck = false;
+	input.value = session.huggingFaceQuery;
+	input.placeholder = localize('lco.hf.placeholder', "e.g. qwen coder, or huggingface.co/user/model-GGUF");
+	input.setAttribute('aria-label', localize('lco.hf.inputAria', "Search Hugging Face models"));
+	context.store.add(addDisposableListener(input, EventType.INPUT, () => { session.huggingFaceQuery = input.value; }));
+	context.store.add(addDisposableListener(input, EventType.KEY_DOWN, e => {
+		if (new StandardKeyboardEvent(e).keyCode === KeyCode.Enter) {
+			e.preventDefault();
+			void search(input.value);
+		}
+	}));
+	const searchButton = renderButton(form, context, localize('lco.hf.search', "Search"), 'secondary', () => void search(input.value));
+	const uncensored = renderButton(form, context, localize('lco.hf.uncensored', "Uncensored / Abliterated"), 'secondary', () => {
+		input.value = UNCENSORED_QUERY;
+		void search(UNCENSORED_QUERY);
+	});
+	setButtonBusy(searchButton, !!session.huggingFaceBusy);
+	setButtonBusy(uncensored, !!session.huggingFaceBusy);
+
+	if (session.huggingFaceBusy) {
+		renderBusy(container, session.huggingFaceBusy === 'search'
+			? localize('lco.hf.searching', "Searching Hugging Face…")
+			: localize('lco.hf.loadingSizes', "Loading the sizes of {0}…", session.huggingFaceRepo?.id ?? ''));
+	}
+	renderMessage(container, session.huggingFaceMessage);
+
+	const repo = session.huggingFaceRepo;
+	if (repo && session.huggingFaceModels) {
+		const header = append(container, $('.lco-hf-header'));
+		renderButton(header, context, localize('lco.hf.back', "Back to Results"), 'secondary', () => {
+			session.huggingFaceRepo = undefined;
+			session.huggingFaceModels = undefined;
+			context.rerender();
+		});
+		append(header, $('span.lco-model-name')).textContent = repo.id;
+		append(container, $('.lco-hint')).textContent = localize('lco.hf.sizeHint', "Smaller sizes use less memory; larger ones answer a little better.");
+		if (repo.uncensored) {
+			append(container, $('.lco-hint.lco-hf-warning')).textContent = localize('lco.hf.uncensoredNote', "Uncensored and abliterated models have their refusal training removed, so they answer requests other models decline. You are responsible for how you use them.");
+		}
+		const list = append(container, $('.lco-model-list'));
+		list.setAttribute('role', 'list');
+		for (const model of session.huggingFaceModels) {
+			renderModel(list, context, model, installDisabled);
+		}
+	} else if (session.huggingFaceRepos?.length && session.huggingFaceBusy !== 'search') {
+		const list = append(container, $('.lco-model-list'));
+		list.setAttribute('role', 'list');
+		for (const result of session.huggingFaceRepos) {
+			renderRepo(list, context, result, () => void choose(result));
+		}
+	}
+}
+
+function renderRepo(list: HTMLElement, context: IOnboardingStepContext, repo: IHuggingFaceRepo, onChoose: () => void): void {
+	const row = append(list, $('.lco-model'));
+	row.setAttribute('role', 'listitem');
+	const info = append(row, $('.lco-model-info'));
+	const nameRow = append(info, $('.lco-model-name-row'));
+	append(nameRow, $('span.lco-model-name.lco-hf-repo')).textContent = repo.id;
+	if (repo.uncensored) {
+		append(nameRow, $('span.lco-tag')).textContent = localize('lco.hf.uncensoredTag', "Uncensored");
+	}
+	if (repo.gated) {
+		append(nameRow, $('span.lco-tag')).textContent = localize('lco.hf.gatedTag', "Needs Access");
+	}
+	append(info, $('.lco-model-meta')).textContent = localize('lco.hf.stats', "{0} downloads · {1} likes", formatCount(repo.downloads), formatCount(repo.likes));
+	const button = renderButton(row, context, localize('lco.hf.choose', "Choose Size"), 'secondary', onChoose);
+	button.setAttribute('aria-label', localize('lco.hf.chooseAria', "Choose a size of {0}", repo.id));
+	setButtonBusy(button, !!context.session.huggingFaceBusy);
+}
+
 function renderModel(list: HTMLElement, context: IOnboardingStepContext, model: IOnboardingModel, installDisabled: boolean): void {
 	const row = append(list, $('.lco-model'));
 	row.setAttribute('role', 'listitem');
 	const info = append(row, $('.lco-model-info'));
 	const nameRow = append(info, $('.lco-model-name-row'));
-	append(nameRow, $('span.lco-model-name')).textContent = model.name;
+	append(nameRow, $('span.lco-model-name')).textContent = model.label ?? model.name;
 	append(nameRow, $('span.lco-tag')).textContent = model.role === 'chat'
 		? localize('lco.model.chat', "Chat")
 		: localize('lco.model.tab', "Tab Autocomplete");

@@ -10,8 +10,8 @@
 /** Whether a model runs well on this computer. */
 export type OnboardingFit = 'fits' | 'tight' | 'too-large' | 'no-disk';
 
-/** A free local model the onboarding offers to install. */
-export interface IOnboardingModel { name: string; role: 'chat' | 'tab'; sizeGB: number; note: string; fit: OnboardingFit; installed: boolean; recommended: boolean }
+/** A local model the onboarding offers to install. `label`, when set, is shown instead of `name`. */
+export interface IOnboardingModel { name: string; role: 'chat' | 'tab'; sizeGB: number; note: string; fit: OnboardingFit; installed: boolean; recommended: boolean; label?: string }
 
 /** Everything the extension-backed onboarding steps show. */
 export interface IOnboardingState {
@@ -58,6 +58,15 @@ export interface IOnboardingSettings { explanationLanguage: string; onlineEnable
 
 /** A computer on the network that shares its models. */
 export interface IOnboardingNearbyHost { id: string; name: string; address: string; port: number; models: number; busy: number; max: number }
+
+/** A Hugging Face repo with GGUF files, found by the onboarding's search. */
+export interface IHuggingFaceRepo { id: string; downloads: number; likes: number; uncensored: boolean; gated: boolean }
+
+/** Result of searching Hugging Face (or looking up a pasted link). `message` is the extension's English text. */
+export type IHuggingFaceSearchResult = { kind: 'ok'; repos: IHuggingFaceRepo[] } | { kind: 'error'; message: string };
+
+/** A repo's quantizations as installable models (`name` is the Ollama name, `label` the quantization). */
+export type IHuggingFaceModelsResult = { kind: 'ok'; models: IOnboardingModel[] } | { kind: 'error'; message: string };
 
 /** The live state of a model download. */
 export interface IInstallStatus { state: 'idle' | 'downloading' | 'verifying' | 'done' | 'cancelled' | 'failed'; name?: string; fraction?: number; detail?: string; error?: string }
@@ -106,6 +115,8 @@ export const enum LocalCodeOnboardingCommands {
 	DidClose = 'localcode.onboarding.didClose',
 	ConnectExtension = 'localcode.onboarding.connectExtension',
 	SetApiKey = 'localcode.onboarding.setApiKey',
+	SearchHuggingFace = 'localcode.onboarding.searchHuggingFace',
+	HuggingFaceModels = 'localcode.onboarding.huggingFaceModels',
 }
 
 /** APPLICATION storage key, set when the onboarding first opens. */
@@ -148,5 +159,9 @@ export interface ILocalCodeOnboardingBackend {
 	connectExtension(kind: IConnectExtensionKind): Promise<IConnectExtensionResult>;
 	/** Saves (and checks) a paid API key. The key is never logged. */
 	setApiKey(provider: IApiKeyProvider, key: string): Promise<ISetApiKeyOutcome>;
+	/** Searches Hugging Face for GGUF models, or looks up a pasted link or `user/repo`. */
+	searchHuggingFace(query: string): Promise<IHuggingFaceSearchResult>;
+	/** The quantizations of a Hugging Face repo that Ollama can install, with their fit. */
+	huggingFaceModels(repo: string): Promise<IHuggingFaceModelsResult>;
 	didClose(args: IDidCloseOnboardingArgs): Promise<void>;
 }

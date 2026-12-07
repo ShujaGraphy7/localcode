@@ -702,6 +702,24 @@
 	border-top: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
 }
 
+/* Hugging Face */
+.lco-hf-form,
+.lco-hf-header {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lco-model-name.lco-hf-repo,
+.lco-hf-header .lco-model-name {
+	overflow-wrap: anywhere;
+}
+
+.lco-hf-warning {
+	color: var(--vscode-editorWarning-foreground);
+}
+
 /* Sharing */
 .lco-join-code-row {
 	display: flex;

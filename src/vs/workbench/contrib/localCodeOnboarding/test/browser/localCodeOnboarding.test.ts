@@ -18,7 +18,7 @@ import { IWorkbenchThemeService } from '../../../../services/themes/common/workb
 import { workbenchInstantiationService } from '../../../../test/browser/workbenchTestServices.js';
 import { LocalCodeOnboardingModal } from '../../browser/localCodeOnboardingModal.js';
 import { LocalCodeOnboardingService } from '../../browser/localCodeOnboardingService.js';
-import { DEFAULT_ONBOARDING_SETTINGS, IApiKeyProvider, IConnectExtensionKind, IConnectExtensionResult, IDidCloseOnboardingArgs, IInstallOutcome, IInstallStatus, IJoinResult, IJoinTarget, ILocalCodeOnboardingBackend, IOnboardingState, ISetApiKeyOutcome, ISettingsPatch, IStartSharingResult, LOCAL_CODE_ONBOARDING_SHOWN_KEY } from '../../common/localCodeOnboarding.js';
+import { DEFAULT_ONBOARDING_SETTINGS, IApiKeyProvider, IConnectExtensionKind, IConnectExtensionResult, IDidCloseOnboardingArgs, IHuggingFaceModelsResult, IHuggingFaceSearchResult, IInstallOutcome, IInstallStatus, IJoinResult, IJoinTarget, ILocalCodeOnboardingBackend, IOnboardingState, ISetApiKeyOutcome, ISettingsPatch, IStartSharingResult, LOCAL_CODE_ONBOARDING_SHOWN_KEY } from '../../common/localCodeOnboarding.js';
 
 function createState(overrides: Partial<IOnboardingState> = {}): IOnboardingState {
 	return {
@@ -75,6 +75,19 @@ class FakeBackend implements ILocalCodeOnboardingBackend {
 			this.state.accounts = { ...this.state.accounts, [provider === 'anthropic' ? 'anthropicKey' : 'openaiKey']: true };
 		}
 		return this.setApiKeyResult;
+	}
+	async searchHuggingFace(query: string): Promise<IHuggingFaceSearchResult> {
+		this.calls.push({ searchHuggingFace: query });
+		return { kind: 'ok', repos: [{ id: 'bartowski/Coder-7B-abliterated-GGUF', downloads: 85600, likes: 130, uncensored: true, gated: false }] };
+	}
+	async huggingFaceModels(repo: string): Promise<IHuggingFaceModelsResult> {
+		this.calls.push({ huggingFaceModels: repo });
+		return {
+			kind: 'ok', models: [
+				{ name: `hf.co/${repo}:Q4_K_M`, label: 'Q4_K_M', role: 'chat', sizeGB: 4.7, note: '', fit: 'fits', installed: false, recommended: true },
+				{ name: `hf.co/${repo}:Q8_0`, label: 'Q8_0', role: 'chat', sizeGB: 8.1, note: '', fit: 'tight', installed: false, recommended: false },
+			]
+		};
 	}
 	async didClose(args: IDidCloseOnboardingArgs): Promise<void> { this.calls.push({ didClose: args }); }
 }
@@ -243,6 +256,35 @@ suite('LocalCode onboarding', () => {
 		modal.close(false);
 		assert.deepStrictEqual(result, { polls: 3, value: '60' });
 	}));
+
+	test('Hugging Face: the uncensored shortcut searches, Choose Size lists sizes and Install downloads one', async () => {
+		const { container, backend, open } = setup();
+		const modal = open();
+		await goTo(container, 2);
+		const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('.lco-hf-form .lco-btn')];
+		buttons()[1].click();
+		await timeout(0);
+		const repos = [...container.querySelectorAll('.lco-hf-repo')].map(e => e.textContent);
+		[...container.querySelectorAll<HTMLButtonElement>('.lco-model .lco-btn')].find(b => b.textContent === 'Choose Size')!.click();
+		await timeout(0);
+		const sizes = [...container.querySelectorAll('.lco-hf-header ~ .lco-model-list .lco-model-name')].map(e => e.textContent);
+		const warning = !!query(container, '.lco-hf-warning');
+		query<HTMLButtonElement>(container, '.lco-hf-header ~ .lco-model-list .lco-btn-primary')!.click();
+		await timeout(0);
+		const input = query<HTMLInputElement>(container, '.lco-hf-input')!.value;
+		modal.close(false);
+		assert.deepStrictEqual({ repos, sizes, warning, input, calls: backend.calls.slice(0, 3) }, {
+			repos: ['bartowski/Coder-7B-abliterated-GGUF'],
+			sizes: ['Q4_K_M', 'Q8_0'],
+			warning: true,
+			input: 'abliterated',
+			calls: [
+				{ searchHuggingFace: 'abliterated' },
+				{ huggingFaceModels: 'bartowski/Coder-7B-abliterated-GGUF' },
+				{ installModel: 'hf.co/bartowski/Coder-7B-abliterated-GGUF:Q4_K_M' },
+			],
+		});
+	});
 
 	test('a choice the extension does not save is reverted with an error', async () => {
 		const { container, backend, open } = setup();

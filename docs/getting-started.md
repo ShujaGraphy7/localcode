@@ -14,9 +14,24 @@ This guide takes you from nothing to your first AI-assisted edit. LocalCode is f
 
 LocalCode also works with LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, GPT4All or any OpenAI-compatible server. It finds them automatically when they run on their usual ports.
 
-## 3. Build and run LocalCode
+## 3. Download and install LocalCode
 
-LocalCode is an early preview, so for now you build it from source. Follow [Building from source](building.md); in short:
+Download the installer for your computer from the **[latest release](https://github.com/ShujaGraphy7/localcode/releases/latest)**:
+
+| Computer | File |
+|---|---|
+| Mac with Apple silicon (M1, M2, M3, M4…) | `LocalCode-…-mac-arm64.dmg` |
+| Mac with an Intel chip | `LocalCode-…-mac-x64.dmg` |
+| Windows PC | `LocalCode-…-windows-x64-setup.exe`, or the `.zip` to run without installing |
+
+LocalCode isn't signed with a paid Apple or Microsoft certificate yet, so the first start shows a warning:
+
+- **macOS:** drag LocalCode from the `.dmg` to **Applications** and open it. When macOS says it can't verify the app, go to **System Settings → Privacy & Security** and click **Open Anyway**. If it says the app "is damaged", run `xattr -cr /Applications/LocalCode.app` in Terminal once.
+- **Windows:** if SmartScreen shows "Windows protected your PC", click **More info → Run anyway**.
+
+### Or build from source
+
+On Linux, or to change LocalCode itself, build it from source. Follow [Building from source](building.md); in short:
 
 ```sh
 git clone https://github.com/ShujaGraphy7/localcode.git
@@ -51,6 +66,7 @@ Open the Command Palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` on Windows and 
 - **★** marks the best model for your computer in each group: one for **Chat and Agent**, one for **Tab autocomplete**. Install both.
 - Each model says whether it **runs well**, **fits but may be slow**, or is **too large**.
 - **Another Ollama model…** installs any model from [ollama.com/library](https://ollama.com/library).
+- **Search Hugging Face…** installs any GGUF model from [huggingface.co](https://huggingface.co), and **Uncensored / abliterated models…** jumps straight to those. See [Models from Hugging Face](models.md#models-from-hugging-face).
 
 The download shows as a small entry in the status bar. Hover it for details and a **Cancel** link; it disappears when the download finishes.
 
@@ -84,6 +100,7 @@ Tip: type `/` in chat for quick commands such as `/explain`, `/fix` and `/tests`
 ## Next steps
 
 - [Features](features.md) — everything LocalCode can do
+- [LocalCode Settings](features.md#localcode-settings) — every option on one page: the gear at the top right, or `Cmd/Ctrl+Shift+J`
 - [Models](models.md) — free online providers, keys and how Auto chooses
 - [Privacy](privacy.md) — what leaves your computer, and when
 - [Learn mode](learn-mode.md) — the AI tutor for students

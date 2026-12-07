@@ -12,8 +12,8 @@ import { CatalogModel, LOCAL_MODEL_CATALOG, SystemInfo, suggestModels } from './
 /** Whether a model runs well on this computer. */
 export type OnboardingFit = 'fits' | 'tight' | 'too-large' | 'no-disk';
 
-/** A free local model the onboarding offers to install. */
-export interface IOnboardingModel { name: string; role: 'chat' | 'tab'; sizeGB: number; note: string; fit: OnboardingFit; installed: boolean; recommended: boolean }
+/** A local model the onboarding offers to install. `label`, when set, is shown instead of `name`. */
+export interface IOnboardingModel { name: string; role: 'chat' | 'tab'; sizeGB: number; note: string; fit: OnboardingFit; installed: boolean; recommended: boolean; label?: string }
 
 /** Everything the extension-backed onboarding steps show. */
 export interface IOnboardingState {
@@ -43,6 +43,15 @@ export type IApiKeyProvider = 'anthropic' | 'openai';
 /** Result of saving an API key: checked with the provider (`ok`), refused, or saved but not checkable now. */
 export interface ISetApiKeyResult { kind: 'ok' | 'rejected' | 'unverified' }
 
+
+/** A Hugging Face repo with GGUF files, found by the onboarding's search. */
+export interface IHuggingFaceRepo { id: string; downloads: number; likes: number; uncensored: boolean; gated: boolean }
+
+/** Result of searching Hugging Face (or looking up a pasted link). `message` is the extension's English text. */
+export type IHuggingFaceSearchResult = { kind: 'ok'; repos: IHuggingFaceRepo[] } | { kind: 'error'; message: string };
+
+/** A repo's quantizations as installable models (`name` is the Ollama name, `label` the quantization). */
+export type IHuggingFaceModelsResult = { kind: 'ok'; models: IOnboardingModel[] } | { kind: 'error'; message: string };
 
 /** The live state of a model download. */
 export interface IInstallStatus { state: 'idle' | 'downloading' | 'verifying' | 'done' | 'cancelled' | 'failed'; name?: string; fraction?: number; detail?: string; error?: string }

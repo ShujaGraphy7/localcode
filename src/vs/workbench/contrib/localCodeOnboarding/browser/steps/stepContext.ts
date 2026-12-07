@@ -8,7 +8,7 @@ import { IClipboardService } from '../../../../../platform/clipboard/common/clip
 import { IKeybindingService } from '../../../../../platform/keybinding/common/keybinding.js';
 import { IOpenerService } from '../../../../../platform/opener/common/opener.js';
 import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
-import { IApiKeyProvider, IConnectExtensionKind, IInstallStatus, ILocalCodeOnboardingBackend, IOnboardingModel, IOnboardingSettings, IOnboardingState, ISettingsPatch } from '../../common/localCodeOnboarding.js';
+import { IApiKeyProvider, IConnectExtensionKind, IHuggingFaceRepo, IInstallStatus, ILocalCodeOnboardingBackend, IOnboardingModel, IOnboardingSettings, IOnboardingState, ISettingsPatch } from '../../common/localCodeOnboarding.js';
 
 /** Steps of the LocalCode onboarding, in order. */
 export const enum LocalCodeOnboardingStepId {
@@ -66,6 +66,18 @@ export interface IOnboardingSession {
 	apiKeyMessages: { [K in IApiKeyProvider]?: { readonly text: string; readonly error: boolean } };
 	/** Keys typed but not saved yet, so a re-render keeps them. Cleared when saving starts. */
 	apiKeyDrafts: { [K in IApiKeyProvider]: string };
+	/** Hugging Face search text, kept across re-renders. */
+	huggingFaceQuery: string;
+	/** The Hugging Face call in flight (its buttons are `aria-disabled`). */
+	huggingFaceBusy: 'search' | 'models' | undefined;
+	/** Results of the last search. */
+	huggingFaceRepos: IHuggingFaceRepo[] | undefined;
+	/** The repo whose sizes are shown (or loading). */
+	huggingFaceRepo: IHuggingFaceRepo | undefined;
+	/** The sizes (quantizations) of {@link huggingFaceRepo}, as installable models. */
+	huggingFaceModels: IOnboardingModel[] | undefined;
+	/** Result or error of the last Hugging Face call. */
+	huggingFaceMessage: { readonly text: string; readonly error: boolean } | undefined;
 }
 
 /** Services the steps use, owned by the modal. */

@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { ONLINE_PROVIDERS, OnlineProviderSpec } from './models/online';
 import { OnlineModelService } from './onlineModels';
+import { SettingsProviderAction } from './models/settingsInfo';
 
 const GET_KEY: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('link-external'), tooltip: 'Get a free key (opens the website)' };
 const GET_PAID_KEY: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('link-external'), tooltip: vscode.l10n.t('Get an API key (opens the website)') };
@@ -15,6 +16,68 @@ const REMOVE_KEY: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('tr
 interface ProviderItem extends vscode.QuickPickItem {
 	readonly spec?: OnlineProviderSpec;
 	readonly toggle?: boolean;
+}
+
+/**
+ * Asks for a provider key, checks it with the provider and saves it. Turns the provider on, and
+ * the free online models too when it is a free provider.
+ */
+export async function pasteProviderKey(online: OnlineModelService, spec: OnlineProviderSpec): Promise<void> {
+	const key = (await vscode.window.showInputBox({
+		title: `${spec.label} API key`,
+		prompt: spec.paid && spec.keyUrl
+			? vscode.l10n.t('Create an API key at {0}, then paste it here. Requests are billed to your {1} account.', spec.keyUrl, spec.label)
+			: spec.keyUrl ? `Create a free key at ${spec.keyUrl}, then paste it here.` : 'Paste the key.',
+		password: true,
+		ignoreFocusOut: true,
+		validateInput: v => v.trim() && /\s/.test(v.trim()) ? 'A key has no spaces.' : undefined,
+	}))?.trim();
+	if (!key) {
+		return;
+	}
+	const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Checking the ${spec.label} key…` }, () => online.checkKey(spec, key));
+	if (result === 'rejected') {
+		const retry = 'Try Again';
+		if (await vscode.window.showErrorMessage(`${spec.label} rejected this key. Check that you copied all of it.`, retry) === retry) {
+			await pasteProviderKey(online, spec);
+		}
+		return;
+	}
+	await online.setKey(spec.id, key);
+	if (!online.isProviderEnabled(spec.id)) {
+		await online.setProviderEnabled(spec.id, true);
+	}
+	// A paid key works on its own: it must not turn on the free online models.
+	if (!online.enabled && !spec.paid) {
+		await vscode.commands.executeCommand('localcode.online.enable');
+	} else {
+		await online.refresh(true);
+	}
+	const count = online.models.filter(m => m.endpoint.online?.providerId === spec.id).length;
+	if (spec.paid) {
+		vscode.window.showInformationMessage(result === 'unknown'
+			? vscode.l10n.t('{0} key saved (could not verify it right now). {1} {0} models are available in the chat model picker. Auto uses them only if you choose them in Choose Auto Models.', spec.label, count)
+			: vscode.l10n.t('{0} key saved. {1} {0} models are available in the chat model picker. Auto uses them only if you choose them in Choose Auto Models.', spec.label, count));
+		return;
+	}
+	vscode.window.showInformationMessage(`${spec.label} key saved${result === 'unknown' ? ' (could not verify it right now)' : ''}. ${count} ${spec.label} models are available in the chat model picker.`);
+}
+
+/** Runs a key action for a provider from the LocalCode Settings editor. */
+export async function runProviderAction(online: OnlineModelService, providerId: string, action: SettingsProviderAction): Promise<void> {
+	const spec = ONLINE_PROVIDERS.find(p => p.id === providerId);
+	if (!spec) {
+		return;
+	}
+	if (action === 'getKey') {
+		if (spec.keyUrl) {
+			await vscode.env.openExternal(vscode.Uri.parse(spec.keyUrl));
+		}
+	} else if (action === 'pasteKey') {
+		await pasteProviderKey(online, spec);
+	} else {
+		await online.setKey(spec.id, undefined);
+	}
 }
 
 /**
@@ -62,44 +125,7 @@ export async function showProviderManager(online: OnlineModelService): Promise<v
 
 	const pasteKey = async (spec: OnlineProviderSpec) => {
 		picker.hide();
-		const key = (await vscode.window.showInputBox({
-			title: `${spec.label} API key`,
-			prompt: spec.paid && spec.keyUrl
-				? vscode.l10n.t('Create an API key at {0}, then paste it here. Requests are billed to your {1} account.', spec.keyUrl, spec.label)
-				: spec.keyUrl ? `Create a free key at ${spec.keyUrl}, then paste it here.` : 'Paste the key.',
-			password: true,
-			ignoreFocusOut: true,
-			validateInput: v => v.trim() && /\s/.test(v.trim()) ? 'A key has no spaces.' : undefined,
-		}))?.trim();
-		if (!key) {
-			return;
-		}
-		const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Checking the ${spec.label} key…` }, () => online.checkKey(spec, key));
-		if (result === 'rejected') {
-			const retry = 'Try Again';
-			if (await vscode.window.showErrorMessage(`${spec.label} rejected this key. Check that you copied all of it.`, retry) === retry) {
-				await pasteKey(spec);
-			}
-			return;
-		}
-		await online.setKey(spec.id, key);
-		if (!online.isProviderEnabled(spec.id)) {
-			await online.setProviderEnabled(spec.id, true);
-		}
-		// A paid key works on its own: it must not turn on the free online models.
-		if (!online.enabled && !spec.paid) {
-			await vscode.commands.executeCommand('localcode.online.enable');
-		} else {
-			await online.refresh(true);
-		}
-		const count = online.models.filter(m => m.endpoint.online?.providerId === spec.id).length;
-		if (spec.paid) {
-			vscode.window.showInformationMessage(result === 'unknown'
-				? vscode.l10n.t('{0} key saved (could not verify it right now). {1} {0} models are available in the chat model picker. Auto uses them only if you choose them in Choose Auto Models.', spec.label, count)
-				: vscode.l10n.t('{0} key saved. {1} {0} models are available in the chat model picker. Auto uses them only if you choose them in Choose Auto Models.', spec.label, count));
-			return;
-		}
-		vscode.window.showInformationMessage(`${spec.label} key saved${result === 'unknown' ? ' (could not verify it right now)' : ''}. ${count} ${spec.label} models are available in the chat model picker.`);
+		await pasteProviderKey(online, spec);
 	};
 
 	const act = async (spec: OnlineProviderSpec, button?: vscode.QuickInputButton) => {

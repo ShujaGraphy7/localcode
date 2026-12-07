@@ -12,6 +12,8 @@ import {
 	IConnectExtensionKind,
 	IConnectExtensionResult,
 	IDidCloseOnboardingArgs,
+	IHuggingFaceModelsResult,
+	IHuggingFaceSearchResult,
 	IInstallOutcome,
 	IInstallStatus,
 	IJoinResult,
@@ -36,9 +38,16 @@ const JOIN_TIMEOUT = 30_000;
 const CONNECT_EXTENSION_TIMEOUT = 170_000;
 /** Saving a key and checking it with the provider. */
 const SET_API_KEY_TIMEOUT = 30_000;
+/** The extension gives up on Hugging Face after 15 s and answers with a message. */
+const HUGGING_FACE_TIMEOUT = 20_000;
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
+}
+
+/** The `message` of an extension answer, or `''`. */
+function errorMessageOf(value: unknown): string {
+	return isObject(value) && typeof value.message === 'string' ? value.message : '';
 }
 
 /**
@@ -211,6 +220,30 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			const message = key ? toErrorMessage(error).split(key).join('***') : toErrorMessage(error);
 			this.logService.warn(`[LocalCode onboarding] ${id} failed: ${message}`);
 			return { kind: 'failed' };
+		}
+	}
+
+	async searchHuggingFace(query: string): Promise<IHuggingFaceSearchResult> {
+		try {
+			const result = await this.run<IHuggingFaceSearchResult>(LocalCodeOnboardingCommands.SearchHuggingFace, HUGGING_FACE_TIMEOUT, query);
+			if (isObject(result) && result.kind === 'ok' && Array.isArray(result.repos)) {
+				return result;
+			}
+			return { kind: 'error', message: errorMessageOf(result) };
+		} catch (error) {
+			return { kind: 'error', message: toErrorMessage(error) };
+		}
+	}
+
+	async huggingFaceModels(repo: string): Promise<IHuggingFaceModelsResult> {
+		try {
+			const result = await this.run<IHuggingFaceModelsResult>(LocalCodeOnboardingCommands.HuggingFaceModels, HUGGING_FACE_TIMEOUT, repo);
+			if (isObject(result) && result.kind === 'ok' && Array.isArray(result.models)) {
+				return result;
+			}
+			return { kind: 'error', message: errorMessageOf(result) };
+		} catch (error) {
+			return { kind: 'error', message: toErrorMessage(error) };
 		}
 	}
 
