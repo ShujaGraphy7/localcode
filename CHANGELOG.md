@@ -2,9 +2,10 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
-## Unreleased
+## v0.2.1 — LocalCode version in the About box
 
-- **About box shows the LocalCode version** (Help → About, or LocalCode → About LocalCode on macOS), above the VS Code version it is based on.
+- **See which LocalCode you have:** Help → About (on macOS LocalCode → About LocalCode) now starts with the LocalCode version, above the VS Code version it is based on. Include it when you report a problem.
+- **Faster Mac release builds:** macOS installers skip a build step that needed a signed app.
 
 ## v0.2.0 — Automatic updates
 
