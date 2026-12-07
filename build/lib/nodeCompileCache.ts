@@ -32,6 +32,10 @@ export function shouldGenerateNodeCompileCache(platform: string, arch: string, p
 		return false;
 	}
 
+	if (platform === 'darwin') {
+		return false; // LocalCode: the unsigned app can't be launched to generate it
+	}
+
 	return platform === 'darwin' ? arch === 'arm64' : (platform === 'linux' || platform === 'win32') && arch === 'x64';
 }
 
