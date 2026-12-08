@@ -1,0 +1,810 @@
+# Builds or repackages the reverse-engineering tools that have no usable upstream download and
+# publishes them to a GitHub pre-release (default tag `re-tools-1`) that
+# extensions/localcode-ai/re-tools.json points at. Run it from the Actions tab ("Run workflow").
+#
+# The release is always a pre-release that is never marked latest: LocalCode's updater reads the
+# latest release, so this one must never become it. An asset that is already in the release is kept
+# unless `overwrite` is set, because re-tools.json pins its sha256 and a rebuild is not
+# byte-identical.
+#
+# Every week (and after each publish) the verify job downloads every asset re-tools.json lists for
+# each platform, checks its size and hash, unpacks it the way LocalCode does and runs the tool's
+# detect command.
+#
+# Runtime notes for the archives built here:
+# - rizin + rz-ghidra: needs no environment variables. rizin is built portable (`-Dportable=true`,
+#   it finds its plugins and data relative to bin/), every Mach-O gets @rpath/@loader_path install
+#   names and rpaths, and rz-ghidra is patched to look for its Sleigh files in
+#   `<dir.plugins>/rz_ghidra_sleigh` (lib/rizin/plugins/rz_ghidra_sleigh). SLEIGHHOME still wins
+#   when set. On Windows the DLLs and the MSVC runtime sit next to rizin.exe in bin/.
+# - webcrack: a single CommonJS file for Node 20+. It is built without isolated-vm (a native
+#   module), so the deobfuscation step that runs the obfuscated code's string decoders in a sandbox
+#   is skipped; unpacking bundles, unminifying, JSX and the other deobfuscation transforms work.
+
+name: RE tools
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to create or update (never a v* tag)
+        required: true
+        default: re-tools-1
+      overwrite:
+        description: Replace assets that are already in the release (changes their hashes)
+        type: boolean
+        default: false
+  schedule:
+    # Mondays: only the verify job runs.
+    - cron: '17 6 * * 1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: re-tools-${{ github.event.inputs.tag || 're-tools-1' }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || 're-tools-1' }}
+  RIZIN_VERSION: 0.9.1
+  # rz-ghidra release for rizin 0.9.x.
+  RZ_GHIDRA_VERSION: 0.9.0
+  PYCDC_COMMIT: b4289760970dbc399684f1e155ec6d1ea1cc787e
+  WEBCRACK_VERSION: 2.16.0
+  ESBUILD_VERSION: 0.28.2
+  FRIDA_VERSION: 17.31.1
+  WABT_VERSION: 1.0.42
+  MESON_VERSION: 1.12.1
+  NINJA_VERSION: 1.13.2
+  PYYAML_VERSION: 6.0.4
+  MACOSX_DEPLOYMENT_TARGET: '11.0'
+
+jobs:
+  rizin:
+    name: rizin + rz-ghidra (${{ matrix.platform }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, os: macos-14 }
+          - { platform: macos-x64, os: macos-15-intel }
+          - { platform: windows-x64, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install meson and ninja
+        run: python -m pip install "meson==$MESON_VERSION" "ninja==$NINJA_VERSION" "PyYAML==$PYYAML_VERSION"
+
+      - name: Fetch sources
+        run: |
+          git clone --depth 1 --branch "v$RIZIN_VERSION" https://github.com/rizinorg/rizin.git "$RUNNER_TEMP/src/rizin"
+          git clone --depth 1 --branch "v$RZ_GHIDRA_VERSION" https://github.com/rizinorg/rz-ghidra.git "$RUNNER_TEMP/src/rz-ghidra"
+          cd "$RUNNER_TEMP/src/rz-ghidra"
+          git submodule update --init --recursive --depth 1 || git submodule update --init --recursive
+
+      - name: Patch rz-ghidra to find its Sleigh files next to the plugins
+        run: |
+          python - "$RUNNER_TEMP/src/rz-ghidra/src" <<'PY'
+          import os, sys
+          src = sys.argv[1]
+          marker = '#ifdef RZ_GHIDRA_SLEIGHHOME_DEFAULT'
+          patches = {
+          	'core_ghidra.cpp': '''	// LocalCode: relocatable install, the Sleigh files are next to the plugins.
+          	{
+          		const char *plugdir = rz_config_get(cfg, "dir.plugins");
+          		char *rel = plugdir && *plugdir ? rz_file_path_join(plugdir, "rz_ghidra_sleigh") : nullptr;
+          		bool found = rel && rz_file_is_directory(rel);
+          		if(found)
+          			cfg_var_sleighhome.Set(cfg, rel);
+          		rz_mem_free(rel);
+          		if(found)
+          			return;
+          	}
+          ''',
+          	'SleighAsm.cpp': '''	// LocalCode: relocatable install, the Sleigh files are next to the plugins.
+          	if(cfg)
+          	{
+          		const char *plugdir = rz_config_get(cfg, "dir.plugins");
+          		char *rel = plugdir && *plugdir ? rz_file_path_join(plugdir, "rz_ghidra_sleigh") : nullptr;
+          		if(rel && rz_file_is_directory(rel))
+          		{
+          			std::string res(rel);
+          			rz_mem_free(rel);
+          			rz_config_set(cfg, varname, res.c_str());
+          			return res;
+          		}
+          		rz_mem_free(rel);
+          	}
+          ''',
+          }
+          for name, code in patches.items():
+          	path = os.path.join(src, name)
+          	text = open(path, encoding='utf-8').read()
+          	if text.count(marker) != 1:
+          		sys.exit(f'{name}: expected one {marker}')
+          	open(path, 'w', encoding='utf-8').write(text.replace(marker, code + marker))
+          	print(f'patched {name}')
+          PY
+
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          PREFIX="$RUNNER_TEMP/rizin"
+          echo "PREFIX=$PREFIX" >> "$GITHUB_ENV"
+          meson setup "$RUNNER_TEMP/build-rizin" "$RUNNER_TEMP/src/rizin" --buildtype=release --prefix="$PREFIX" \
+            -Dportable=true -Dlocal=enabled -Denable_tests=false -Denable_rz_test=false -Dinstall_sigdb=false
+          ninja -C "$RUNNER_TEMP/build-rizin" install
+          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
+          cmake -S "$RUNNER_TEMP/src/rz-ghidra" -B "$RUNNER_TEMP/build-ghidra" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DRIZIN_INSTALL_PLUGDIR="$PREFIX/lib/rizin/plugins" \
+            -DBUILD_SLEIGH_PLUGIN=OFF -DUSE_SYSTEM_ZLIB=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+          cmake --build "$RUNNER_TEMP/build-ghidra" --parallel
+          cmake --install "$RUNNER_TEMP/build-ghidra"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with:
+          arch: x64
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prefix = "$env:RUNNER_TEMP\rizin"
+          "PREFIX=$($prefix -replace '\\', '/')" >> $env:GITHUB_ENV
+          $env:CC = 'cl'
+          $env:CXX = 'cl'
+          meson setup "$env:RUNNER_TEMP\build-rizin" "$env:RUNNER_TEMP\src\rizin" --buildtype=release "--prefix=$prefix" `
+            -Dportable=true -Denable_tests=false -Denable_rz_test=false -Dinstall_sigdb=false
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ninja -C "$env:RUNNER_TEMP\build-rizin" install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = $prefix -replace '\\', '/'
+          $env:PKG_CONFIG_PATH = "$p/lib/pkgconfig"
+          cmake -S "$env:RUNNER_TEMP\src\rz-ghidra" -B "$env:RUNNER_TEMP\build-ghidra" -G Ninja -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
+            "-DCMAKE_PREFIX_PATH=$p;$p/include/librz;$p/include/librz/sdb" "-DCMAKE_INSTALL_PREFIX=$p" `
+            "-DRIZIN_INSTALL_PLUGDIR=$p/lib/rizin/plugins" -DBUILD_SLEIGH_PLUGIN=OFF -DUSE_SYSTEM_ZLIB=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build "$env:RUNNER_TEMP\build-ghidra" --parallel
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --install "$env:RUNNER_TEMP\build-ghidra"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The MSVC runtime next to rizin.exe, for computers without the Visual C++ Redistributable.
+          Copy-Item (Get-ChildItem "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll").FullName "$prefix\bin"
+          # A test program for the decompiler (built here: in bash, Git's link.exe shadows MSVC's).
+          Set-Location $env:RUNNER_TEMP
+          Set-Content hello.c "#include <stdio.h>`nint add(int a, int b) { return a * 3 + b; }`nint main(int argc, char **argv) { printf(`"hello %d\\n`", add(argc, 2)); return 0; }`n"
+          cl /nologo /Od /Zi hello.c /Fe:hello.exe /link /DEBUG
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Trim the install
+        run: |
+          cd "$PREFIX"
+          rm -rf include share/man share/doc lib/pkgconfig lib/cmake
+          find . -name '*.a' -delete
+          find . -name '*.lib' -delete
+          find . -name '*.pdb' -delete
+          find . | sort
+
+      - name: Make libraries relocatable (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python - "$PREFIX" <<'PY'
+          import os, subprocess, sys
+          prefix = os.path.realpath(sys.argv[1])
+          libdir = os.path.join(prefix, 'lib')
+          def run(*args):
+          	return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+          def is_macho(path):
+          	with open(path, 'rb') as f:
+          		return f.read(4) in (b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe')
+          files = []
+          for base, _, names in os.walk(prefix):
+          	for name in names:
+          		full = os.path.join(base, name)
+          		if not os.path.islink(full) and os.path.isfile(full) and is_macho(full):
+          			files.append(full)
+          system = ('/usr/lib/', '/System/')
+          for f in files:
+          	lines = run('otool', '-l', f).splitlines()
+          	for i, line in enumerate(lines):
+          		if line.strip() == 'cmd LC_RPATH':
+          			rpath = lines[i + 2].split()[1]
+          			run('install_name_tool', '-delete_rpath', rpath, f)
+          	rel = os.path.relpath(libdir, os.path.dirname(f))
+          	run('install_name_tool', '-add_rpath', '@loader_path' if rel == '.' else f'@loader_path/{rel}', f)
+          	own_id = run('otool', '-D', f).splitlines()[1:]
+          	own_id = own_id[0].strip() if own_id else None
+          	if own_id:
+          		run('install_name_tool', '-id', f'@rpath/{os.path.basename(f)}' if os.path.dirname(f) == libdir else os.path.basename(f), f)
+          	for line in run('otool', '-L', f).splitlines()[1:]:
+          		dep = line.strip().split(' (')[0]
+          		if dep == own_id or dep.startswith(system) or dep.startswith('@'):
+          			continue
+          		name = os.path.basename(dep)
+          		if not os.path.exists(os.path.join(libdir, name)):
+          			sys.exit(f'{f}: depends on {dep}, which is not in the install')
+          		run('install_name_tool', '-change', dep, f'@rpath/{name}', f)
+          	run('codesign', '--force', '--sign', '-', f)
+          # Check: only system libraries and libraries inside the install.
+          bad = []
+          for f in files:
+          	for line in run('otool', '-L', f).splitlines()[1:]:
+          		dep = line.strip().split(' (')[0]
+          		if dep.startswith(system) or dep.startswith('@loader_path') or not dep.startswith('/') and not dep.startswith('@rpath/'):
+          			continue
+          		if dep.startswith('@rpath/') and os.path.exists(os.path.join(libdir, dep[len('@rpath/'):])):
+          			continue
+          		if dep.startswith('@rpath/') and dep == f'@rpath/{os.path.basename(f)}':
+          			continue
+          		bad.append(f'{os.path.relpath(f, prefix)} -> {dep}')
+          if bad:
+          	sys.exit('Unresolved dependencies:\n' + '\n'.join(bad))
+          print(f'fixed {len(files)} Mach-O files')
+          PY
+
+      - name: Move the install and test it there
+        run: |
+          # Moving it away from the build prefix proves nothing points back at it.
+          D="$RUNNER_TEMP/moved/rizin with space"
+          mkdir -p "$RUNNER_TEMP/moved"
+          mv "$PREFIX" "$D"
+          echo "D=$D" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          if [ "$RUNNER_OS" = Windows ]; then
+            BIN="$D/bin/rizin.exe"; TARGET=hello.exe
+          else
+            printf '#include <stdio.h>\nint add(int a, int b) { return a * 3 + b; }\nint main(int argc, char **argv) { printf("hello %%d\\n", add(argc, 2)); return 0; }\n' > hello.c
+            cc -O0 -o hello hello.c
+            BIN="$D/bin/rizin"; TARGET=hello
+          fi
+          unset DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH SLEIGHHOME RZ_PREFIX
+          "$BIN" -v
+          "$BIN" -H RZ_LIBR_PLUGINS
+          "$BIN" -q -c 'Lc' -- | tee plugins.txt
+          grep -qi ghidra plugins.txt
+          "$BIN" -q -e scr.color=0 -c 'e ghidra.sleighhome' "$TARGET"
+          out=$("$BIN" -q -e scr.color=0 -c 'aa; s main; pdg' "$TARGET" 2>&1 || true)
+          if ! grep -q '{' <<<"$out"; then
+            echo "No main, decompiling the entry point instead"
+            out=$("$BIN" -q -e scr.color=0 -c 'aa; s entry0; pdg' "$TARGET" 2>&1 || true)
+          fi
+          echo "$out"
+          grep -q '{' <<<"$out" && grep -q '}' <<<"$out"
+
+      - name: Package
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          if [ "$RUNNER_OS" = Windows ]; then
+            name="rizin-$RIZIN_VERSION-ghidra-${{ matrix.platform }}.zip"
+            python - "$GITHUB_WORKSPACE/out/$name" "$D" <<'PY'
+          import os, sys, zipfile
+          out, root = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+          	for base, dirs, files in os.walk(root):
+          		dirs.sort()
+          		for name in sorted(files):
+          			full = os.path.join(base, name)
+          			z.write(full, os.path.relpath(full, root).replace(os.sep, '/'))
+          PY
+          else
+            name="rizin-$RIZIN_VERSION-ghidra-${{ matrix.platform }}.tar.gz"
+            (cd "$D" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$GITHUB_WORKSPACE/out/$name" $(ls))
+          fi
+          echo "ASSET=$name" >> "$GITHUB_ENV"
+          ls -l "$GITHUB_WORKSPACE/out"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: re-tool-${{ env.ASSET }}
+          path: out/${{ env.ASSET }}
+          retention-days: 14
+
+  pycdc:
+    name: pycdc (${{ matrix.platform }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, os: macos-14 }
+          - { platform: macos-x64, os: macos-15-intel }
+          - { platform: windows-x64, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+
+      - name: Fetch source
+        run: |
+          git init -q "$RUNNER_TEMP/src"
+          cd "$RUNNER_TEMP/src"
+          git fetch -q --depth 1 https://github.com/zrax/pycdc.git "$PYCDC_COMMIT"
+          git checkout -q FETCH_HEAD
+
+      - name: Build
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            args=(-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW)
+          else
+            args=(-DCMAKE_CXX_FLAGS=-Wno-error -DCMAKE_BUILD_TYPE=Release)
+          fi
+          cmake -S "$RUNNER_TEMP/src" -B "$RUNNER_TEMP/build" "${args[@]}"
+          cmake --build "$RUNNER_TEMP/build" --config Release --parallel
+          cmake --install "$RUNNER_TEMP/build" --config Release --prefix "$RUNNER_TEMP/stage"
+          find "$RUNNER_TEMP/stage"
+
+      - name: Test
+        run: |
+          cd "$RUNNER_TEMP"
+          ext=; [ "$RUNNER_OS" = Windows ] && ext=.exe
+          printf 'def greet(name):\n    return "hello " + name\n\nprint(greet("world"))\n' > sample.py
+          python -c "import py_compile; py_compile.compile('sample.py', cfile='sample.pyc', doraise=True)"
+          "stage/bin/pycdas$ext" sample.pyc | tee pycdas.txt
+          grep -q greet pycdas.txt
+          "stage/bin/pycdc$ext" sample.pyc | tee pycdc.txt
+          grep -q 'def greet' pycdc.txt
+          if [ "$RUNNER_OS" = macOS ]; then otool -L stage/bin/pycdc; fi
+
+      - name: Package
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          short="${PYCDC_COMMIT:0:7}"
+          if [ "$RUNNER_OS" = Windows ]; then
+            name="pycdc-$short-${{ matrix.platform }}.zip"
+            python - "$GITHUB_WORKSPACE/out/$name" "$RUNNER_TEMP/stage" <<'PY'
+          import os, sys, zipfile
+          out, root = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+          	for base, dirs, files in os.walk(root):
+          		dirs.sort()
+          		for name in sorted(files):
+          			full = os.path.join(base, name)
+          			z.write(full, os.path.relpath(full, root).replace(os.sep, '/'))
+          PY
+          else
+            name="pycdc-$short-${{ matrix.platform }}.tar.gz"
+            (cd "$RUNNER_TEMP/stage" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$GITHUB_WORKSPACE/out/$name" bin)
+          fi
+          echo "ASSET=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: re-tool-${{ env.ASSET }}
+          path: out/${{ env.ASSET }}
+          retention-days: 14
+
+  webcrack:
+    name: webcrack
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+
+      - name: Install
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir wc && cd wc
+          npm init -y > /dev/null
+          # --ignore-scripts: skips building isolated-vm, which the bundle leaves out.
+          npm install --ignore-scripts --no-audit --no-fund "webcrack@$WEBCRACK_VERSION" "esbuild@$ESBUILD_VERSION"
+
+      - name: Bundle
+        working-directory: ${{ runner.temp }}/wc
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const path = require('path');
+          const pkgDir = path.join(process.cwd(), 'node_modules', 'webcrack');
+          const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
+          function patch(file, from, to) {
+          	const full = path.join(pkgDir, file);
+          	const text = fs.readFileSync(full, 'utf8');
+          	const next = text.replace(from, to);
+          	if (next === text) {
+          		throw new Error(`patch did not apply to ${file}: ${from}`);
+          	}
+          	fs.writeFileSync(full, next);
+          }
+          // The CLI reads its version from ../package.json: inline it.
+          patch('dist/cli.js', /const __dirname = url\.fileURLToPath\(new URL\("\.", import\.meta\.url\)\);\n/, '');
+          patch('dist/cli.js', /const \{ version, description \} = JSON\.parse\([\s\S]*?\n\);/, `const { version, description } = ${JSON.stringify({ version: pkg.version, description: pkg.description })};`);
+          // No isolated-vm: skip the string-array decoding that evaluates the obfuscated code.
+          patch('dist/index.js', /sandbox: isBrowser\(\) \? createBrowserSandbox\(\) : createNodeSandbox\(\),/, 'sandbox: void 0,');
+          JS
+          npx esbuild node_modules/webcrack/dist/cli.js --bundle --platform=node --target=node20 --format=cjs \
+            --external:isolated-vm --external:@babel/preset-typescript --log-level=warning --outfile=webcrack.cjs
+          ls -l webcrack.cjs
+
+      - name: Test
+        working-directory: ${{ runner.temp }}/wc
+        run: |
+          mkdir -p /tmp/wctest && cp webcrack.cjs /tmp/wctest/ && cd /tmp/wctest
+          node webcrack.cjs --version | tee version.txt
+          grep -qx "$WEBCRACK_VERSION" version.txt
+          cat > bundle.js <<'EOF'
+          (function(modules){var installed={};function __webpack_require__(id){if(installed[id])return installed[id].exports;var module=installed[id]={i:id,l:false,exports:{}};modules[id].call(module.exports,module,module.exports,__webpack_require__);module.l=true;return module.exports;}__webpack_require__.m=modules;__webpack_require__.c=installed;__webpack_require__.d=function(e,n,g){if(!__webpack_require__.o(e,n))Object.defineProperty(e,n,{enumerable:true,get:g});};__webpack_require__.r=function(e){Object.defineProperty(e,"__esModule",{value:true});};__webpack_require__.o=function(o,p){return Object.prototype.hasOwnProperty.call(o,p);};__webpack_require__.p="";return __webpack_require__(__webpack_require__.s=0);})([function(module,exports,__webpack_require__){var a=__webpack_require__(1);console.log(a.greet("world"));},function(module,exports){exports.greet=function(n){return "hello "+n;};}]);
+          EOF
+          node webcrack.cjs bundle.js -o out
+          find out -type f | sort
+          test -f out/1.js && grep -q 'hello' out/1.js
+          # Obfuscated input must not need isolated-vm.
+          echo 'var _0x1=["log","hi"];(function(a,b){})(_0x1,1);var _0x2=function(i){return _0x1[i];};console[_0x2(0)](_0x2(1));' > obf.js
+          node webcrack.cjs obf.js > /dev/null
+
+      - name: Package
+        run: |
+          mkdir -p out stage
+          cp "$RUNNER_TEMP/wc/webcrack.cjs" stage/
+          cp "$RUNNER_TEMP/wc/node_modules/webcrack/LICENSE" stage/LICENSE
+          name="webcrack-$WEBCRACK_VERSION.zip"
+          (cd stage && zip -X -9 "../out/$name" webcrack.cjs LICENSE)
+          echo "ASSET=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: re-tool-${{ env.ASSET }}
+          path: out/${{ env.ASSET }}
+          retention-days: 14
+
+  frida:
+    name: frida-inject (${{ matrix.platform }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            os: macos-14
+            upstream: macos-arm64.xz
+            sha256: 92f8469c1cc2183565dd0a59491d3bafd7300ac2a6f2beb1075b155abd96f59f
+          - platform: macos-x64
+            os: macos-15-intel
+            upstream: macos-x86_64.xz
+            sha256: b472492e9f1b3b6481a70f9f52a6d8448cd887ec5114684d5a6ac30a16a1915a
+          - platform: windows-x64
+            os: windows-latest
+            upstream: windows-x86_64.exe.xz
+            sha256: 48c091d3783fd4ed81fb47c67796bbe7a885ffb0af061f8d18b7b806b353916a
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Download and check
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o frida.xz "https://github.com/frida/frida/releases/download/$FRIDA_VERSION/frida-inject-$FRIDA_VERSION-${{ matrix.upstream }}"
+          python - frida.xz "${{ matrix.sha256 }}" <<'PY'
+          import hashlib, sys
+          got = hashlib.sha256(open(sys.argv[1], 'rb').read()).hexdigest()
+          if got != sys.argv[2]:
+          	sys.exit(f'sha256 mismatch: {got}')
+          print('sha256 ok')
+          PY
+
+      - name: Unpack and test
+        run: |
+          cd "$RUNNER_TEMP"
+          exe=frida-inject; [ "$RUNNER_OS" = Windows ] && exe=frida-inject.exe
+          mkdir stage
+          python -c "import lzma, shutil, sys; shutil.copyfileobj(lzma.open('frida.xz'), open(sys.argv[1], 'wb'))" "stage/$exe"
+          chmod 755 "stage/$exe"
+          "./stage/$exe" --version | tee version.txt
+          grep -q "$FRIDA_VERSION" version.txt
+
+      - name: Package
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          if [ "$RUNNER_OS" = Windows ]; then
+            name="frida-inject-$FRIDA_VERSION-${{ matrix.platform }}.zip"
+            python - "$GITHUB_WORKSPACE/out/$name" "$RUNNER_TEMP/stage" <<'PY'
+          import os, sys, zipfile
+          out, root = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+          	for name in sorted(os.listdir(root)):
+          		z.write(os.path.join(root, name), name)
+          PY
+          else
+            name="frida-inject-$FRIDA_VERSION-${{ matrix.platform }}.tar.gz"
+            (cd "$RUNNER_TEMP/stage" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$GITHUB_WORKSPACE/out/$name" frida-inject)
+          fi
+          echo "ASSET=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: re-tool-${{ env.ASSET }}
+          path: out/${{ env.ASSET }}
+          retention-days: 14
+
+  wabt:
+    name: WABT (macos-x64)
+    if: github.event_name != 'schedule'
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Fetch source
+        run: git clone --depth 1 --branch "$WABT_VERSION" --recurse-submodules --shallow-submodules https://github.com/WebAssembly/wabt.git "$RUNNER_TEMP/src"
+
+      - name: Build
+        run: |
+          cmake -S "$RUNNER_TEMP/src" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DBUILD_LIBWASM=OFF \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+          cmake --build "$RUNNER_TEMP/build" --parallel --target wasm2wat wasm2c wasm-objdump
+          mkdir -p "$RUNNER_TEMP/stage/bin"
+          for t in wasm2wat wasm2c wasm-objdump; do cp "$RUNNER_TEMP/build/$t" "$RUNNER_TEMP/stage/bin/"; done
+
+      - name: Test
+        run: |
+          cd "$RUNNER_TEMP"
+          for t in wasm2wat wasm2c wasm-objdump; do otool -L "stage/bin/$t"; "stage/bin/$t" --version; done
+          stage/bin/wasm2wat --version | grep -qx "$WABT_VERSION"
+          printf '\0asm\1\0\0\0' > empty.wasm
+          stage/bin/wasm2wat empty.wasm | tee empty.wat
+          grep -q '(module)' empty.wat
+          stage/bin/wasm-objdump -h empty.wasm
+          stage/bin/wasm2c empty.wasm -o empty.c && test -s empty.c
+
+      - name: Package
+        run: |
+          mkdir -p out
+          name="wabt-$WABT_VERSION-macos-x64.tar.gz"
+          (cd "$RUNNER_TEMP/stage" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$GITHUB_WORKSPACE/out/$name" bin)
+          echo "ASSET=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: re-tool-${{ env.ASSET }}
+          path: out/${{ env.ASSET }}
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: [rizin, pycdc, webcrack, frida, wabt]
+    # Publishes whatever was built, so one failing platform does not hold back the rest.
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      OVERWRITE: ${{ github.event.inputs.overwrite }}
+    steps:
+      - name: Check the tag
+        run: |
+          case "$TAG" in
+            v*) echo "::error::v* tags are LocalCode releases; use another tag"; exit 1 ;;
+          esac
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: re-tool-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the release
+        run: |
+          ls -l dist
+          if [ -z "$(ls dist)" ]; then echo "::error::Nothing was built"; exit 1; fi
+          cat > notes.md <<EOF
+          Reverse-engineering tools that LocalCode downloads (see \`extensions/localcode-ai/re-tools.json\`), built by the [RE tools workflow](https://github.com/$GH_REPO/actions/workflows/re-tools.yml).
+
+          rizin $RIZIN_VERSION with rz-ghidra $RZ_GHIDRA_VERSION, pycdc ${PYCDC_COMMIT:0:7}, webcrack $WEBCRACK_VERSION, frida-inject $FRIDA_VERSION, WABT $WABT_VERSION.
+
+          This is a pre-release on purpose: it must never be the latest release. Hashes and sizes are in \`SHA256SUMS\` and \`re-tools-assets.json\`.
+          EOF
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file notes.md --prerelease --latest=false
+          else
+            gh release create "$TAG" --title "RE tools ($TAG)" --notes-file notes.md --target "$GITHUB_SHA" --prerelease --latest=false
+          fi
+          existing=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for f in dist/*; do
+            name=$(basename "$f")
+            if grep -qxF "$name" <<<"$existing" && [ "$OVERWRITE" != true ]; then
+              echo "::warning::$name is already in the release; kept it (set overwrite to replace it)"
+              continue
+            fi
+            gh release upload "$TAG" "$f" --clobber
+          done
+
+      - name: Write checksums
+        run: |
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > release.json
+          python3 - release.json <<'PY'
+          import json, os, sys
+          release = json.load(open(sys.argv[1]))
+          if not release['prerelease']:
+          	sys.exit('the release must be a pre-release')
+          assets = []
+          for a in sorted(release['assets'], key=lambda a: a['name']):
+          	if a['name'] in ('SHA256SUMS', 're-tools-assets.json'):
+          		continue
+          	digest = a.get('digest') or ''
+          	if not digest.startswith('sha256:'):
+          		sys.exit(f"{a['name']}: no sha256 digest from GitHub")
+          	assets.append({'name': a['name'], 'sha256': digest[7:], 'size': a['size'], 'url': a['browser_download_url']})
+          # Files built in this run must match what GitHub stored, unless an older copy was kept.
+          import hashlib
+          for name in os.listdir('dist'):
+          	local = hashlib.sha256(open(os.path.join('dist', name), 'rb').read()).hexdigest()
+          	remote = next(a for a in assets if a['name'] == name)
+          	print(f"{name}: {'uploaded' if local == remote['sha256'] else 'kept the copy already in the release'}")
+          with open('SHA256SUMS', 'w') as f:
+          	for a in assets:
+          		f.write(f"{a['sha256']}  {a['name']}\n")
+          with open('re-tools-assets.json', 'w') as f:
+          	json.dump(assets, f, indent='\t')
+          	f.write('\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+          	f.write(f"## {os.environ['TAG']}\n\n| Asset | Size | sha256 |\n| --- | ---: | --- |\n")
+          	for a in assets:
+          		f.write(f"| [{a['name']}]({a['url']}) | {a['size']} | `{a['sha256']}` |\n")
+          	f.write('\n```json\n' + json.dumps(assets, indent=2) + '\n```\n')
+          PY
+          gh release upload "$TAG" SHA256SUMS re-tools-assets.json --clobber
+          cat SHA256SUMS
+
+  verify:
+    name: Verify (${{ matrix.key }})
+    needs: publish
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.result == 'success') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: darwin-arm64, os: macos-14 }
+          - { key: darwin-x64, os: macos-15-intel }
+          - { key: win32-x64, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: extensions/localcode-ai/re-tools.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Download, check, unpack and run every tool
+        shell: bash
+        env:
+          PLATFORM_KEY: ${{ matrix.key }}
+        run: |
+          cat > "$RUNNER_TEMP/verify.mjs" <<'JS'
+          import * as cp from 'node:child_process';
+          import * as crypto from 'node:crypto';
+          import * as fs from 'node:fs';
+          import * as os from 'node:os';
+          import * as path from 'node:path';
+
+          const key = process.env.PLATFORM_KEY;
+          const osName = key.startsWith('win32') ? 'win32' : 'darwin';
+          const manifest = JSON.parse(fs.readFileSync('extensions/localcode-ai/re-tools.json', 'utf8'));
+          const work = fs.mkdtempSync(path.join(os.tmpdir(), 're-verify-'));
+          const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : '/usr/bin/tar';
+          const run = (program, args, env) => cp.spawnSync(program, args, { encoding: 'utf8', timeout: 120_000, env: { ...process.env, ...env }, windowsHide: true });
+          const rows = [];
+          const failures = [];
+
+          for (const [id, tool] of Object.entries(manifest.tools)) {
+          	const asset = tool.assets?.[key];
+          	if (!asset) {
+          		rows.push([id, 'skipped', tool.unavailable?.[key] ?? 'no asset']);
+          		continue;
+          	}
+          	try {
+          		const res = await fetch(asset.url, { redirect: 'follow' });
+          		if (!res.ok) {
+          			throw new Error(`HTTP ${res.status} for ${asset.url}`);
+          		}
+          		const data = Buffer.from(await res.arrayBuffer());
+          		if (data.length !== asset.size) {
+          			throw new Error(`size ${data.length}, expected ${asset.size}`);
+          		}
+          		const algorithm = asset.sha512 ? 'sha512' : 'sha256';
+          		const expected = (asset.sha512 ?? asset.sha256).toLowerCase();
+          		const actual = crypto.createHash(algorithm).update(data).digest('hex');
+          		if (actual !== expected) {
+          			throw new Error(`${algorithm} ${actual}, expected ${expected}`);
+          		}
+          		const file = path.join(work, `${id}-${path.basename(new URL(asset.url).pathname)}`);
+          		fs.writeFileSync(file, data);
+          		const dir = path.join(work, id);
+          		fs.mkdirSync(dir, { recursive: true });
+          		if (asset.archive === 'file') {
+          			fs.copyFileSync(file, path.join(dir, asset.fileName));
+          		} else if (asset.archive === 'pkg') {
+          			const expanded = path.join(work, `${id}-pkg`);
+          			const r = run('/usr/sbin/pkgutil', ['--expand-full', file, expanded]);
+          			if (r.status !== 0) {
+          				throw new Error(`pkgutil: ${r.stderr}`);
+          			}
+          			const payload = fs.readdirSync(expanded).map(n => path.join(expanded, n, 'Payload')).find(p => fs.existsSync(p));
+          			if (!payload) {
+          				throw new Error('no payload in the package');
+          			}
+          			fs.cpSync(path.join(payload, asset.payload ?? ''), dir, { recursive: true, verbatimSymlinks: true });
+          		} else {
+          			const listing = run(tar, ['-tf', file]);
+          			if (listing.status !== 0) {
+          				throw new Error(`tar -t: ${listing.stderr}`);
+          			}
+          			for (const name of listing.stdout.split(/\r?\n/).filter(Boolean)) {
+          				const n = name.replace(/\\/g, '/');
+          				if (n.startsWith('/') || n.includes(':') || n.split('/').includes('..')) {
+          					throw new Error(`unsafe path in archive: ${name}`);
+          				}
+          			}
+          			const r = run(tar, ['-xf', file, '-C', dir, ...(asset.strip ? [`--strip-components=${asset.strip}`] : [])]);
+          			if (r.status !== 0) {
+          				throw new Error(`tar -x: ${r.stderr}`);
+          			}
+          		}
+          		for (const [bin, paths] of Object.entries(tool.bins ?? {})) {
+          			const rel = paths[osName];
+          			if (!rel) {
+          				continue;
+          			}
+          			const full = path.join(dir, rel);
+          			if (!fs.existsSync(full)) {
+          				throw new Error(`${bin} is not at ${rel}`);
+          			}
+          			if (process.platform !== 'win32') {
+          				fs.chmodSync(full, 0o755);
+          			}
+          		}
+          		let result = 'ok (no detect command)';
+          		const detect = tool.detect;
+          		const binPath = detect && tool.bins?.[detect.bin]?.[osName];
+          		if (binPath) {
+          			const env = Object.fromEntries(Object.entries(tool.env ?? {}).map(([k, v]) => [k, v.replaceAll('{dir}', dir)]));
+          			const r = run(path.join(dir, binPath), detect.args, env);
+          			const output = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+          			const match = new RegExp(detect.regex).exec(output);
+          			if (!match) {
+          				throw new Error(`detect output did not match /${detect.regex}/ (exit ${r.status}${r.error ? `, ${r.error.message}` : ''}): ${output.trim().slice(0, 400)}`);
+          			}
+          			result = `ok, ${detect.bin} ${match[1]}`;
+          		}
+          		rows.push([id, result, `${asset.archive}, ${asset.size} bytes`]);
+          	} catch (err) {
+          		failures.push(id);
+          		rows.push([id, 'FAILED', String(err.message ?? err).replace(/\|/g, '\\|').replace(/\n/g, ' ')]);
+          	}
+          }
+
+          const table = [`## ${key}`, '', '| Tool | Result | Details |', '| --- | --- | --- |', ...rows.map(r => `| ${r.join(' | ')} |`), ''].join('\n');
+          console.log(table);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, table + '\n');
+          if (failures.length) {
+          	console.error(`Failed: ${failures.join(', ')}`);
+          	process.exit(1);
+          }
+          JS
+          node "$RUNNER_TEMP/verify.mjs"
