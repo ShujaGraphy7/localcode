@@ -13,6 +13,8 @@ import { PromptRefiner } from './promptRefiner';
 import { showProviderManager } from './providerManager';
 import { ConnectivityMonitor } from './connectivity';
 import { LocalModelInstaller } from './localInstaller';
+import { registerBinaryTools } from './re/binaryTools';
+import { registerInspectorView } from './re/inspectorView';
 import { registerWorkspaceTools } from './workspaceTools';
 import { PowerMonitor } from './powerMonitor';
 import { StatsStore } from './stats';
@@ -75,6 +77,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('localcode.cancelInstallWithConfirmation', () => installer.cancelWithConfirmation()),
 		vscode.commands.registerCommand('localcode.useForTab', (name: string) => vscode.workspace.getConfiguration('localcode').update('autocomplete.model', name, vscode.ConfigurationTarget.Global)),
 		registerWorkspaceTools(),
+		registerBinaryTools(),
+		registerInspectorView(),
 		new LocalChatParticipants(service, online, shared, new PromptRefiner(service, log), routes, stats, pipeline, log),
 		vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, autocomplete),
 		service.onDidChangeModels(() => autocomplete.warmUp()),

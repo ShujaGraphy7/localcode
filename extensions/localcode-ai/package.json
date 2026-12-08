@@ -84,6 +84,10 @@
 						"description": "%command.slash.explain%"
 					},
 					{
+						"name": "re",
+						"description": "%command.slash.re%"
+					},
+					{
 						"name": "fix",
 						"description": "%command.slash.fix%"
 					},
@@ -131,6 +135,10 @@
 						"description": "%command.slash.explain%"
 					},
 					{
+						"name": "re",
+						"description": "%command.slash.re%"
+					},
+					{
 						"name": "fix",
 						"description": "%command.slash.fix%"
 					},
@@ -176,6 +184,10 @@
 					{
 						"name": "explain",
 						"description": "%command.slash.explain%"
+					},
+					{
+						"name": "re",
+						"description": "%command.slash.re%"
 					},
 					{
 						"name": "fix",
@@ -319,6 +331,138 @@
 						"query"
 					]
 				}
+			},
+			{
+				"name": "localcode_binaryInfo",
+				"toolReferenceName": "binaryInfo",
+				"displayName": "%tool.binaryInfo%",
+				"modelDescription": "Inspect a binary file (Windows PE exe/dll, Linux ELF, macOS Mach-O, WebAssembly, APK, JAR, DEX, .pyc, .class): file type, architecture, entry point, libraries, imports, exports, sections, security mitigations and packing hints. Use part to list sections, imports or exports; page long lists with offset and limit.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(file-binary)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the binary file"
+						},
+						"part": {
+							"type": "string",
+							"enum": [
+								"summary",
+								"sections",
+								"imports",
+								"exports",
+								"all"
+							],
+							"description": "What to show (default summary)"
+						},
+						"offset": {
+							"type": "number",
+							"description": "Skip this many list entries"
+						},
+						"limit": {
+							"type": "number",
+							"description": "Most list entries (default 200)"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_binaryStrings",
+				"toolReferenceName": "binaryStrings",
+				"displayName": "%tool.binaryStrings%",
+				"modelDescription": "List printable ASCII and UTF-16 strings in a binary file with their offsets (like the strings tool). Filter with query; page with offset and limit.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(symbol-string)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the binary file"
+						},
+						"minLength": {
+							"type": "number",
+							"description": "Shortest string (default 5)"
+						},
+						"query": {
+							"type": "string",
+							"description": "Only strings containing this text"
+						},
+						"encoding": {
+							"type": "string",
+							"enum": [
+								"ascii",
+								"utf16",
+								"both"
+							]
+						},
+						"offset": {
+							"type": "number",
+							"description": "Skip this many matching strings"
+						},
+						"limit": {
+							"type": "number",
+							"description": "Most strings (default 200)"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_hexDump",
+				"toolReferenceName": "hexDump",
+				"displayName": "%tool.hexDump%",
+				"modelDescription": "Show bytes of a file as a hex dump (offset, hex bytes, characters). At most 2048 bytes per call.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(output)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the binary file"
+						},
+						"offset": {
+							"type": "number",
+							"description": "Byte offset to start at"
+						},
+						"length": {
+							"type": "number",
+							"description": "Number of bytes (default 256, at most 2048)"
+						}
+					},
+					"required": [
+						"path",
+						"offset"
+					]
+				}
+			},
+			{
+				"name": "localcode_binaryScan",
+				"toolReferenceName": "binaryScan",
+				"displayName": "%tool.binaryScan%",
+				"modelDescription": "Scan a file for embedded files and data (archives, compressed data, programs, images, keys, file systems) and show an entropy map that reveals packed or encrypted regions. Useful for firmware and droppers.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(search)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the binary file"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
 			}
 		],
 		"configuration": {
@@ -412,6 +556,34 @@
 					"minimum": 0,
 					"maximum": 128,
 					"description": "%config.agent.maxExternalTools%"
+				},
+				"localcode.re.agentTools": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"always",
+						"off"
+					],
+					"enumDescriptions": [
+						"%config.re.agentTools.auto%",
+						"%config.re.agentTools.always%",
+						"%config.re.agentTools.off%"
+					],
+					"default": "auto",
+					"description": "%config.re.agentTools%"
+				},
+				"localcode.reMode.detail": {
+					"type": "string",
+					"enum": [
+						"stepByStep",
+						"concise"
+					],
+					"enumDescriptions": [
+						"%config.reMode.detail.stepByStep%",
+						"%config.reMode.detail.concise%"
+					],
+					"default": "stepByStep",
+					"description": "%config.reMode.detail%"
 				},
 				"localcode.contextLength": {
 					"type": "number",
@@ -666,6 +838,24 @@
 				"category": "LocalCode"
 			},
 			{
+				"command": "localcode.re.openBinary",
+				"title": "%command.re.openBinary%",
+				"category": "LocalCode",
+				"icon": "$(file-binary)"
+			},
+			{
+				"command": "localcode.re.analyze",
+				"title": "%command.re.analyze%",
+				"category": "LocalCode",
+				"icon": "$(sparkle)"
+			},
+			{
+				"command": "localcode.re.showHex",
+				"title": "%command.re.showHex%",
+				"category": "LocalCode",
+				"icon": "$(output)"
+			},
+			{
 				"command": "localcode.setup",
 				"title": "%command.setup%",
 				"category": "LocalCode"
@@ -792,6 +982,23 @@
 				{
 					"command": "localcode.retryWithModel",
 					"when": "false"
+				}
+			],
+			"explorer/context": [
+				{
+					"command": "localcode.re.analyze",
+					"when": "resourceScheme == file && resourceExtname =~ /^\\.(exe|dll|sys|ocx|scr|efi|so|dylib|o|ko|elf|bin|axf|apk|dex|jar|aab|ipa|class|pyc|wasm|node|msi)$/i",
+					"group": "localcode@1"
+				},
+				{
+					"command": "localcode.re.openBinary",
+					"when": "resourceScheme == file && resourceExtname =~ /^\\.(exe|dll|sys|ocx|scr|efi|so|dylib|o|ko|elf|bin|axf|apk|dex|jar|aab|ipa|class|pyc|wasm|node|msi)$/i",
+					"group": "localcode@2"
+				},
+				{
+					"command": "localcode.re.showHex",
+					"when": "resourceScheme == file && resourceExtname =~ /^\\.(exe|dll|sys|ocx|scr|efi|so|dylib|o|ko|elf|bin|axf|apk|dex|jar|aab|ipa|class|pyc|wasm|node|msi)$/i",
+					"group": "localcode@3"
 				}
 			]
 		}

@@ -5,10 +5,12 @@
 
 // Pure helpers for the chat slash commands, follow-ups and the answer info line (no vscode import).
 
-/** Chat slash commands with a task-specific prompt (`/learn` is a mode, not listed here). */
-export type SlashCommand = 'explain' | 'fix' | 'tests' | 'doc' | 'review' | 'simplify' | 'commit';
+import { reTaskInstruction } from './reMode';
 
-const SLASH_COMMANDS: readonly SlashCommand[] = ['explain', 'fix', 'tests', 'doc', 'review', 'simplify', 'commit'];
+/** Chat slash commands with a task-specific prompt (`/learn` is a mode, not listed here). */
+export type SlashCommand = 'explain' | 'fix' | 'tests' | 'doc' | 'review' | 'simplify' | 'commit' | 're';
+
+const SLASH_COMMANDS: readonly SlashCommand[] = ['explain', 'fix', 'tests', 'doc', 'review', 'simplify', 'commit', 're'];
 
 /** True for the commands built by {@link slashCommandPrompt}. */
 export function isSlashCommand(command: string | undefined): command is SlashCommand {
@@ -17,7 +19,7 @@ export function isSlashCommand(command: string | undefined): command is SlashCom
 
 /** Commands that only answer: they never edit files, even in edit or agent mode. */
 export function isAnswerOnlyCommand(command: SlashCommand): boolean {
-	return command === 'explain' || command === 'review' || command === 'commit';
+	return command === 'explain' || command === 'review' || command === 'commit' || command === 're';
 }
 
 /** What a slash command prompt is built from. */
@@ -100,6 +102,8 @@ function taskInstruction(command: SlashCommand, target: string, ctx: SlashComman
 				'Remove duplication and dead code, use clearer names and simpler control flow. Keep the public names and behavior the same.',
 				ctx.canEdit ? 'Make the changes in the file with the edit tool, then summarize them in one or two sentences.' : 'Show the simplified code in one fenced code block, then summarize the changes in one or two sentences.',
 			];
+		case 're':
+			return reTaskInstruction(false);
 		case 'commit':
 			return [
 				'Write a git commit message for the changes below.',
@@ -128,6 +132,8 @@ function learnInstruction(command: SlashCommand, target: string, ctx: SlashComma
 			return [`${ctx.diff ? 'Review my uncommitted changes below' : `Review ${target}`} like a teacher. Point out the problems as hints or questions so I can find and fix them myself. ${noCode}`];
 		case 'simplify':
 			return [`Help me simplify ${target}. Point out what could be simpler and why, as hints. ${noCode}`];
+		case 're':
+			return reTaskInstruction(true);
 		case 'commit':
 			return ['Help me write a good commit message for the changes below. Explain what a good subject line and body look like and what these changes are about, then let me write it.'];
 	}

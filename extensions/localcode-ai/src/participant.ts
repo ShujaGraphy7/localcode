@@ -20,6 +20,8 @@ import { explanationLanguage, languageInstruction } from './models/language';
 import { ConceptTrailerFilter, tutorInstructions } from './models/learn';
 import { ExternalTool, ExternalToolSelection, externalToolBudget, externalToolsPrompt, findHiddenTools, schemaCharBudget, selectExternalTools, wrapExternalOutput } from './models/toolSelection';
 import { parseParamBillions } from './models/fim';
+import { ReToolSetting, reInstructions, shouldOfferReTools } from './models/reMode';
+import { BINARY_TOOL_NAMES, looksBinary } from './re/binaryTools';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
@@ -192,7 +194,9 @@ export class LocalChatParticipants implements vscode.Disposable {
 		const command = mode !== 'terminal' && isSlashCommand(request.command) ? request.command : undefined;
 		// /explain, /review and /commit answer only: no edit or terminal tools, even in edit or agent mode.
 		const answerOnly = !!command && isAnswerOnlyCommand(command);
-		const { tools, external } = this.toolsFor(mode, request, learn, answerOnly);
+		const cfg = vscode.workspace.getConfiguration('localcode');
+		const offerRe = shouldOfferReTools({ command, setting: cfg.get<ReToolSetting>('re.agentTools', 'auto'), prompt: request.prompt, binaryAttached: attachedBinaries(request).length > 0, terminal: mode === 'terminal' });
+		const { tools, external } = this.toolsFor(mode, request, learn, answerOnly, offerRe);
 		let prompt = request.prompt;
 		let includeActiveFile = mode !== 'terminal';
 		if (command) {
@@ -221,7 +225,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			}
 		}
 		const messages: vscode.LanguageModelChatMessage[] = [
-			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn, externalToolsPrompt(external.offered, external.hidden.length)))),
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn, [externalToolsPrompt(external.offered, external.hidden.length), offerRe ? reInstructions({ learn, allowSolutions: cfg.get<boolean>('learnMode.allowSolutions', true), detail: cfg.get<'stepByStep' | 'concise'>('reMode.detail', 'stepByStep') }) : ''].filter(Boolean).join('\n')))),
 			...historyToMessages(context),
 			vscode.LanguageModelChatMessage.User(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, prompt))),
 		];
@@ -422,8 +426,8 @@ export class LocalChatParticipants implements vscode.Disposable {
 	 * search tools: the student writes the code), plus tools from MCP servers and other extensions
 	 * that the user enabled in the tool picker, limited for small models (`models/toolSelection.ts`).
 	 */
-	private toolsFor(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean): { tools: vscode.LanguageModelChatTool[]; external: ExternalToolSelection } {
-		const tools = this.ownTools(mode, request, learn || answerOnly);
+	private toolsFor(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean, offerRe = false): { tools: vscode.LanguageModelChatTool[]; external: ExternalToolSelection } {
+		const tools = this.ownTools(mode, request, learn || answerOnly, offerRe);
 		const external = this.externalTools(mode, request, learn, answerOnly);
 		tools.push(...external.offered.map(toChatTool));
 		if (external.hidden.length) {
@@ -432,7 +436,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		return { tools, external };
 	}
 
-	private ownTools(mode: Mode, request: vscode.ChatRequest, restricted: boolean): vscode.LanguageModelChatTool[] {
+	private ownTools(mode: Mode, request: vscode.ChatRequest, restricted: boolean, offerRe: boolean): vscode.LanguageModelChatTool[] {
 		if (mode === 'terminal') {
 			return [];
 		}
@@ -449,6 +453,10 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		const out: vscode.LanguageModelChatTool[] = READ_ONLY_TOOL_NAMES.flatMap(pick);
+		// The binary inspector only reads bytes, so it is offered in every mode and folder.
+		if (offerRe && vscode.workspace.workspaceFolders?.length) {
+			out.push(...BINARY_TOOL_NAMES.flatMap(pick));
+		}
 		if (restricted || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
 			return out;
 		}
@@ -783,9 +791,13 @@ async function buildUserPrompt(request: vscode.ChatRequest, includeActiveFile: b
 				if (stat.type & vscode.FileType.Directory) {
 					const entries = await vscode.workspace.fs.readDirectory(v);
 					parts.push(`Folder ${displayPath(v)}:\n${entries.map(([n, t]) => (t & vscode.FileType.Directory ? n + '/' : n)).join('\n')}`);
+				} else if (looksBinary(v)) {
+					parts.push(binaryNote(v, stat.size));
 				} else {
 					parts.push(fileBlock(displayPath(v), await readText(v)));
 				}
+			} else if (v instanceof vscode.Location && looksBinary(v.uri)) {
+				parts.push(binaryNote(v.uri, (await vscode.workspace.fs.stat(v.uri)).size));
 			} else if (v instanceof vscode.Location) {
 				const doc = await vscode.workspace.openTextDocument(v.uri);
 				const isSelection = ref.id.includes('selection') || !v.range.isEmpty;
@@ -809,6 +821,19 @@ async function buildUserPrompt(request: vscode.ChatRequest, includeActiveFile: b
 	}
 	const context = parts.length ? `Context:\n${parts.join('\n\n')}\n\n` : '';
 	return `${context}${prompt}`;
+}
+
+/** Files attached to the request that look like binaries. */
+function attachedBinaries(request: vscode.ChatRequest): vscode.Uri[] {
+	return request.references
+		.map(r => r.value instanceof vscode.Uri ? r.value : r.value instanceof vscode.Location ? r.value.uri : undefined)
+		.filter((u): u is vscode.Uri => !!u && looksBinary(u));
+}
+
+/** Stands in for a binary's bytes in the prompt; the model inspects it with the tools. */
+function binaryNote(uri: vscode.Uri, size: number): string {
+	const kb = size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`;
+	return `Binary file ${displayPath(uri)} (${kb}) — inspect it with the reverse-engineering tools (start with localcode_binaryInfo); its bytes are not shown here.`;
 }
 
 /**
