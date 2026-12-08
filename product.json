@@ -256,6 +256,5 @@
 		"publisherUrl": ""
 	},
 	"quality": "release",
-	"updateUrl": "https://github.com/ShujaGraphy7/localcode/releases/latest/download",
-	"win32VersionedUpdate": true
+	"updateUrl": "https://github.com/ShujaGraphy7/localcode/releases/latest/download"
 }

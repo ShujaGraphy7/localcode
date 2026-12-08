@@ -2,11 +2,16 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
-## v0.2.4 — Windows updates fixed and one settings gear
+## v0.2.5 — Windows updates fixed
 
-- **Windows updates install again.** Updating from v0.2.3 or earlier failed with "Failed to install … update" and could leave LocalCode without its AI extension ("The extension 'vscode.localcode-ai' cannot be installed because it was not found"). Updates now install into a version folder, as VS Code's own builds do. If your LocalCode on Windows is in that state, install the latest version once from the releases page; your settings and chats are kept.
+- **Windows updates install again.** Updating LocalCode on Windows failed with "Failed to install … update" and could leave it without its AI extension ("The extension 'vscode.localcode-ai' cannot be installed because it was not found"). The setup now applies the downloaded update itself once LocalCode has closed, and puts the previous version back if any file can't be replaced, so a failed update never breaks LocalCode. If your LocalCode on Windows is already in that state, install the latest version once from the releases page; your settings and chats are kept.
 - The Windows update progress says "Updating LocalCode…" instead of "Updating Visual Studio Code…".
-- **One gear at the top right:** LocalCode Settings is now the first item of the gear menu (still `Ctrl/Cmd+Shift+J`), instead of a second gear next to it.
+- **One gear at the top right** (from v0.2.4, now on Windows too): LocalCode Settings is the first item of the gear menu (still `Ctrl/Cmd+Shift+J`).
+
+## v0.2.4 — One settings gear (macOS)
+
+- **One gear at the top right:** LocalCode Settings is now the first item of the gear menu (still `Cmd+Shift+J`), instead of a second gear next to it.
+- Released for macOS only; the Windows build is v0.2.5.
 
 ## v0.2.3 — Clearer Hugging Face installs
 

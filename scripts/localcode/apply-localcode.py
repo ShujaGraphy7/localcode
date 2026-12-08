@@ -63,10 +63,6 @@ def product(text):
 		# Dev builds have no commit, so they never check.
 		'quality': 'release',
 		'updateUrl': 'https://github.com/ShujaGraphy7/localcode/releases/latest/download',
-		# Windows: install updates in a version folder ({app}\<commit>\, new_LocalCode.exe), as VS Code's
-		# own builds do. The update helper (inno_updater) only swaps versioned installs; without this
-		# the setup writes the update to {app}\_ and the helper fails with "New executable not found".
-		'win32VersionedUpdate': True,
 		'extensionsGallery': {
 			'serviceUrl': 'https://open-vsx.org/vscode/gallery',
 			'itemUrl': 'https://open-vsx.org/vscode/item',
@@ -359,6 +355,39 @@ edit('build/gulpfile.vscode.ts', packaging_without_copilot)
 
 def setup_update_message(text):
 	return re.sub(r'^(UpdatingVisualStudioCode=.*)$', lambda m: m.group(1).replace('Visual Studio Code', 'LocalCode'), text, flags=re.M)
+
+
+# Windows background updates: VS Code's update helper (inno_updater v0.26) only applies versioned
+# updates (it looks for {app}\new_LocalCode.exe and failed with "New executable not found",
+# leaving the install without its built-in extensions). The versioned layout needs Microsoft's own
+# Electron build, so the setup applies an update staged in {app}\_ itself, with rollback.
+
+LOCALCODE_STAGED_UPDATE_PASCAL = "// LocalCode: VS Code's inno_updater only applies versioned updates (new_<exe>.exe). LocalCode is not\n// versioned (that layout needs Microsoft's own Electron build), so a background update staged in\n// {app}\\_ is applied here once the app has quit: the current files move to {app}\\_old, the staged\n// ones move into place, and on any failure everything moves back, so the old version keeps working.\nfunction LocalCodeIsKeptEntry(Name: String): Boolean;\nvar\n  Lower: String;\nbegin\n  Lower := Lowercase(Name);\n  Result := (Lower = '_') or (Lower = '_old') or (Lower = 'tools') or (Lower = 'updating_version') or (Pos('unins', Lower) = 1);\nend;\n\nprocedure LocalCodeListEntries(Dir: String; SkipKept: Boolean; Names: TStringList);\nvar\n  FindRec: TFindRec;\nbegin\n  if FindFirst(Dir + '\\*', FindRec) then\n  try\n    repeat\n      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and (not SkipKept or not LocalCodeIsKeptEntry(FindRec.Name)) then\n        Names.Add(FindRec.Name);\n    until not FindNext(FindRec);\n  finally\n    FindClose(FindRec);\n  end;\nend;\n\nfunction LocalCodeMoveEntries(Names: TStringList; FromDir: String; ToDir: String; Moved: TStringList): Boolean;\nvar\n  I: Integer;\nbegin\n  Result := True;\n  for I := 0 to Names.Count - 1 do\n  begin\n    if RenameFile(FromDir + '\\' + Names[I], ToDir + '\\' + Names[I]) then\n      Moved.Add(Names[I])\n    else\n    begin\n      Log('LocalCode update: could not move ' + FromDir + '\\' + Names[I] + ' to ' + ToDir);\n      Result := False;\n      Exit;\n    end;\n  end;\nend;\n\nprocedure LocalCodeMoveBack(Moved: TStringList; FromDir: String; ToDir: String);\nvar\n  I: Integer;\nbegin\n  for I := Moved.Count - 1 downto 0 do\n    if not RenameFile(FromDir + '\\' + Moved[I], ToDir + '\\' + Moved[I]) then\n      Log('LocalCode update: could not move back ' + FromDir + '\\' + Moved[I]);\nend;\n\nfunction LocalCodeApplyStagedUpdate(): Boolean;\nvar\n  App, Staged, Backup: String;\n  Current, CurrentMoved, Incoming, IncomingMoved: TStringList;\n  Attempt: Integer;\n  Ok: Boolean;\nbegin\n  Result := False;\n  App := ExpandConstant('{app}');\n  Staged := App + '\\_';\n  Backup := App + '\\_old';\n  if not DirExists(Staged) then\n  begin\n    Log('LocalCode update: no staged update in ' + Staged);\n    Exit;\n  end;\n  if DirExists(Backup) then\n    DelTree(Backup, True, True, True);\n  if not CreateDir(Backup) then\n  begin\n    Log('LocalCode update: could not create ' + Backup);\n    Exit;\n  end;\n  Current := TStringList.Create;\n  CurrentMoved := TStringList.Create;\n  Incoming := TStringList.Create;\n  IncomingMoved := TStringList.Create;\n  try\n    LocalCodeListEntries(App, True, Current);\n    LocalCodeListEntries(Staged, False, Incoming);\n    // Processes of the old version can take a moment to release their files.\n    Ok := False;\n    for Attempt := 1 to 10 do\n    begin\n      CurrentMoved.Clear;\n      if LocalCodeMoveEntries(Current, App, Backup, CurrentMoved) then\n      begin\n        Ok := True;\n        Break;\n      end;\n      LocalCodeMoveBack(CurrentMoved, Backup, App);\n      Sleep(1000);\n    end;\n    if not Ok then\n    begin\n      Log('LocalCode update: files of the current version are in use; the update was not applied');\n      DelTree(Backup, True, True, True);\n      Exit;\n    end;\n    if not LocalCodeMoveEntries(Incoming, Staged, App, IncomingMoved) then\n    begin\n      Log('LocalCode update: could not move the new version into place; restoring the current version');\n      LocalCodeMoveBack(IncomingMoved, App, Staged);\n      LocalCodeMoveBack(CurrentMoved, Backup, App);\n      Exit;\n    end;\n    RemoveDir(Staged);\n    // Files still locked stay in _old and are removed by the next update.\n    DelTree(Backup, True, True, True);\n    Result := True;\n  finally\n    Current.Free;\n    CurrentMoved.Free;\n    Incoming.Free;\n    IncomingMoved.Free;\n  end;\nend;\n\n"
+
+
+def setup_apply_staged_update(text):
+	if 'LocalCodeApplyStagedUpdate' in text:
+		return text
+	text = text.replace('procedure CurStepChanged(CurStep: TSetupStep);\n', LOCALCODE_STAGED_UPDATE_PASCAL + 'procedure CurStepChanged(CurStep: TSetupStep);\n', 1)
+	call = """        Log('Invoking inno_updater for background update');
+        Exec(ExpandConstant('{app}\\{#VersionedResourcesFolder}\\tools\\inno_updater.exe'), ExpandConstant('"{app}\\{#ExeBasename}.exe" ' + BoolToStr(LockFileExists()) + ' "{cm:UpdatingVisualStudioCode}"'), '', SW_SHOW, ewWaitUntilTerminated, UpdateResultCode);
+"""
+	replacement = """        if IsVersionedUpdate() then begin
+          Log('Invoking inno_updater for background update');
+          Exec(ExpandConstant('{app}\\{#VersionedResourcesFolder}\\tools\\inno_updater.exe'), ExpandConstant('"{app}\\{#ExeBasename}.exe" ' + BoolToStr(LockFileExists()) + ' "{cm:UpdatingVisualStudioCode}"'), '', SW_SHOW, ewWaitUntilTerminated, UpdateResultCode);
+        end else begin
+          // LocalCode: inno_updater can't apply an update staged in {app}\\_ (see LocalCodeApplyStagedUpdate).
+          if LocalCodeApplyStagedUpdate() then
+            Log('LocalCode update: applied the staged update')
+          else
+            Log('LocalCode update: the staged update was not applied');
+        end;
+"""
+	assert call in text, 'inno_updater call not found in code.iss'
+	return text.replace(call, replacement, 1)
+
+
+edit('build/win32/code.iss', setup_apply_staged_update)
 
 
 for messages in sorted((ROOT / 'build/win32/i18n').glob('messages.*.isl')):

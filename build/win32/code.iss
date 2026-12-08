@@ -1817,6 +1817,128 @@ end;
 #include AddBackslash(SourcePath) + "copilot.iss"
 #endif
 
+// LocalCode: VS Code's inno_updater only applies versioned updates (new_<exe>.exe). LocalCode is not
+// versioned (that layout needs Microsoft's own Electron build), so a background update staged in
+// {app}\_ is applied here once the app has quit: the current files move to {app}\_old, the staged
+// ones move into place, and on any failure everything moves back, so the old version keeps working.
+function LocalCodeIsKeptEntry(Name: String): Boolean;
+var
+  Lower: String;
+begin
+  Lower := Lowercase(Name);
+  Result := (Lower = '_') or (Lower = '_old') or (Lower = 'tools') or (Lower = 'updating_version') or (Pos('unins', Lower) = 1);
+end;
+
+procedure LocalCodeListEntries(Dir: String; SkipKept: Boolean; Names: TStringList);
+var
+  FindRec: TFindRec;
+begin
+  if FindFirst(Dir + '\*', FindRec) then
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') and (not SkipKept or not LocalCodeIsKeptEntry(FindRec.Name)) then
+        Names.Add(FindRec.Name);
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+function LocalCodeMoveEntries(Names: TStringList; FromDir: String; ToDir: String; Moved: TStringList): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 0 to Names.Count - 1 do
+  begin
+    if RenameFile(FromDir + '\' + Names[I], ToDir + '\' + Names[I]) then
+      Moved.Add(Names[I])
+    else
+    begin
+      Log('LocalCode update: could not move ' + FromDir + '\' + Names[I] + ' to ' + ToDir);
+      Result := False;
+      Exit;
+    end;
+  end;
+end;
+
+procedure LocalCodeMoveBack(Moved: TStringList; FromDir: String; ToDir: String);
+var
+  I: Integer;
+begin
+  for I := Moved.Count - 1 downto 0 do
+    if not RenameFile(FromDir + '\' + Moved[I], ToDir + '\' + Moved[I]) then
+      Log('LocalCode update: could not move back ' + FromDir + '\' + Moved[I]);
+end;
+
+function LocalCodeApplyStagedUpdate(): Boolean;
+var
+  App, Staged, Backup: String;
+  Current, CurrentMoved, Incoming, IncomingMoved: TStringList;
+  Attempt: Integer;
+  Ok: Boolean;
+begin
+  Result := False;
+  App := ExpandConstant('{app}');
+  Staged := App + '\_';
+  Backup := App + '\_old';
+  if not DirExists(Staged) then
+  begin
+    Log('LocalCode update: no staged update in ' + Staged);
+    Exit;
+  end;
+  if DirExists(Backup) then
+    DelTree(Backup, True, True, True);
+  if not CreateDir(Backup) then
+  begin
+    Log('LocalCode update: could not create ' + Backup);
+    Exit;
+  end;
+  Current := TStringList.Create;
+  CurrentMoved := TStringList.Create;
+  Incoming := TStringList.Create;
+  IncomingMoved := TStringList.Create;
+  try
+    LocalCodeListEntries(App, True, Current);
+    LocalCodeListEntries(Staged, False, Incoming);
+    // Processes of the old version can take a moment to release their files.
+    Ok := False;
+    for Attempt := 1 to 10 do
+    begin
+      CurrentMoved.Clear;
+      if LocalCodeMoveEntries(Current, App, Backup, CurrentMoved) then
+      begin
+        Ok := True;
+        Break;
+      end;
+      LocalCodeMoveBack(CurrentMoved, Backup, App);
+      Sleep(1000);
+    end;
+    if not Ok then
+    begin
+      Log('LocalCode update: files of the current version are in use; the update was not applied');
+      DelTree(Backup, True, True, True);
+      Exit;
+    end;
+    if not LocalCodeMoveEntries(Incoming, Staged, App, IncomingMoved) then
+    begin
+      Log('LocalCode update: could not move the new version into place; restoring the current version');
+      LocalCodeMoveBack(IncomingMoved, App, Staged);
+      LocalCodeMoveBack(CurrentMoved, Backup, App);
+      Exit;
+    end;
+    RemoveDir(Staged);
+    // Files still locked stay in _old and are removed by the next update.
+    DelTree(Backup, True, True, True);
+    Result := True;
+  finally
+    Current.Free;
+    CurrentMoved.Free;
+    Incoming.Free;
+    IncomingMoved.Free;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   UpdateResultCode: Integer;
@@ -1860,8 +1982,16 @@ begin
 
       if not SessionEndFileExists() and not CancelFileExists() then begin
         StopTunnelServiceIfNeeded();
-        Log('Invoking inno_updater for background update');
-        Exec(ExpandConstant('{app}\{#VersionedResourcesFolder}\tools\inno_updater.exe'), ExpandConstant('"{app}\{#ExeBasename}.exe" ' + BoolToStr(LockFileExists()) + ' "{cm:UpdatingVisualStudioCode}"'), '', SW_SHOW, ewWaitUntilTerminated, UpdateResultCode);
+        if IsVersionedUpdate() then begin
+          Log('Invoking inno_updater for background update');
+          Exec(ExpandConstant('{app}\{#VersionedResourcesFolder}\tools\inno_updater.exe'), ExpandConstant('"{app}\{#ExeBasename}.exe" ' + BoolToStr(LockFileExists()) + ' "{cm:UpdatingVisualStudioCode}"'), '', SW_SHOW, ewWaitUntilTerminated, UpdateResultCode);
+        end else begin
+          // LocalCode: inno_updater can't apply an update staged in {app}\_ (see LocalCodeApplyStagedUpdate).
+          if LocalCodeApplyStagedUpdate() then
+            Log('LocalCode update: applied the staged update')
+          else
+            Log('LocalCode update: the staged update was not applied');
+        end;
         DeleteFile(ExpandConstant('{app}\updating_version'));
         Log('inno_updater completed successfully');
         #if "system" == InstallTarget
