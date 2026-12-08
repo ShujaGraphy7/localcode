@@ -4,6 +4,8 @@ LocalCode's versions follow [semantic versioning](https://semver.org): while in 
 
 ## Unreleased
 
+- **Windows updates install again.** Updating from v0.2.3 or earlier failed with "Failed to install … update" and could leave LocalCode without its AI extension ("The extension 'vscode.localcode-ai' cannot be installed because it was not found"). Updates now install into a version folder, as VS Code's own builds do. If your LocalCode on Windows is in that state, install the latest version once from the releases page; your settings and chats are kept.
+- The Windows update progress says "Updating LocalCode…" instead of "Updating Visual Studio Code…".
 - **One gear at the top right:** LocalCode Settings is now the first item of the gear menu (still `Ctrl/Cmd+Shift+J`), instead of a second gear next to it.
 
 ## v0.2.3 — Clearer Hugging Face installs

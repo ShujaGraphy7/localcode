@@ -8,6 +8,8 @@
 
 **"Ollama chat failed (500): … An existing connection was forcibly closed" or "… ran out of memory".** Ollama's process for the model stopped, almost always because the computer ran out of memory (the chat model, the Tab model and the context window all need room). LocalCode retries once with half the context window and keeps the smaller one for that model until you restart LocalCode. If it still fails: close other apps, choose a smaller chat model (★ in **LocalCode: Install Local Model** marks what fits), or lower **Context Length** in LocalCode Settings (`localcode.contextLength`, e.g. `8192`). Updating Ollama also helps.
 
+**Windows: "Failed to install Visual Studio Code update", then "The extension 'vscode.localcode-ai' cannot be installed because it was not found".** Updating from LocalCode v0.2.3 or earlier could fail halfway and leave the install broken (fixed in v0.2.4). Close LocalCode, download the latest `…-windows-x64-setup.exe` from the [releases page](https://github.com/ShujaGraphy7/localcode/releases/latest) and run it; your settings, chats and models are kept. The update log is in `%TEMP%\vscode-inno-updater-*.log`. If an antivirus asks about LocalCode's updater, allow it.
+
 **Chat answers are slow.** The first request after a while loads the model into memory (a few seconds). For faster answers choose a smaller model, or turn on free online models. Large models on computers without Apple silicon or a GPU run on the CPU and are slow.
 
 **No Tab suggestions.** Check the status bar shows `Tab: <model>`. Install `qwen2.5-coder:1.5b` if you have no small code model. Suggestions appear after a short pause in typing; if your computer is slow, choose a smaller Tab model.
