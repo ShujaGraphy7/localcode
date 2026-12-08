@@ -533,6 +533,9 @@
 			"postInstall": [
 				"clearQuarantine",
 				"chmod"
+			],
+			"dependsOn": [
+				"opengrep-rules"
 			]
 		},
 		"rz-ghidra": {
@@ -632,6 +635,43 @@
 				],
 				"regex": "(\\d+\\.\\d+\\.\\d+)",
 				"min": "16.0.0"
+			}
+		},
+		"opengrep-rules": {
+			"label": "OpenGrep rules",
+			"version": "2025-11-28",
+			"license": "see LICENSE in the rules",
+			"homepage": "https://github.com/opengrep/opengrep-rules",
+			"group": "rules",
+			"description": "Community security rules for OpenGrep (about 2,000 rules for many languages).",
+			"bins": {
+				"root": {
+					"darwin": "README.md",
+					"win32": "README.md"
+				}
+			},
+			"assets": {
+				"darwin-arm64": {
+					"url": "https://codeload.github.com/opengrep/opengrep-rules/zip/f1d2b562b414783763fd02a6ed2736eaed622efa",
+					"sha256": "37fb7d5bb0972dab0d1e5f502e491b88503336d3bd3667d4627a2f699b8e9227",
+					"size": 3431434,
+					"archive": "zip",
+					"strip": 1
+				},
+				"darwin-x64": {
+					"url": "https://codeload.github.com/opengrep/opengrep-rules/zip/f1d2b562b414783763fd02a6ed2736eaed622efa",
+					"sha256": "37fb7d5bb0972dab0d1e5f502e491b88503336d3bd3667d4627a2f699b8e9227",
+					"size": 3431434,
+					"archive": "zip",
+					"strip": 1
+				},
+				"win32-x64": {
+					"url": "https://codeload.github.com/opengrep/opengrep-rules/zip/f1d2b562b414783763fd02a6ed2736eaed622efa",
+					"sha256": "37fb7d5bb0972dab0d1e5f502e491b88503336d3bd3667d4627a2f699b8e9227",
+					"size": 3431434,
+					"archive": "zip",
+					"strip": 1
+				}
 			}
 		}
 	}

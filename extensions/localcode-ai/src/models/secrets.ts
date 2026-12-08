@@ -185,6 +185,21 @@ export function redactSecrets(text: string): { readonly text: string; readonly f
 	return { text: out, findings };
 }
 
+/** Secrets in a text with their positions (for the security scan). */
+export function findSecrets(text: string): { readonly kind: string; readonly index: number; readonly length: number }[] {
+	const found: { kind: string; index: number; length: number }[] = [];
+	for (const detector of DETECTORS) {
+		const pattern = new RegExp(detector.pattern.source, detector.pattern.flags.includes('g') ? detector.pattern.flags : `${detector.pattern.flags}g`);
+		for (const m of text.matchAll(pattern)) {
+			const result = detector.replace(m[0], m.groups ?? {});
+			if (result && !found.some(f => m.index! < f.index + f.length && f.index < m.index! + m[0].length)) {
+				found.push({ kind: result.kind, index: m.index!, length: m[0].length });
+			}
+		}
+	}
+	return found.sort((a, b) => a.index - b.index);
+}
+
 /** Distinct kinds in `findings`, in the order first found. */
 export function secretKinds(findings: readonly SecretFinding[]): string[] {
 	return [...new Set(findings.map(f => f.kind))];

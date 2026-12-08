@@ -62,7 +62,7 @@ export interface ToolManifest {
 }
 
 /** Hosts downloads may come from (plus a mirror the user configures). */
-export const DOWNLOAD_HOSTS = ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'api.nuget.org', 'builds.dotnet.microsoft.com'];
+export const DOWNLOAD_HOSTS = ['github.com', 'codeload.github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'api.nuget.org', 'builds.dotnet.microsoft.com'];
 
 export function platformKey(platform: string, arch: string): PlatformKey | undefined {
 	if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) {

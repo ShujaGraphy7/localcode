@@ -96,6 +96,10 @@
 						"description": "%command.slash.re%"
 					},
 					{
+						"name": "scan",
+						"description": "%command.slash.scan%"
+					},
+					{
 						"name": "fix",
 						"description": "%command.slash.fix%"
 					},
@@ -147,6 +151,10 @@
 						"description": "%command.slash.re%"
 					},
 					{
+						"name": "scan",
+						"description": "%command.slash.scan%"
+					},
+					{
 						"name": "fix",
 						"description": "%command.slash.fix%"
 					},
@@ -196,6 +204,10 @@
 					{
 						"name": "re",
 						"description": "%command.slash.re%"
+					},
+					{
+						"name": "scan",
+						"description": "%command.slash.scan%"
 					},
 					{
 						"name": "fix",
@@ -1229,6 +1241,44 @@
 					"type": "boolean",
 					"default": true,
 					"description": "%config.webSearch.confirm%"
+				},
+				"localcode.security.engine": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"opengrep",
+						"secretsOnly"
+					],
+					"enumDescriptions": [
+						"%config.security.engine.auto%",
+						"%config.security.engine.opengrep%",
+						"%config.security.engine.secretsOnly%"
+					],
+					"default": "auto",
+					"description": "%config.security.engine%"
+				},
+				"localcode.security.minSeverity": {
+					"type": "string",
+					"enum": [
+						"error",
+						"warning",
+						"info"
+					],
+					"default": "warning",
+					"description": "%config.security.minSeverity%"
+				},
+				"localcode.security.scanOnSave": {
+					"type": "boolean",
+					"default": false,
+					"description": "%config.security.scanOnSave%"
+				},
+				"localcode.security.exclude": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"description": "%config.security.exclude%"
 				}
 			}
 		},
@@ -1421,6 +1471,21 @@
 			{
 				"command": "localcode.codebase.menu",
 				"title": "%command.codebase.menu%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.mcp.presets",
+				"title": "%command.mcp.presets%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.security.scan",
+				"title": "%command.security.scan%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.security.clear",
+				"title": "%command.security.clear%",
 				"category": "LocalCode"
 			}
 		],

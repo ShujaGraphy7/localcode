@@ -26,6 +26,7 @@ import { ENGINE_TOOL_NAMES, MISSING_PREFIX } from './re/engineTools';
 import { DYNAMIC_TOOL_NAMES, dynamicAnalysisEnabled } from './re/dynamicTools';
 import { codebaseIndexer } from './codebaseIndex';
 import { WEB_TOOL_NAMES, webSearchEnabled, webTools } from './webTools';
+import { securityScanner } from './securityScan';
 import { mentionsProject } from './models/codeIndex';
 import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_BYTES, visionFromName } from './models/modelCapabilities';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
@@ -303,6 +304,14 @@ export class LocalChatParticipants implements vscode.Disposable {
 		if (command === 'tests' && folder) {
 			return { context: { ...base, ...await findTestSetup(folder) } };
 		}
+		if (command === 'scan') {
+			const scanner = securityScanner();
+			if (!scanner) {
+				return { context: { ...base, findings: 'The security scanner is not available.' } };
+			}
+			const result = await scanner.scan(token);
+			return { context: { ...base, findings: result.summary } };
+		}
 		return { context: base };
 	}
 
@@ -440,7 +449,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 	 */
 	private toolsFor(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean, offerRe = false): { tools: vscode.LanguageModelChatTool[]; external: ExternalToolSelection } {
 		const tools = this.ownTools(mode, request, learn || answerOnly, offerRe);
-		const external = this.externalTools(mode, request, learn, answerOnly);
+		const external = this.externalTools(mode, request, learn, answerOnly, offerRe);
 		tools.push(...external.offered.map(toChatTool));
 		if (external.hidden.length) {
 			tools.push(findToolsTool);
@@ -503,7 +512,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 	}
 
 	/** Tools from MCP servers and other extensions that the user enabled in the chat's tool picker. */
-	private externalTools(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean): ExternalToolSelection {
+	private externalTools(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean, offerRe: boolean): ExternalToolSelection {
 		const cfg = vscode.workspace.getConfiguration('localcode');
 		const setting = cfg.get<'auto' | 'all' | 'off'>('agent.mcpTools', 'auto');
 		const referenced = new Set((request.toolReferences ?? []).map(r => r.name));
@@ -536,6 +545,8 @@ export class LocalChatParticipants implements vscode.Disposable {
 			budget,
 			schemaCharBudget: schemaCharBudget(request.model.maxInputTokens || 16_384),
 			setting,
+			// Reverse-engineering servers first for /re and binaries.
+			...(offerRe ? { preferServers: ['radare2', 'ghidra', 'ida-pro', 'ida'] } : {}),
 		});
 		if (candidates.length) {
 			this.log.info(`[${mode}] external tools: ${selection.offered.length} offered, ${selection.hidden.length} hidden of ${candidates.length} (budget ${budget})`);

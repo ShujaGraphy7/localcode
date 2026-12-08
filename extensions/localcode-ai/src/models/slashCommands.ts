@@ -8,9 +8,9 @@
 import { reTaskInstruction } from './reMode';
 
 /** Chat slash commands with a task-specific prompt (`/learn` is a mode, not listed here). */
-export type SlashCommand = 'explain' | 'fix' | 'tests' | 'doc' | 'review' | 'simplify' | 'commit' | 're';
+export type SlashCommand = 'explain' | 'fix' | 'tests' | 'doc' | 'review' | 'simplify' | 'commit' | 're' | 'scan';
 
-const SLASH_COMMANDS: readonly SlashCommand[] = ['explain', 'fix', 'tests', 'doc', 'review', 'simplify', 'commit', 're'];
+const SLASH_COMMANDS: readonly SlashCommand[] = ['explain', 'fix', 'tests', 'doc', 'review', 'simplify', 'commit', 're', 'scan'];
 
 /** True for the commands built by {@link slashCommandPrompt}. */
 export function isSlashCommand(command: string | undefined): command is SlashCommand {
@@ -34,6 +34,8 @@ export interface SlashCommandContext {
 	readonly hasSelection: boolean;
 	/** Uncommitted (`/review`) or staged (`/commit`) changes, already capped. */
 	readonly diff?: string;
+	/** Security scan results, for `/scan`. */
+	readonly findings?: string;
 	/** Test framework the project uses, for `/tests`. */
 	readonly testFramework?: string;
 	/** A few existing test files, for `/tests` (names and location to follow). */
@@ -104,6 +106,13 @@ function taskInstruction(command: SlashCommand, target: string, ctx: SlashComman
 			];
 		case 're':
 			return reTaskInstruction(false);
+		case 'scan':
+			return [
+				'Here are the results of a security scan of my project.',
+				ctx.findings ?? '(no results)',
+				'Explain the most important findings first, in plain language: what the problem is, why it matters, and how to fix it. Group repeated findings. Say which ones may be false positives.',
+				ctx.canEdit ? 'Then fix the high-severity findings with the edit tool, one at a time, changing only what each fix needs, and summarize what you changed.' : 'Show the fix for each high-severity finding as a short code block.',
+			];
 		case 'commit':
 			return [
 				'Write a git commit message for the changes below.',
@@ -134,6 +143,8 @@ function learnInstruction(command: SlashCommand, target: string, ctx: SlashComma
 			return [`Help me simplify ${target}. Point out what could be simpler and why, as hints. ${noCode}`];
 		case 're':
 			return reTaskInstruction(true);
+		case 'scan':
+			return [`Here are the results of a security scan of my project:\n${ctx.findings ?? '(no results)'}\nTeach me about the most important ones: what kind of vulnerability each is and how attackers use it, then give me hints so I can fix them myself. ${noCode}`];
 		case 'commit':
 			return ['Help me write a good commit message for the changes below. Explain what a good subject line and body look like and what these changes are about, then let me write it.'];
 	}

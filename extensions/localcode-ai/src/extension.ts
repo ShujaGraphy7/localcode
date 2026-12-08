@@ -21,6 +21,8 @@ import { registerDynamicTools } from './re/dynamicTools';
 import { CodebaseIndexer, CodebaseSearchTool } from './codebaseIndex';
 import { codebaseMenu, setUpCodebaseSearch } from './codebaseCommands';
 import { WebTools, registerWebTools } from './webTools';
+import { showMcpPresets } from './mcpPresets';
+import { SecurityScanner, runSecurityScanCommand } from './securityScan';
 import { registerWorkspaceTools } from './workspaceTools';
 import { PowerMonitor } from './powerMonitor';
 import { StatsStore } from './stats';
@@ -52,6 +54,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const installer = new LocalModelInstaller(service, log);
 	const reTools = new ReToolManager(context, log);
 	const codebase = new CodebaseIndexer(context, power, log);
+	const scanner = new SecurityScanner(reTools, log);
 	const engines = new EngineTools(reTools, context.globalStorageUri.fsPath);
 	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
 	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
@@ -92,6 +95,10 @@ export function activate(context: vscode.ExtensionContext): void {
 		registerEngineTools(engines),
 		registerDynamicTools(reTools),
 		codebase,
+		scanner,
+		vscode.commands.registerCommand('localcode.security.scan', () => runSecurityScanCommand(scanner, reTools)),
+		vscode.commands.registerCommand('localcode.security.clear', () => scanner.clear()),
+		vscode.commands.registerCommand('localcode.mcp.presets', () => showMcpPresets()),
 		registerWebTools(new WebTools(context, pipeline, connectivity, log)),
 		vscode.lm.registerTool('localcode_codebaseSearch', new CodebaseSearchTool()),
 		vscode.commands.registerCommand('localcode.codebase.setup', () => setUpCodebaseSearch(installer, codebase)),
