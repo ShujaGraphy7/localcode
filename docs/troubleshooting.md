@@ -32,8 +32,6 @@
 
 **Windows: an RE tool disappears or "access is denied" after installing it.** Microsoft Defender sometimes quarantines reverse-engineering tools because malware analysts use them. Open Windows Security → Protection history, and restore the file if you trust it (it was checked against the official hash), or exclude LocalCode's tools folder. LocalCode never changes Defender settings.
 
-**macOS: "Needs Rosetta 2".** Some tools (FLOSS) only have an Intel build. Install Rosetta by running `softwareupdate --install-rosetta` in Terminal, then install the tool again.
-
 **macOS: the debugger doesn't start.** Install the developer tools with `xcode-select --install` and allow debugging with `sudo DevToolsSecurity -enable`.
 
 **Web search says it couldn't search DuckDuckGo.** DuckDuckGo sometimes shows a "are you a robot" check to automated searches. LocalCode then searches Wikipedia, MDN and Stack Overflow instead. For full web results, run your own [SearXNG](https://docs.searxng.org) and set `localcode.webSearch.provider` to `searxng`.

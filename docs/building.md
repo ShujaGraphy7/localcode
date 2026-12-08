@@ -77,6 +77,8 @@ cd extensions/localcode-ai
 
 `extensions/localcode-ai/re-tools.json` pins each downloadable engine: version, license, per-platform URL, size and SHA-256/SHA-512 hash, where the programs are inside the archive, and how to detect a copy already installed. A unit test (`reTools.test.ts`) validates it: HTTPS only, allowed hosts, hashes, sizes and a path for every program. To update an engine, change its version, URL, size and hash (take the hash from the release's published digest), then run the extension tests.
 
+Engines without a usable upstream download (rizin with rz-ghidra, pycdc, webcrack, frida-inject, WABT for Intel Macs) are built by `.github/workflows/re-tools.yml`: run it manually (**Actions → RE tools → Run workflow**, input `tag`, e.g. `re-tools-2`). It publishes a prerelease that never becomes the latest release (the updater reads the latest one) with a `SHA256SUMS` file, then a verify job downloads every engine in `re-tools.json` on macOS (both chips) and Windows, checks its hash and runs it. The verify job also runs weekly.
+
 ## Updating to a newer VS Code
 
 Merge the new upstream release, then run `python3 scripts/localcode/apply-localcode.py`. The script prints each file it changes and reports anything it could not find.

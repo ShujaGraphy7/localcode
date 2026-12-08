@@ -8,7 +8,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { assertSafeProgram, capOutput, sanitizeEnv } from '../models/reTools/spawnPolicy';
+import { assertSafeNodeScript, assertSafeProgram, capOutput, sanitizeEnv } from '../models/reTools/spawnPolicy';
 
 export interface RunOptions {
 	/** The file being analyzed (never run, and checked against the program). */
@@ -44,14 +44,45 @@ export function runTool(program: string, args: readonly string[], options: RunOp
 	return run;
 }
 
+/**
+ * Runs a JavaScript tool LocalCode downloaded (a manifest entry with `runWith: 'node'`) with
+ * LocalCode's own Node runtime: `process.execPath` with `ELECTRON_RUN_AS_NODE=1`, never a system
+ * `node` or a shell. The script must be inside LocalCode's tools folder (see assertSafeNodeScript).
+ */
+export function runNodeScript(script: string, args: readonly string[], options: RunOptions & { readonly toolsFolder: string }): Promise<RunResult> {
+	const start = () => {
+		// Real paths, so a link inside the tools folder can't lead outside it.
+		const real = fs.realpathSync(script);
+		if (!fs.statSync(real).isFile()) {
+			throw new Error(`${path.basename(script)} is not a file.`);
+		}
+		assertSafeNodeScript(real, fs.realpathSync(options.toolsFolder), options.analyzedPath, workspaceFolders(), caseInsensitive());
+		return spawnTool(process.execPath, [real, ...args], options, { ...options.env, ELECTRON_RUN_AS_NODE: '1' });
+	};
+	const run = queue.then(start, start);
+	queue = run.catch(() => undefined);
+	return run;
+}
+
+function workspaceFolders(): string[] {
+	return (vscode.workspace.workspaceFolders ?? []).filter(f => f.uri.scheme === 'file').map(f => f.uri.fsPath);
+}
+
+function caseInsensitive(): boolean {
+	return process.platform !== 'linux';
+}
+
 function runNow(program: string, args: readonly string[], options: RunOptions): Promise<RunResult> {
-	const folders = (vscode.workspace.workspaceFolders ?? []).filter(f => f.uri.scheme === 'file').map(f => f.uri.fsPath);
-	assertSafeProgram(program, options.analyzedPath, folders, process.platform !== 'linux');
+	assertSafeProgram(program, options.analyzedPath, workspaceFolders(), caseInsensitive(), process.execPath);
+	return spawnTool(program, args, options, options.env);
+}
+
+function spawnTool(program: string, args: readonly string[], options: RunOptions, env: Readonly<Record<string, string>> | undefined): Promise<RunResult> {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'localcode-re-'));
 	return new Promise<RunResult>(resolve => {
 		const child = cp.spawn(program, [...args], {
 			cwd,
-			env: sanitizeEnv(process.env, options.env),
+			env: sanitizeEnv(process.env, env),
 			shell: false,
 			windowsHide: true,
 			// Own process group on macOS/Linux, so the whole tree can be killed.

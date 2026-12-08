@@ -142,7 +142,7 @@ export class CodebaseIndexer implements vscode.Disposable {
 		}
 		const found = await this.findModel();
 		if (!found) {
-			this.setState('noModel', 'No embedding model installed. Run "LocalCode: Set Up Codebase Search" to install one (nomic-embed-text, 274 MB).');
+			this.setState('noModel', 'No embedding model installed. Set Up installs one (nomic-embed-text, 274 MB).');
 			return;
 		}
 		this.endpoint = found.endpoint;

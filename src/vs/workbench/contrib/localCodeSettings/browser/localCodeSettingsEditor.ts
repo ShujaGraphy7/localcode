@@ -114,6 +114,8 @@ export class LocalCodeSettingsEditor extends EditorPane {
 			this.query = searchInput.value.trim();
 			this.renderNav();
 			this.renderContent();
+			// New results start at the top, not where the previous page was scrolled to.
+			this.content?.scrollTo({ top: 0 });
 		}));
 		this._register(addDisposableListener(searchInput, EventType.KEY_DOWN, (e: KeyboardEvent) => {
 			if (e.key === 'Escape' && searchInput.value) {
@@ -122,6 +124,7 @@ export class LocalCodeSettingsEditor extends EditorPane {
 				this.query = '';
 				this.renderNav();
 				this.renderContent();
+				this.content?.scrollTo({ top: 0 });
 			}
 		}));
 		this.nav = append(sidebar, $('nav.lcs-nav'));

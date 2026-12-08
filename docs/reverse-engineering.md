@@ -27,10 +27,13 @@ LocalCode Settings → **Reverse Engineering** lists the engines with their stat
 
 | Engine | Used for | License |
 |---|---|---|
-| **rizin** | Functions, disassembly, cross-references and decompiling of native code (PE, ELF, Mach-O). Without the Ghidra plugin, "decompile" shows annotated disassembly | LGPL-3.0 |
+| **rizin** with the **Ghidra decompiler** (rz-ghidra) | Functions, disassembly, cross-references and decompiling native code (PE, ELF, Mach-O) to C. A rizin you installed yourself without rz-ghidra shows annotated disassembly instead | LGPL-3.0; Ghidra decompiler: Apache-2.0 |
 | **jadx** (+ Java 21 runtime if needed) | Android APK/DEX and Java JAR/class → Java source | Apache-2.0 |
 | **ILSpy** (+ .NET 8 runtime if needed) | .NET assemblies → C# | MIT |
 | **WABT** | WebAssembly → text format and C | Apache-2.0 |
+| **pycdc** | Python `.pyc` → Python source, with a bytecode listing (pycdas) when decompiling is incomplete. Newer Python versions are only partly supported | GPL-3.0 |
+| **webcrack** | Bundled and minified JavaScript (webpack, browserify) → readable modules. Runs with LocalCode's own Node; the deobfuscation that runs the file's code is left out | MIT |
+| **Frida** (frida-inject) | Dynamic analysis: runs a program with an instrumentation script (see below) | wxWindows Library Licence |
 | **capa** | What a program can do (network, crypto, persistence…), mapped to MITRE ATT&CK | Apache-2.0 |
 | **FLOSS** | Hidden and stack strings in Windows programs | Apache-2.0 |
 | **YARA-X** with **YARA Forge** core rules | Known malware families and tools; or your own rules folder (`localcode.re.yaraRulesFolder`) | BSD-3-Clause; rules: see each rule |
@@ -39,9 +42,9 @@ LocalCode Settings → **Reverse Engineering** lists the engines with their stat
 
 Notes per platform:
 
-- **Apple silicon:** FLOSS has only an Intel build and runs through Rosetta 2 (LocalCode says so if Rosetta is missing). rizin and WABT have no Intel Mac download; install them with Homebrew on Intel Macs and LocalCode finds them.
+- **Intel Macs:** FLOSS has no Intel Mac build; install it with `pip install flare-floss` and LocalCode finds it.
 - **Windows:** Defender may quarantine reverse-engineering tools. LocalCode explains this when it happens and never changes Defender settings.
-- **Not downloadable yet:** the Ghidra decompiler for rizin (rz-ghidra), pycdc (Python), webcrack (JavaScript bundles) and Frida. If you install them yourself and they are on your PATH, LocalCode uses them.
+- **Where downloads come from:** most engines come straight from their official releases. rizin with rz-ghidra, pycdc, webcrack, Frida and WABT for Intel Macs are built or repackaged from the official sources by LocalCode's public `re-tools` workflow and published on LocalCode's [re-tools release](https://github.com/ShujaGraphy7/localcode/releases/tag/re-tools-1); a weekly job downloads and checks every engine.
 
 Every engine runs without a shell, with a clean environment, in an empty temporary folder, with a time limit (`localcode.re.timeoutSeconds`) and a cap on output (`localcode.re.maxOutputChars`); the file being analyzed is never run. Output from an analyzed file is passed to the AI as data, not instructions.
 

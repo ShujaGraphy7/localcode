@@ -166,3 +166,48 @@ export function extractCFunction(source: string, name: string): string | undefin
 	}
 	return source.slice(m.index);
 }
+
+/** The parts of a finished tool run the formatters need. */
+export interface ToolRunOutput {
+	readonly code: number | null;
+	readonly stdout: string;
+	readonly stderr: string;
+}
+
+/** Lines pycdc prints before any source (its banner and the file name). */
+const PYCDC_HEADER = /^#\s*(Source Generated with Decompyle\+\+|File: |Internal filename: |Bytecode version: )/;
+
+/**
+ * How pycdc did: `complete` source, `partial` source (bytecode it doesn't fully support, common for
+ * new Python versions), or `failed` (no source at all).
+ */
+export function pycdcOutcome(run: ToolRunOutput): 'complete' | 'partial' | 'failed' {
+	const source = run.stdout.split(/\r?\n/).filter(line => line.trim() && !PYCDC_HEADER.test(line.trim()));
+	if (!source.length) {
+		return 'failed';
+	}
+	return run.code !== 0 || /Decompyle incomplete/i.test(run.stdout) || /Unsupported (opcode|Node type|argument)/i.test(run.stderr) ? 'partial' : 'complete';
+}
+
+/**
+ * The answer for a compiled Python file: pycdc's source when it is complete, otherwise the
+ * disassembly from pycdas (after pycdc's partial source when there is some). `pycdcFailure`
+ * explains a failed pycdc run; `pycdas` is undefined when it wasn't run or isn't installed.
+ */
+export function formatPythonRecovery(name: string, pycdc: ToolRunOutput, pycdcFailure: string, pycdas: ToolRunOutput | undefined): string {
+	const outcome = pycdcOutcome(pycdc);
+	const source = pycdc.stdout.trim();
+	if (outcome === 'complete') {
+		return `Python source recovered from ${name} by pycdc (may be incomplete for new Python versions):\n${source}`;
+	}
+	// pycdas exits with 0 even for files it can't read ("Bad MAGIC!", then "(Python -1.-1)" and "<NULL>").
+	const disassembly = pycdas && pycdas.code === 0 && pycdas.stdout.trim() && !/Bad MAGIC/i.test(pycdas.stderr) && !/\(Python -1\.-1\)/.test(pycdas.stdout) ? pycdas.stdout.trim() : undefined;
+	if (outcome === 'partial') {
+		return disassembly
+			? `pycdc could only partly decompile ${name} (bytecode it doesn't fully support). Its partial source comes first, then the complete bytecode disassembly from pycdas; fill the gaps from the disassembly and say which parts are your reconstruction.\n${source}\n---- pycdas disassembly ----\n${disassembly}`
+			: `pycdc could only partly decompile ${name} (bytecode it doesn't fully support); missing parts are marked in the source:\n${source}`;
+	}
+	return disassembly
+		? `pycdc could not decompile ${name} (${pycdcFailure}), so here is its bytecode disassembly from pycdas; explain it as Python yourself and say that it is your reconstruction.\n${disassembly}`
+		: pycdcFailure;
+}

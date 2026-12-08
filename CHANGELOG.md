@@ -2,6 +2,15 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## v0.3.1 — Ghidra decompiler, Python, JavaScript and Frida downloads
+
+- **Decompile native code to C:** the rizin download now includes the Ghidra decompiler (rz-ghidra), on Apple silicon, Intel Macs (new) and Windows. If you installed rizin in v0.3.0, LocalCode Settings → Reverse Engineering offers the update.
+- **New one-click engines:** pycdc for Python `.pyc` files (with a bytecode listing when decompiling is incomplete), webcrack for bundled JavaScript (runs with LocalCode's own Node), and Frida for dynamic analysis. WABT now also downloads on Intel Macs.
+- These builds come from LocalCode's public `re-tools` workflow, built from the official sources; a weekly job downloads and checks every engine on macOS and Windows.
+- **FLOSS** now installs natively on Apple silicon (no Rosetta needed); on Intel Macs, install it with pip.
+- **Settings polish:** clearer engine rows (version and update in one badge), Pause and Resume for the codebase index, "found 1 problem" instead of "1 findings", search finds Ghidra, Frida, pycdc and webcrack, and search results start at the top.
+- Tools found on the PATH now resolve each of their programs (for example WABT's `wasm2c` next to `wasm2wat`).
+
 ## v0.3.0 — Reverse engineering, MCP tools and codebase search
 
 A major update: LocalCode can now take apart compiled programs, use MCP tools, search your whole project by meaning, see images, search the web and scan your code for security problems. Nothing new downloads unless you choose it.

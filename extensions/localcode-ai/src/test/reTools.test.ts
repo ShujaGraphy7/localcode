@@ -6,8 +6,8 @@
 import assert from 'assert';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ToolManifest, compareVersions, formatDownloadSize, installOrder, parseDetectedVersion, platformKey, selectAsset, validateManifest } from '../models/reTools/manifest';
-import { assertSafeProgram, capOutput, isSafeEntry, sanitizeEnv, stripPath } from '../models/reTools/spawnPolicy';
+import { ToolEntry, ToolManifest, compareVersions, formatDownloadSize, installOrder, parseDetectedVersion, platformKey, selectAsset, validateManifest } from '../models/reTools/manifest';
+import { assertSafeNodeScript, assertSafeProgram, capOutput, isSafeEntry, sanitizeEnv, stripPath } from '../models/reTools/spawnPolicy';
 
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 're-tools.json'), 'utf8')) as ToolManifest;
 
@@ -30,17 +30,37 @@ suite('LocalCode - reverse-engineering tool manager', () => {
 		]);
 	});
 
+	test('Node-script tools: runWith is checked against the program paths; rizin includes the Ghidra plugin', () => {
+		const tool = (runWith: string | undefined, bin: string): ToolManifest => ({ version: 1, tools: { t: { label: 'T', version: '1', license: 'MIT', homepage: 'https://t', group: 'decompiler', description: '', ...(runWith ? { runWith: runWith as 'node' } : {}), bins: { t: { darwin: bin, win32: bin } }, assets: {}, unavailable: { 'darwin-arm64': 'n', 'darwin-x64': 'n', 'win32-x64': 'n' } } } });
+		assert.deepStrictEqual([
+			validateManifest(tool('node', 'webcrack.cjs')),
+			validateManifest(tool('node', 'bin/webcrack')),
+			validateManifest(tool(undefined, 'webcrack.cjs')),
+			validateManifest(tool('python', 'x.py')),
+			validateManifest(tool('node', '../outside.cjs')),
+		], [
+			[],
+			['t: bin t must be a .cjs, .mjs or .js file to run with Node'],
+			['t: bin t is a script; set runWith to "node"'],
+			['t: unknown runWith python'],
+			['t: bin t must be a path inside the tool\'s folder'],
+		]);
+		assert.deepStrictEqual([manifest.tools.webcrack.runWith, manifest.tools.webcrack.bins.webcrack, manifest.tools['rz-ghidra'], Object.keys(manifest.tools.pycdc.bins)], ['node', { darwin: 'webcrack.cjs', win32: 'webcrack.cjs' }, undefined, ['pycdc', 'pycdas']]);
+	});
+
 	test('asset choice: native build, Intel build through Rosetta, or a reason', () => {
 		const floss = manifest.tools.floss;
+		const intelOnly: ToolEntry = { ...floss, rosetta: true, assets: { 'darwin-x64': floss.assets['darwin-arm64']! }, unavailable: {} };
 		const describe = (c: ReturnType<typeof selectAsset>) => c.kind === 'asset' ? `${c.key}${c.viaRosetta ? ' via Rosetta' : ''}` : `unavailable${c.needsRosetta ? ' (Rosetta)' : ''}`;
 		assert.deepStrictEqual([
 			describe(selectAsset(manifest.tools.capa, 'darwin-arm64', false)),
-			describe(selectAsset(floss, 'darwin-arm64', true)),
-			describe(selectAsset(floss, 'darwin-arm64', false)),
+			describe(selectAsset(intelOnly, 'darwin-arm64', true)),
+			describe(selectAsset(intelOnly, 'darwin-arm64', false)),
+			describe(selectAsset(floss, 'darwin-x64', true)),
 			describe(selectAsset(manifest.tools.wabt, 'darwin-x64', true)),
 			describe(selectAsset(manifest.tools.capa, undefined, false)),
 			platformKey('darwin', 'arm64'), platformKey('win32', 'x64'), platformKey('linux', 'x64'),
-		], ['darwin-arm64', 'darwin-x64 via Rosetta', 'unavailable (Rosetta)', 'unavailable', 'unavailable', 'darwin-arm64', 'win32-x64', undefined]);
+		], ['darwin-arm64', 'darwin-x64 via Rosetta', 'unavailable (Rosetta)', 'unavailable', 'darwin-x64', 'unavailable', 'darwin-arm64', 'win32-x64', undefined]);
 	});
 
 	test('dependencies install first; versions compare and parse (Java 1.8 is 8)', () => {
@@ -64,5 +84,32 @@ suite('LocalCode - reverse-engineering tool manager', () => {
 		const refuse = (program: string) => { try { assertSafeProgram(program, '/w/sample.exe', ['/w'], false); return 'ok'; } catch (e) { return (e as Error).message; } };
 		assert.deepStrictEqual([refuse('/tools/rizin'), refuse('/w/sample.exe'), refuse('/w/tools/rizin'), refuse('/tools/run.bat')], ['ok', 'Refusing to run the file being analyzed.', 'Refusing to run a program from inside the workspace.', 'Refusing to run a script as a tool.']);
 		assert.strictEqual(capOutput('a'.repeat(30) + 'END', 20).endsWith('aEND'), true);
+	});
+
+	test('safety: LocalCode\'s own runtime only runs JavaScript from its tools folder', () => {
+		const runtime = '/Applications/LocalCode.app/Contents/MacOS/LocalCode';
+		const program = (p: string) => { try { assertSafeProgram(p, '/w/sample.js', ['/w'], false, runtime); return 'ok'; } catch (e) { return (e as Error).message; } };
+		assert.deepStrictEqual([program(runtime), program('/tools/webcrack.cjs')], ['Refusing to run LocalCode itself as a tool.', 'Refusing to run a script as a tool.']);
+		const tools = '/data/globalStorage/localcode.localcode-ai/tools';
+		const script = (p: string, insensitive = false) => { try { assertSafeNodeScript(p, tools, '/w/sample.js', ['/w'], insensitive); return 'ok'; } catch (e) { return (e as Error).message; } };
+		assert.deepStrictEqual([
+			script(`${tools}/webcrack/2.15.1/webcrack.cjs`),
+			script('C:\\Data\\Tools\\webcrack\\2.15.1\\webcrack.cjs'.replace('C:\\Data\\Tools', tools.replace(/\//g, '\\').toUpperCase()), true),
+			script('/w/sample.js'),
+			script('/w/tools/evil.cjs'),
+			script('/tmp/evil.cjs'),
+			script(`${tools}/../../evil.cjs`),
+			script(`${tools}-other/evil.cjs`),
+			script(`${tools}/frida/16.0.0/frida-inject`),
+		], [
+			'ok',
+			'ok',
+			'Refusing to run the file being analyzed.',
+			'Refusing to run a program from inside the workspace.',
+			'Refusing to run a script outside LocalCode\'s tools folder.',
+			'Refusing to run a script outside LocalCode\'s tools folder.',
+			'Refusing to run a script outside LocalCode\'s tools folder.',
+			'Only JavaScript files can be run with LocalCode\'s Node runtime.',
+		]);
 	});
 });

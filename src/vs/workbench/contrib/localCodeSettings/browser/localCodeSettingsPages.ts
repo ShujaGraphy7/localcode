@@ -152,13 +152,14 @@ function renderProviders(card: HTMLElement, context: ISettingsPageContext, paid:
 }
 
 
-function reToolStatus(tool: ISettingsReTool): { text: string; kind: 'ok' | 'muted' | 'warn' } {
+/** The badge of a tool's current state. Missing tools have none: their Install button says it. */
+function reToolStatus(tool: ISettingsReTool): { text: string; kind: 'ok' | 'muted' | 'warn' } | undefined {
 	switch (tool.state) {
 		case 'installed': return { text: localize('lcs.re.installed', "Installed {0}", tool.version ?? tool.latest), kind: 'ok' };
-		case 'system': return { text: localize('lcs.re.system', "On this computer {0}", tool.version ?? ''), kind: 'ok' };
-		case 'update': return { text: localize('lcs.re.update', "Update to {0}", tool.latest), kind: 'warn' };
+		case 'system': return { text: tool.version ? localize('lcs.re.systemVersion', "On this computer {0}", tool.version) : localize('lcs.re.system', "On this computer"), kind: 'ok' };
+		case 'update': return { text: tool.version ? localize('lcs.re.updateFrom', "{0} · update to {1}", tool.version, tool.latest) : localize('lcs.re.update', "Update to {0}", tool.latest), kind: 'warn' };
 		case 'unavailable': return { text: localize('lcs.re.unavailable', "Not available"), kind: 'muted' };
-		default: return { text: localize('lcs.re.missing', "Not installed"), kind: 'muted' };
+		default: return undefined;
 	}
 }
 
@@ -175,16 +176,19 @@ function renderReTools(card: HTMLElement, context: ISettingsPageContext): void {
 	for (const tool of info.reTools) {
 		const { controls } = renderRow(card, tool.label, tool.state === 'unavailable' && tool.reason ? `${tool.description} ${tool.reason}` : tool.description);
 		const status = reToolStatus(tool);
-		renderBadge(controls, status.text, status.kind);
+		if (status) {
+			renderBadge(controls, status.text, status.kind);
+		}
 		if (tool.state === 'missing' || tool.state === 'update') {
-			const label = tool.state === 'update'
+			const update = tool.state === 'update';
+			const label = update
 				? (tool.size ? localize('lcs.re.updateSize', "Update ({0})", tool.size) : localize('lcs.re.updateButton', "Update"))
 				: (tool.size ? localize('lcs.re.installSize', "Install ({0})", tool.size) : localize('lcs.re.installButton', "Install"));
-			renderButton(controls, context.store, label, { kind: 'primary', icon: Codicon.cloudDownload }, () => context.runCommand('localcode.re.install', tool.id));
+			const ariaLabel = update ? localize('lcs.re.updateAria', "Update {0} to {1}", tool.label, tool.latest) : localize('lcs.re.installAria', "Install {0}", tool.label);
+			renderButton(controls, context.store, label, { kind: 'primary', icon: Codicon.cloudDownload, ariaLabel }, () => context.runCommand('localcode.re.install', tool.id));
 		}
 		if (tool.state === 'installed' || tool.state === 'update') {
-			const remove = renderButton(controls, context.store, localize('lcs.re.remove', "Remove"), { icon: Codicon.trash }, () => context.runCommand('localcode.re.remove', tool.id));
-			remove.setAttribute('aria-label', localize('lcs.re.removeAria', "Remove {0}", tool.label));
+			renderButton(controls, context.store, localize('lcs.re.remove', "Remove"), { icon: Codicon.trash, ariaLabel: localize('lcs.re.removeAria', "Remove {0}", tool.label) }, () => context.runCommand('localcode.re.remove', tool.id));
 		}
 	}
 }
@@ -202,16 +206,25 @@ function renderCodebase(card: HTMLElement, context: ISettingsPageContext): void 
 	}
 	let status: { text: string; kind: 'ok' | 'muted' | 'warn' };
 	switch (codebase.state) {
-		case 'ready': status = { text: localize('lcs.codebase.ready', "Ready · {0} files", codebase.files), kind: 'ok' }; break;
+		case 'ready': status = { text: localize('lcs.codebase.ready', "Ready"), kind: 'ok' }; break;
 		case 'indexing': status = { text: localize('lcs.codebase.indexing', "Indexing {0}%", Math.round(codebase.progress * 100)), kind: 'muted' }; break;
 		case 'paused': status = { text: localize('lcs.codebase.paused', "Paused"), kind: 'muted' }; break;
 		case 'noModel': status = { text: localize('lcs.codebase.noModel', "Not set up"), kind: 'warn' }; break;
 		case 'error': status = { text: localize('lcs.codebase.error', "Problem"), kind: 'warn' }; break;
 		default: status = { text: localize('lcs.codebase.off', "Off"), kind: 'muted' };
 	}
-	const description = codebase.model ? localize('lcs.codebase.detail', "{0} · embedding model {1}", codebase.detail, codebase.model) : codebase.detail;
+	// The extension's detail already names the model and file count; it is empty while the index is off.
+	let description = codebase.detail;
+	if (!description && codebase.state === 'off') {
+		description = context.getValue<boolean>('localcode.codebase.enabled') === false
+			? localize('lcs.codebase.offDisabled', "Turn on Codebase Search below to index this project.")
+			: localize('lcs.codebase.offNoFolder', "Open a folder to index it. Indexing starts a few seconds after the folder opens.");
+	}
 	const { controls } = renderRow(card, localize('lcs.codebase.index', "Codebase Index"), description);
 	renderBadge(controls, status.text, status.kind);
+	if (codebase.state === 'indexing' || codebase.state === 'paused') {
+		renderButton(controls, context.store, codebase.state === 'paused' ? localize('lcs.codebase.resume', "Resume…") : localize('lcs.codebase.pause', "Pause…"), { icon: codebase.state === 'paused' ? Codicon.debugContinue : Codicon.debugPause }, () => context.runCommand('localcode.codebase.menu'));
+	}
 	if (codebase.state === 'noModel') {
 		renderButton(controls, context.store, localize('lcs.codebase.setup', "Set Up"), { kind: 'primary' }, () => context.runCommand('localcode.codebase.setup'));
 	} else if (codebase.state !== 'off') {
@@ -221,9 +234,18 @@ function renderCodebase(card: HTMLElement, context: ISettingsPageContext): void 
 
 function renderSecurityScan(card: HTMLElement, context: ISettingsPageContext): void {
 	const last = context.info?.securityScan;
-	const description = last
-		? localize('lcs.security.last', "Last scan: {0} findings ({1})", last.findings, last.engine)
-		: localize('lcs.security.never', "Check this folder for security bugs and secrets written in code. Results appear in the Problems panel.");
+	let description: string;
+	if (!last) {
+		description = localize('lcs.security.never', "Check this folder for security bugs and secrets written in code. Results appear in the Problems panel.");
+	} else if (!last.engine) {
+		description = localize('lcs.security.noFolder', "Open a folder to scan it.");
+	} else if (last.findings === 0) {
+		description = localize('lcs.security.lastNone', "Last scan found no problems ({0})", last.engine);
+	} else if (last.findings === 1) {
+		description = localize('lcs.security.lastOne', "Last scan found 1 problem ({0}). See the Problems panel.", last.engine);
+	} else {
+		description = localize('lcs.security.last', "Last scan found {0} problems ({1}). See the Problems panel.", last.findings, last.engine);
+	}
 	const { controls } = renderRow(card, localize('lcs.security.scan', "Security Scan"), description);
 	renderButton(controls, context.store, localize('lcs.security.scanNow', "Scan Now"), { kind: 'primary', icon: Codicon.shield }, () => context.runCommand('localcode.security.scan'));
 }
@@ -686,7 +708,7 @@ export function settingsPages(): readonly ISettingsPage[] {
 				{
 					title: localize('lcs.group.engines', "Engines"),
 					description: localize('lcs.group.engines.description', "Free open-source tools the AI uses to disassemble, decompile and check files. Each downloads once from its official release and is checked before use."),
-					rows: [{ kind: 'custom', label: localize('lcs.group.engines', "Engines"), keywords: 'rizin jadx ilspy wabt capa floss yara die opengrep decompiler disassembler install', render: renderReTools }],
+					rows: [{ kind: 'custom', label: localize('lcs.group.engines', "Engines"), keywords: 'rizin jadx ilspy wabt capa floss yara die detect it easy opengrep ghidra pycdc python webcrack javascript frida decompiler disassembler install', render: renderReTools }],
 				},
 				{
 					title: localize('lcs.group.reAgent', "Chat and Agent"),

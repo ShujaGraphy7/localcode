@@ -3,19 +3,16 @@
 	"tools": {
 		"rizin": {
 			"label": "rizin",
-			"version": "0.9.1",
-			"license": "LGPL-3.0",
+			"version": "0.9.1+ghidra",
+			"license": "LGPL-3.0 (rz-ghidra: LGPL-3.0, Ghidra decompiler: Apache-2.0)",
 			"homepage": "https://rizin.re",
 			"group": "disassembler",
-			"description": "Disassembler and analysis framework: functions, disassembly, cross-references, strings, pseudo-code.",
+			"description": "Disassembler and analysis framework: functions, disassembly, cross-references, strings, and C pseudo-code with the bundled Ghidra decompiler (rz-ghidra).",
 			"bins": {
 				"rizin": {
 					"darwin": "bin/rizin",
 					"win32": "bin/rizin.exe"
 				}
-			},
-			"env": {
-				"DYLD_FALLBACK_LIBRARY_PATH": "{dir}/lib"
 			},
 			"detect": {
 				"bin": "rizin",
@@ -27,22 +24,23 @@
 			},
 			"assets": {
 				"darwin-arm64": {
-					"url": "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-macos-v0.9.1.pkg",
-					"sha256": "949f56d56698bdad2f39996badc10d0ada13033fad5fc7ef4fe5eaa89d945e94",
-					"size": 11372456,
-					"archive": "pkg",
-					"payload": "usr/local"
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/rizin-0.9.1-ghidra-macos-arm64.tar.gz",
+					"sha256": "07f399754abdd6f4dfe8ee1aa41c0089326268ececfc228c9e7ed39e3cd096da",
+					"size": 23930403,
+					"archive": "tar.gz"
+				},
+				"darwin-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/rizin-0.9.1-ghidra-macos-x64.tar.gz",
+					"sha256": "ba3419c777e6b291064b9ad4a82912d7a1cefea818f46134feefa1ee003eccbb",
+					"size": 24674468,
+					"archive": "tar.gz"
 				},
 				"win32-x64": {
-					"url": "https://github.com/rizinorg/rizin/releases/download/v0.9.1/rizin-windows-shared64-v0.9.1.zip",
-					"sha256": "45ffa004e26653eaee8d262b8e6eeae09402a7d319c1f20a2ba794bd6af1cc28",
-					"size": 11731171,
-					"archive": "zip",
-					"strip": 1
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/rizin-0.9.1-ghidra-windows-x64.zip",
+					"sha256": "1c4078c43caac92b5a18d8c693ea999674a1abd35c47dcf0a9c77ed47d6a2ca4",
+					"size": 24426543,
+					"archive": "zip"
 				}
-			},
-			"unavailable": {
-				"darwin-x64": "No Intel Mac build from rizin yet. Install it with Homebrew (brew install rizin); LocalCode finds it automatically."
 			},
 			"postInstall": [
 				"clearQuarantine",
@@ -261,10 +259,13 @@
 					"size": 6519558,
 					"archive": "tar.gz",
 					"strip": 1
+				},
+				"darwin-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/wabt-1.0.42-macos-x64.tar.gz",
+					"sha256": "ff5729db01ef32d23615ce571eadc91a3b275dd9e237fde44044ee50471c58c9",
+					"size": 720819,
+					"archive": "tar.gz"
 				}
-			},
-			"unavailable": {
-				"darwin-x64": "No Intel Mac build from WABT. Install it with Homebrew (brew install wabt)."
 			},
 			"postInstall": [
 				"clearQuarantine",
@@ -339,7 +340,7 @@
 				"min": "2.0.0"
 			},
 			"assets": {
-				"darwin-x64": {
+				"darwin-arm64": {
 					"url": "https://github.com/mandiant/flare-floss/releases/download/v3.2.0/floss-v3.2.0-macos.zip",
 					"sha256": "dda11c1e07694b5eb9a9587f6c32dee01cc032376657e6d597f6f95cc0ed9c61",
 					"size": 33598560,
@@ -352,11 +353,13 @@
 					"archive": "zip"
 				}
 			},
-			"rosetta": true,
 			"postInstall": [
 				"clearQuarantine",
 				"chmod"
-			]
+			],
+			"unavailable": {
+				"darwin-x64": "FLOSS 3.2.0 has no Intel Mac build. Install it with pip (pip install flare-floss); LocalCode finds it on the PATH."
+			}
 		},
 		"yara-x": {
 			"label": "YARA-X",
@@ -538,39 +541,42 @@
 				"opengrep-rules"
 			]
 		},
-		"rz-ghidra": {
-			"label": "Ghidra decompiler for rizin",
-			"version": "planned",
-			"license": "see homepage",
-			"homepage": "https://github.com/rizinorg/rz-ghidra",
-			"group": "disassembler",
-			"description": "Better C pseudo-code from rizin (the Ghidra decompiler as a plugin).",
-			"bins": {},
-			"assets": {},
-			"unavailable": {
-				"darwin-arm64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"darwin-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"win32-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it."
-			}
-		},
 		"pycdc": {
 			"label": "pycdc (Python decompiler)",
-			"version": "planned",
-			"license": "see homepage",
+			"version": "b428976",
+			"license": "GPL-3.0",
 			"homepage": "https://github.com/zrax/pycdc",
 			"group": "decompiler",
 			"description": "Decompiles Python .pyc files back to Python source.",
 			"bins": {
 				"pycdc": {
-					"darwin": "",
-					"win32": ""
+					"darwin": "bin/pycdc",
+					"win32": "bin/pycdc.exe"
+				},
+				"pycdas": {
+					"darwin": "bin/pycdas",
+					"win32": "bin/pycdas.exe"
 				}
 			},
-			"assets": {},
-			"unavailable": {
-				"darwin-arm64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"darwin-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"win32-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it."
+			"assets": {
+				"darwin-arm64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/pycdc-b428976-macos-arm64.tar.gz",
+					"sha256": "42a60a55cd3cf76a91c92d4ac208c42ee52db13f1bee662668fbf626cb4e8e9a",
+					"size": 163194,
+					"archive": "tar.gz"
+				},
+				"darwin-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/pycdc-b428976-macos-x64.tar.gz",
+					"sha256": "870f340603fd0621bf77e7a515cc50c9902010320e89d996b2852c77886d8ba1",
+					"size": 176718,
+					"archive": "tar.gz"
+				},
+				"win32-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/pycdc-b428976-windows-x64.zip",
+					"sha256": "e0b36b6cdac75ecc5b725489fee715d1ac8e60aef4cff5a0c224f963f0dba37f",
+					"size": 414148,
+					"archive": "zip"
+				}
 			},
 			"detect": {
 				"bin": "pycdc",
@@ -579,26 +585,45 @@
 				],
 				"regex": "(pycdc)",
 				"min": "0"
-			}
+			},
+			"postInstall": [
+				"clearQuarantine",
+				"chmod"
+			]
 		},
 		"webcrack": {
 			"label": "webcrack",
-			"version": "planned",
-			"license": "see homepage",
+			"version": "2.16.0",
+			"license": "MIT",
 			"homepage": "https://github.com/j4k0xb/webcrack",
 			"group": "decompiler",
 			"description": "Unpacks bundled and minified JavaScript (webpack, browserify) into readable modules.",
 			"bins": {
 				"webcrack": {
-					"darwin": "",
-					"win32": ""
+					"darwin": "webcrack.cjs",
+					"win32": "webcrack.cjs"
 				}
 			},
-			"assets": {},
-			"unavailable": {
-				"darwin-arm64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"darwin-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"win32-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it."
+			"runWith": "node",
+			"assets": {
+				"darwin-arm64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/webcrack-2.16.0.zip",
+					"sha256": "26a790e42cbd23601922cd8cfc8106a9e28700bc83d464cc5bc2f54b2b3624ae",
+					"size": 505398,
+					"archive": "zip"
+				},
+				"darwin-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/webcrack-2.16.0.zip",
+					"sha256": "26a790e42cbd23601922cd8cfc8106a9e28700bc83d464cc5bc2f54b2b3624ae",
+					"size": 505398,
+					"archive": "zip"
+				},
+				"win32-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/webcrack-2.16.0.zip",
+					"sha256": "26a790e42cbd23601922cd8cfc8106a9e28700bc83d464cc5bc2f54b2b3624ae",
+					"size": 505398,
+					"archive": "zip"
+				}
 			},
 			"detect": {
 				"bin": "webcrack",
@@ -611,22 +636,36 @@
 		},
 		"frida": {
 			"label": "Frida (frida-inject)",
-			"version": "planned",
-			"license": "see homepage",
+			"version": "17.31.1",
+			"license": "wxWindows Library Licence 3.1",
 			"homepage": "https://frida.re",
 			"group": "dynamic",
 			"description": "Runs a program you choose with an instrumentation script that logs what it does.",
 			"bins": {
 				"frida-inject": {
-					"darwin": "",
-					"win32": ""
+					"darwin": "frida-inject",
+					"win32": "frida-inject.exe"
 				}
 			},
-			"assets": {},
-			"unavailable": {
-				"darwin-arm64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"darwin-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it.",
-				"win32-x64": "Coming in a later LocalCode release (no ready-made download for this computer yet). If it is installed and on your PATH, LocalCode uses it."
+			"assets": {
+				"darwin-arm64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/frida-inject-17.31.1-macos-arm64.tar.gz",
+					"sha256": "b848d345141458aee39d3077f0cb743e0c54292575ea95856f9c7df544fcca33",
+					"size": 35089606,
+					"archive": "tar.gz"
+				},
+				"darwin-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/frida-inject-17.31.1-macos-x64.tar.gz",
+					"sha256": "c7b23bb7ff02d84fe4d82f3ff12fc74574d6e64219caad3ff8c2bbb1d2155bfb",
+					"size": 22001426,
+					"archive": "tar.gz"
+				},
+				"win32-x64": {
+					"url": "https://github.com/ShujaGraphy7/localcode/releases/download/re-tools-1/frida-inject-17.31.1-windows-x64.zip",
+					"sha256": "0717cd04878e982a51263fa29f6eeb8371ea339f6412864a99c47a47c1b8b846",
+					"size": 38863858,
+					"archive": "zip"
+				}
 			},
 			"detect": {
 				"bin": "frida-inject",
@@ -635,7 +674,11 @@
 				],
 				"regex": "(\\d+\\.\\d+\\.\\d+)",
 				"min": "16.0.0"
-			}
+			},
+			"postInstall": [
+				"clearQuarantine",
+				"chmod"
+			]
 		},
 		"opengrep-rules": {
 			"label": "OpenGrep rules",

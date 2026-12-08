@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { isNodeScriptPath } from './spawnPolicy';
+
 /**
  * The manifest of reverse-engineering tools LocalCode can download (`re-tools.json`): pinned
  * versions, per-platform download URLs with hashes, and where the programs are inside each archive.
@@ -44,6 +46,12 @@ export interface ToolEntry {
 	readonly dependsOn?: readonly string[];
 	/** Program (or file) names to their path inside the installed folder, per OS. */
 	readonly bins: Readonly<Record<string, Readonly<Partial<Record<'darwin' | 'win32', string>>>>>;
+	/**
+	 * `node`: the programs are JavaScript files run with LocalCode's own Node runtime
+	 * (`ELECTRON_RUN_AS_NODE`), never a system `node` or a shell. Only for the downloaded copy; a copy
+	 * found on the PATH runs as a normal program.
+	 */
+	readonly runWith?: 'node';
 	/** Extra environment variables when running the tool; `{dir}` is the install folder. */
 	readonly env?: Readonly<Record<string, string>>;
 	/** How to recognize a copy already installed on the computer (on the PATH). */
@@ -112,6 +120,23 @@ export function validateManifest(manifest: ToolManifest): string[] {
 			}
 			if (manifest.tools[dep]?.dependsOn?.includes(id)) {
 				problems.push(`${id}: circular dependency with ${dep}`);
+			}
+		}
+		if (tool.runWith !== undefined && tool.runWith !== 'node') {
+			problems.push(`${id}: unknown runWith ${String(tool.runWith)}`);
+		}
+		for (const [bin, paths] of Object.entries(tool.bins)) {
+			for (const binPath of Object.values(paths)) {
+				if (!binPath) {
+					continue;
+				}
+				const problem = /^([/\\]|[a-zA-Z]:)/.test(binPath) || binPath.split(/[/\\]/).includes('..') ? `${id}: bin ${bin} must be a path inside the tool's folder`
+					: tool.runWith === 'node' && !isNodeScriptPath(binPath) ? `${id}: bin ${bin} must be a .cjs, .mjs or .js file to run with Node`
+						: tool.runWith !== 'node' && isNodeScriptPath(binPath) ? `${id}: bin ${bin} is a script; set runWith to "node"`
+							: undefined;
+				if (problem && !problems.includes(problem)) {
+					problems.push(problem);
+				}
 			}
 		}
 		for (const key of keys) {

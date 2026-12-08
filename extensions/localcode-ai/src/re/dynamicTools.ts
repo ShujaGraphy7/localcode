@@ -10,7 +10,7 @@ import * as path from 'path';
 import { capOutput } from '../models/reTools/spawnPolicy';
 import { displayPath, resolveWorkspacePath } from '../workspaceTools';
 import { UNTRUSTED_NOTE } from './binaryTools';
-import { MISSING_PREFIX } from './engineTools';
+import { missingToolMessage } from './engineTools';
 import { runTool } from './runner';
 import { ReToolManager, ToolMissingError } from './toolManager';
 
@@ -80,7 +80,7 @@ class RunWithFridaTool implements vscode.LanguageModelTool<FridaInput> {
 			frida = await this.tools.resolve('frida');
 		} catch (e) {
 			if (e instanceof ToolMissingError) {
-				return text(`${MISSING_PREFIX}frida|Frida|\nFrida is not installed (install frida-tools so that frida-inject is on the PATH).`);
+				return text(missingToolMessage(e));
 			}
 			throw e;
 		}

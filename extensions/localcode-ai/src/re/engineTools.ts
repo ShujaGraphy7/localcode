@@ -11,11 +11,11 @@ import * as path from 'path';
 import { detectFileType } from '../models/binary/fileType';
 import { parsePe } from '../models/binary/pe';
 import { ByteSource, Reader } from '../models/binary/reader';
-import { extractCFunction, formatCapa, formatDie, formatFloss, formatRizinFunctions, formatRizinXrefs, formatYara, isSafeRizinTarget, rizinTargetMissing } from '../models/reTools/format';
+import { extractCFunction, formatCapa, formatDie, formatFloss, formatPythonRecovery, formatRizinFunctions, formatRizinXrefs, formatYara, isSafeRizinTarget, pycdcOutcome, rizinTargetMissing } from '../models/reTools/format';
 import { capOutput } from '../models/reTools/spawnPolicy';
 import { displayPath, resolveWorkspacePath } from '../workspaceTools';
 import { UNTRUSTED_NOTE } from './binaryTools';
-import { RunResult, runTool } from './runner';
+import { RunResult, runNodeScript, runTool } from './runner';
 import { ReToolManager, ToolMissingError } from './toolManager';
 
 /** Engine tools that need a downloaded or installed program (read-only: they never run the analyzed file). */
@@ -43,13 +43,18 @@ function analyzedFile(p: unknown): { uri: vscode.Uri; file: string; name: string
 	return { uri, file: uri.fsPath, name: displayPath(uri) };
 }
 
+/** The result text for a tool that isn't installed: the chat turns its first line into an Install button. */
+export function missingToolMessage(e: ToolMissingError): string {
+	return `${MISSING_PREFIX}${e.toolId}|${e.label}|${e.size ?? ''}\n${e.message} Do not try to install it yourself; the user can click Install.`;
+}
+
 /** Wraps a tool body: missing tools become an install request, output is marked as untrusted data. */
 async function guarded(body: () => Promise<string>): Promise<vscode.LanguageModelToolResult> {
 	try {
 		return text(`${UNTRUSTED_NOTE}\n${await body()}`);
 	} catch (e) {
 		if (e instanceof ToolMissingError) {
-			return text(`${MISSING_PREFIX}${e.toolId}|${e.label}|${e.size ?? ''}\n${e.message} Do not try to install it yourself; the user can click Install.`);
+			return text(missingToolMessage(e));
 		}
 		throw e;
 	}
@@ -73,6 +78,9 @@ function cacheDir(storage: string, file: string, tool: string): string {
 }
 
 export class EngineTools {
+	/** Whether a rizin program has the Ghidra decompiler plugin (`pdg`), checked once per program per session. */
+	private readonly ghidra = new Map<string, Promise<boolean>>();
+
 	constructor(private readonly tools: ReToolManager, private readonly storage: string) { }
 
 	private timeout(multiplier = 1): number {
@@ -93,6 +101,27 @@ export class EngineTools {
 			throw new Error(explainFailure('rizin', r));
 		}
 		return r.stdout;
+	}
+
+	/** Lists rizin's core plugins (on an empty in-memory file) and looks for rz-ghidra's. */
+	private hasGhidra(rizin: string, env: Readonly<Record<string, string>>, token?: vscode.CancellationToken): Promise<boolean> {
+		let found = this.ghidra.get(rizin);
+		if (!found) {
+			found = (async () => {
+				try {
+					const r = await runTool(rizin, ['-q', '-e', 'scr.color=0', '-c', 'Lc', 'malloc://512'], { timeoutMs: 20_000, maxOutputChars: 20_000, env, token });
+					if (r.cancelled || r.timedOut) {
+						// A check that didn't finish says nothing: check again next time.
+						this.ghidra.delete(rizin);
+					}
+					return /^\s*ghidra\b/im.test(r.stdout);
+				} catch {
+					return false;
+				}
+			})();
+			this.ghidra.set(rizin, found);
+		}
+		return found;
 	}
 
 	private target(value: unknown): string {
@@ -128,13 +157,18 @@ export class EngineTools {
 		return guarded(async () => {
 			const f = analyzedFile(input.path);
 			const target = this.target(input.target);
-			const out = await this.rizin(f.file, [`pdg @ ${target}`], token);
-			if (out.trim() && !/does not exist|Invalid command|Unknown command/i.test(out) && !rizinTargetMissing(out)) {
-				return `Decompiled ${target} in ${f.name} (Ghidra decompiler; names and types are guesses):\n${capOutput(out.trim(), this.maxOutput())}`;
+			const rizin = await this.tools.resolve('rizin');
+			const ghidra = await this.hasGhidra(rizin.bins.rizin, rizin.env, token);
+			if (ghidra) {
+				const out = await this.rizin(f.file, [`pdg @ ${target}`], token);
+				if (out.trim() && !/does not exist|Invalid command|Unknown command/i.test(out) && !rizinTargetMissing(out)) {
+					return `Decompiled ${target} in ${f.name} (Ghidra decompiler; names and types are guesses):\n${capOutput(out.trim(), this.maxOutput())}`;
+				}
 			}
-			// No decompiler plugin: give the disassembly and a summary of calls and strings to explain from.
+			// No decompiler plugin (or it failed): give the disassembly and a summary of calls and strings to explain from.
 			const fallback = await this.rizin(f.file, [`pdsf @ ${target}`, 'echo ----', `pdf @ ${target}`], token);
-			return `No decompiler plugin is installed for rizin, so here is ${target}'s summary (calls, strings, references) and disassembly; explain it as pseudo-C yourself and say that it is your reconstruction.\n${capOutput(fallback.trim() || `rizin found no function at ${target}.`, this.maxOutput())}`;
+			const why = ghidra ? `The Ghidra decompiler could not decompile ${target}` : 'No decompiler plugin is installed for rizin';
+			return `${why}, so here is ${target}'s summary (calls, strings, references) and disassembly; explain it as pseudo-C yourself and say that it is your reconstruction.\n${capOutput(fallback.trim() || `rizin found no function at ${target}.`, this.maxOutput())}`;
 		});
 	}
 
@@ -182,15 +216,23 @@ export class EngineTools {
 				return this.wabt(f, item, token);
 			}
 			if (kind === 'pyc') {
-				const t = await this.tools.resolve('pycdc');
-				const r = await runTool(t.bins.pycdc, [f.file], { analyzedPath: f.file, timeoutMs: this.timeout(), maxOutputChars: this.maxOutput() });
-				return r.code === 0 && r.stdout.trim() ? `Python source recovered from ${f.name} by pycdc (may be incomplete for new Python versions):\n${r.stdout}` : explainFailure('pycdc', r);
+				return this.python(f, token);
 			}
 			if (/\.(m?js|cjs)$/i.test(f.file)) {
 				return this.webcrack(f, item, token);
 			}
 			return `${f.name} is not an Android, Java, .NET, WebAssembly, Python or JavaScript file. For native programs use localcode_reFunctions and localcode_reDecompile.`;
 		});
+	}
+
+	/** pycdc's source; pycdas's disassembly when pycdc fails or leaves gaps. */
+	private async python(f: { file: string; name: string }, token?: vscode.CancellationToken): Promise<string> {
+		const t = await this.tools.resolve('pycdc');
+		const options = { analyzedPath: f.file, timeoutMs: this.timeout(), maxOutputChars: this.maxOutput(), env: t.env, token };
+		const r = await runTool(t.bins.pycdc, [f.file], options);
+		const disassemble = pycdcOutcome(r) !== 'complete' && !r.cancelled && t.bins.pycdas;
+		const d = disassemble ? await runTool(t.bins.pycdas, [f.file], options) : undefined;
+		return capOutput(formatPythonRecovery(f.name, r, explainFailure('pycdc', r), d), this.maxOutput() * 2);
 	}
 
 	private async jadx(f: { file: string; name: string }, item: string | undefined, query: string | undefined, token?: vscode.CancellationToken): Promise<string> {
@@ -276,7 +318,10 @@ export class EngineTools {
 		const out = cacheDir(this.storage, f.file, 'webcrack');
 		if (!fs.existsSync(path.join(out, '.done'))) {
 			fs.rmSync(out, { recursive: true, force: true });
-			const r = await runTool(t.bins.webcrack, [f.file, '-o', out], { analyzedPath: f.file, timeoutMs: this.timeout(), maxOutputChars: 4000, token });
+			const options = { analyzedPath: f.file, timeoutMs: this.timeout(), maxOutputChars: 4000, env: t.env, token };
+			const r = t.runWith === 'node'
+				? await runNodeScript(t.bins.webcrack, [f.file, '-o', out], { ...options, toolsFolder: this.tools.toolsFolder })
+				: await runTool(t.bins.webcrack, [f.file, '-o', out], options);
 			if (!fs.existsSync(out)) {
 				return explainFailure('webcrack', r);
 			}

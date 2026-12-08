@@ -57,12 +57,16 @@ suite('LocalCode Settings', () => {
 			battery: describe('battery'),
 			tabModel: describe('tab model'),
 			byKey: describe('localcode.share.port'),
+			ghidra: describe('ghidra'),
+			scan: describe('scan'),
 			none: describe('zzz'),
 			empty: describe('  '),
 		}, {
 			battery: ['general: Setup Guide', 'power: Battery and Heat Mode'],
 			tabModel: ['tab: Tab Model'],
 			byKey: ['classroom: Sharing Port'],
+			ghidra: ['tools: MCP Servers', 'reverseEngineering: Engines'],
+			scan: ['tools: Security Scan, Scanner, Show Findings From, Check for Secrets on Save'],
 			none: [],
 			empty: [],
 		});

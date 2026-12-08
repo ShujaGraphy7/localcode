@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import assert from 'assert';
-import { extractCFunction, formatCapa, formatDie, formatFloss, formatRizinFunctions, formatRizinXrefs, formatYara, isSafeRizinTarget, parseJsonOutput } from '../models/reTools/format';
+import { extractCFunction, formatCapa, formatDie, formatFloss, formatPythonRecovery, formatRizinFunctions, formatRizinXrefs, formatYara, isSafeRizinTarget, parseJsonOutput, pycdcOutcome } from '../models/reTools/format';
 
 suite('LocalCode - reverse-engineering engine output', () => {
 
@@ -41,6 +41,30 @@ suite('LocalCode - reverse-engineering engine output', () => {
 		assert.strictEqual(formatDie(JSON.stringify({ detects: [{ filetype: 'PE64', values: [{ type: 'Compiler', name: 'Microsoft Visual C/C++', version: '19.36' }, { type: 'Packer', name: 'UPX', version: '4.2', info: 'brute' }] }] })), 'Detect It Easy:\n  [PE64] Compiler: Microsoft Visual C/C++ 19.36\n  [PE64] Packer: UPX 4.2 (brute)');
 		assert.strictEqual(formatDie(JSON.stringify({ detects: [{ filetype: 'Mach-O64', values: [{ type: 'Unknown', name: 'Unknown' }] }] })), 'Detect It Easy recognized no compiler, packer or protector.');
 		assert.strictEqual(parseJsonOutput('no json here'), undefined);
+	});
+
+	test('Python: pycdc source, or pycdas disassembly when pycdc fails or leaves gaps', () => {
+		const header = '# Source Generated with Decompyle++\n# File: app.pyc (Python 3.12)\n\n';
+		const complete = { code: 0, stdout: `${header}print('hi')\n`, stderr: '' };
+		// What pycdc prints for a try/except in Python 3.10 bytecode
+		const partial = { code: 0, stdout: `${header}import os\n\ndef greet(name):\n    pass\n# WARNING: Decompyle incomplete\n`, stderr: 'Unsupported opcode: JUMP_IF_NOT_EXC_MATCH (210)\n' };
+		const failed = { code: 1, stdout: header, stderr: 'Bad MAGIC!\n' };
+		const pycdas = { code: 0, stdout: 'app.pyc (Python 3.12)\n[Code]\n    0 RESUME 0\n', stderr: '' };
+		assert.deepStrictEqual([complete, partial, failed].map(pycdcOutcome), ['complete', 'partial', 'failed']);
+		assert.deepStrictEqual([
+			formatPythonRecovery('app.pyc', complete, 'unused', pycdas),
+			formatPythonRecovery('app.pyc', partial, 'unused', pycdas),
+			formatPythonRecovery('app.pyc', partial, 'unused', undefined),
+			formatPythonRecovery('app.pyc', failed, 'pycdc failed (exit code 1): Bad MAGIC!', pycdas),
+			formatPythonRecovery('app.pyc', failed, 'pycdc failed (exit code 1): Bad MAGIC!', { code: 0, stdout: 'app.pyc (Python -1.-1)\n<NULL>\n', stderr: 'Bad MAGIC!\n' }),
+		].map(r => r.split('\n')[0]), [
+			'Python source recovered from app.pyc by pycdc (may be incomplete for new Python versions):',
+			'pycdc could only partly decompile app.pyc (bytecode it doesn\'t fully support). Its partial source comes first, then the complete bytecode disassembly from pycdas; fill the gaps from the disassembly and say which parts are your reconstruction.',
+			'pycdc could only partly decompile app.pyc (bytecode it doesn\'t fully support); missing parts are marked in the source:',
+			'pycdc could not decompile app.pyc (pycdc failed (exit code 1): Bad MAGIC!), so here is its bytecode disassembly from pycdas; explain it as Python yourself and say that it is your reconstruction.',
+			'pycdc failed (exit code 1): Bad MAGIC!',
+		]);
+		assert.ok(formatPythonRecovery('app.pyc', partial, 'unused', pycdas).endsWith('---- pycdas disassembly ----\napp.pyc (Python 3.12)\n[Code]\n    0 RESUME 0'));
 	});
 
 	test('wasm2c: one function by name, by brace matching', () => {

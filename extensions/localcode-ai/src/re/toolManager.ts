@@ -36,6 +36,8 @@ export interface ResolvedTool {
 	readonly env: Readonly<Record<string, string>>;
 	readonly dir?: string;
 	readonly fromSystem: boolean;
+	/** `node`: run the programs with runNodeScript (LocalCode's own Node runtime), not runTool. */
+	readonly runWith?: 'node';
 }
 
 interface Receipt { version: string; url: string; installedAt: number; bytes: number }
@@ -71,6 +73,11 @@ export class ReToolManager implements vscode.Disposable {
 		}
 		this.root = path.join(context.globalStorageUri.fsPath, 'tools');
 		this.status.name = 'LocalCode Tool Download';
+	}
+
+	/** The folder downloaded tools are installed in (the only place runNodeScript runs scripts from). */
+	get toolsFolder(): string {
+		return this.root;
 	}
 
 	private config(): vscode.WorkspaceConfiguration {
@@ -197,11 +204,11 @@ export class ReToolManager implements vscode.Disposable {
 			for (const [k, v] of Object.entries(tool.env ?? {})) {
 				env[k] = v.replace(/\{dir\}/g, dir);
 			}
-			return { bins, env, dir, fromSystem: false };
+			return { bins, env, dir, fromSystem: false, ...(tool.runWith ? { runWith: tool.runWith } : {}) };
 		}
 		const system = await this.findSystem(id);
 		if (system && tool.detect) {
-			return { bins: { [tool.detect.bin]: system.path, ...Object.fromEntries(Object.keys(tool.bins).map(b => [b, system.path])) }, env: {}, fromSystem: true };
+			return { bins: systemBins(tool, system.path), env: {}, fromSystem: true };
 		}
 		const status = await this.getStatus(id);
 		throw new ToolMissingError(id, tool.label, status.downloadBytes ? formatDownloadSize(status.downloadBytes) : undefined);
@@ -397,6 +404,28 @@ export class ReToolManager implements vscode.Disposable {
 		this.status.dispose();
 		this.changed.dispose();
 	}
+}
+
+/**
+ * A copy found on the computer: the detected program, and its other programs from the same folder
+ * (e.g. pycdas next to pycdc). A single-program tool uses the detected program for its one bin.
+ */
+function systemBins(tool: ToolEntry, detected: string): Record<string, string> {
+	const names = Object.keys(tool.bins);
+	const bins: Record<string, string> = { [tool.detect!.bin]: detected };
+	const ext = path.extname(detected);
+	for (const name of names) {
+		if (bins[name]) {
+			continue;
+		}
+		const sibling = path.join(path.dirname(detected), name + ext);
+		if (fs.existsSync(sibling)) {
+			bins[name] = sibling;
+		} else if (names.length === 1) {
+			bins[name] = detected;
+		}
+	}
+	return bins;
 }
 
 /** Paths of a program on the PATH (and common install folders), with Windows extensions. */

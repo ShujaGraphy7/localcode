@@ -35,7 +35,7 @@ function normalize(path: string, caseInsensitive: boolean): string {
  * Throws unless the program to run is a known tool: never the analyzed file and never anything
  * inside the workspace (a repository could plant a fake tool).
  */
-export function assertSafeProgram(program: string, analyzedPath: string | undefined, workspaceFolders: readonly string[], caseInsensitive: boolean): void {
+export function assertSafeProgram(program: string, analyzedPath: string | undefined, workspaceFolders: readonly string[], caseInsensitive: boolean, ownRuntime?: string): void {
 	const prog = normalize(program, caseInsensitive);
 	if (analyzedPath && prog === normalize(analyzedPath, caseInsensitive)) {
 		throw new Error('Refusing to run the file being analyzed.');
@@ -46,9 +46,50 @@ export function assertSafeProgram(program: string, analyzedPath: string | undefi
 			throw new Error('Refusing to run a program from inside the workspace.');
 		}
 	}
-	if (/\.(bat|cmd|ps1|vbs|js|sh)$/i.test(prog)) {
+	if (/\.(bat|cmd|ps1|vbs|js|cjs|mjs|sh)$/i.test(prog)) {
 		throw new Error('Refusing to run a script as a tool.');
 	}
+	if (ownRuntime && prog === normalize(ownRuntime, caseInsensitive)) {
+		// LocalCode's own runtime runs any JavaScript it is given; only runNodeScript may start it.
+		throw new Error('Refusing to run LocalCode itself as a tool.');
+	}
+}
+
+/** Scripts LocalCode runs with its own Node runtime (`ELECTRON_RUN_AS_NODE`). */
+const NODE_SCRIPT = /\.(cjs|mjs|js)$/i;
+
+/**
+ * Throws unless `script` is a JavaScript file inside LocalCode's own tools folder: never the
+ * analyzed file, never anything in the workspace, and no `..` (callers pass real paths, so a link
+ * can't point elsewhere). Running a script with LocalCode's runtime is as powerful as running any
+ * program, so it is only allowed for scripts LocalCode downloaded and verified itself.
+ */
+export function assertSafeNodeScript(script: string, toolsFolder: string, analyzedPath: string | undefined, workspaceFolders: readonly string[], caseInsensitive: boolean): void {
+	const file = normalize(script, caseInsensitive);
+	const root = normalize(toolsFolder, caseInsensitive);
+	if (!root || file.split('/').some(part => part === '..' || part === '.')) {
+		throw new Error('Refusing to run a script outside LocalCode\'s tools folder.');
+	}
+	if (analyzedPath && file === normalize(analyzedPath, caseInsensitive)) {
+		throw new Error('Refusing to run the file being analyzed.');
+	}
+	for (const folder of workspaceFolders) {
+		const f = normalize(folder, caseInsensitive);
+		if (file === f || file.startsWith(`${f}/`)) {
+			throw new Error('Refusing to run a program from inside the workspace.');
+		}
+	}
+	if (!file.startsWith(`${root}/`)) {
+		throw new Error('Refusing to run a script outside LocalCode\'s tools folder.');
+	}
+	if (!NODE_SCRIPT.test(file)) {
+		throw new Error('Only JavaScript files can be run with LocalCode\'s Node runtime.');
+	}
+}
+
+/** Whether a manifest program path names a script for LocalCode's Node runtime. */
+export function isNodeScriptPath(binPath: string): boolean {
+	return NODE_SCRIPT.test(binPath);
 }
 
 /** Whether an archive entry is safe to extract (no absolute paths, drive letters, `..` or alternate data streams). */
