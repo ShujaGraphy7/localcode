@@ -120,7 +120,7 @@ Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached,
 
 ## LocalCode Settings
 
-Click the gear at the top right of the window, press `Cmd/Ctrl+Shift+J` or run **LocalCode: Open LocalCode Settings**. A sidebar lists the pages, and the search box at the top finds any option (`Cmd/Ctrl+F`). Changes are saved right away.
+Click the gear at the top right of the window and choose **LocalCode Settings** (the first item; the same menu has VS Code's Extensions, Themes, Profiles and **Restart to Update**), press `Cmd/Ctrl+Shift+J` or run **LocalCode: Open LocalCode Settings**. A sidebar lists the pages, and the search box at the top finds any option (`Cmd/Ctrl+F`). Changes are saved right away.
 
 | Page | What's on it |
 |---|---|

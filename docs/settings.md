@@ -1,6 +1,6 @@
 # Settings and commands
 
-The easiest way to change LocalCode's options is **LocalCode Settings**: click the gear at the top right of the window or press `Cmd/Ctrl+Shift+J`. It has a page for each area (General, Usage, Models, Auto, Online Models, Agents, Tab, Learn Mode, Privacy & Network, Power, Classroom) and a search box. See [LocalCode Settings](features.md#localcode-settings).
+The easiest way to change LocalCode's options is **LocalCode Settings**: click the gear at the top right of the window and choose **LocalCode Settings** (the first item), or press `Cmd/Ctrl+Shift+J`. It has a page for each area (General, Usage, Models, Auto, Online Models, Agents, Tab, Learn Mode, Privacy & Network, Power, Classroom) and a search box. See [LocalCode Settings](features.md#localcode-settings).
 
 You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localcode`.
 
@@ -46,7 +46,7 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 
 | Command | What it does |
 |---|---|
-| **LocalCode: Open LocalCode Settings** | Every LocalCode option on one page (also the gear at the top right, `Cmd/Ctrl+Shift+J`) |
+| **LocalCode: Open LocalCode Settings** | Every LocalCode option on one page (also the first item of the gear menu at the top right, `Cmd/Ctrl+Shift+J`) |
 | **LocalCode: Set Up LocalCode** | Open the setup guide: language, theme, models, battery, low bandwidth, Learn mode, sharing |
 | **LocalCode: Install Local Model** | Recommend and install free local models for this computer |
 | **LocalCode: Delete Local Model** | Delete a model installed with Ollama to free disk space (asks first) |

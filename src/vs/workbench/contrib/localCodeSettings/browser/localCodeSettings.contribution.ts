@@ -58,10 +58,11 @@ registerAction2(class OpenLocalCodeSettingsAction extends Action2 {
 				// Cmd/Ctrl+Shift+J toggles the search details there.
 				when: ContextKeyExpr.and(ContextKeyExpr.not('searchViewletFocus'), ContextKeyExpr.not('inSearchEditor')),
 			},
+			// First item of the title bar's Manage (gear) menu, so there is one gear for all settings.
 			menu: {
-				id: MenuId.TitleBar,
-				group: 'navigation',
-				order: 10001,
+				id: MenuId.GlobalActivity,
+				group: '0_localcode',
+				order: 1,
 			},
 		});
 	}

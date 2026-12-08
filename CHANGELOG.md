@@ -2,6 +2,10 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## Unreleased
+
+- **One gear at the top right:** LocalCode Settings is now the first item of the gear menu (still `Ctrl/Cmd+Shift+J`), instead of a second gear next to it.
+
 ## v0.2.3 — Clearer Hugging Face installs
 
 - **Hugging Face: clear answers for models Ollama can't download.** Repos whose sizes are all split into several files are marked "Split Files Only" in search, listed last and can't be chosen; the message names the split sizes. Add-on files (vision projectors, `mtp-` speculative-decoding heads, control vectors) are no longer offered as model sizes, and ternary sizes (`TQ1_0`–`TQ3_0`) are recognized.

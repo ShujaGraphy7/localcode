@@ -100,7 +100,7 @@ Tip: type `/` in chat for quick commands such as `/explain`, `/fix` and `/tests`
 ## Next steps
 
 - [Features](features.md) — everything LocalCode can do
-- [LocalCode Settings](features.md#localcode-settings) — every option on one page: the gear at the top right, or `Cmd/Ctrl+Shift+J`
+- [LocalCode Settings](features.md#localcode-settings) — every option on one page: the gear at the top right → **LocalCode Settings**, or `Cmd/Ctrl+Shift+J`
 - [Models](models.md) — free online providers, keys and how Auto chooses
 - [Privacy](privacy.md) — what leaves your computer, and when
 - [Learn mode](learn-mode.md) — the AI tutor for students
