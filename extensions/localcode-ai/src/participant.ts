@@ -22,6 +22,8 @@ import { ExternalTool, ExternalToolSelection, externalToolBudget, externalToolsP
 import { parseParamBillions } from './models/fim';
 import { ReToolSetting, reInstructions, shouldOfferReTools } from './models/reMode';
 import { BINARY_TOOL_NAMES, looksBinary } from './re/binaryTools';
+import { ENGINE_TOOL_NAMES, MISSING_PREFIX } from './re/engineTools';
+import { DYNAMIC_TOOL_NAMES, dynamicAnalysisEnabled } from './re/dynamicTools';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
@@ -457,6 +459,15 @@ export class LocalChatParticipants implements vscode.Disposable {
 		if (offerRe && vscode.workspace.workspaceFolders?.length) {
 			out.push(...BINARY_TOOL_NAMES.flatMap(pick));
 		}
+		// Engine tools run downloaded programs on the file (never the file itself): trusted folders only.
+		// They are read-only, so Learn mode and answer-only commands get them too.
+		if (offerRe && vscode.workspace.isTrusted && vscode.workspace.workspaceFolders?.length && mode !== 'editor') {
+			out.push(...ENGINE_TOOL_NAMES.flatMap(pick));
+		}
+		// Dynamic analysis runs a program: agent mode, trusted folder, setting on (and a modal per run).
+		if (offerRe && mode === 'agent' && !restricted && vscode.workspace.isTrusted && vscode.workspace.workspaceFolders?.length && dynamicAnalysisEnabled()) {
+			out.push(...DYNAMIC_TOOL_NAMES.flatMap(pick));
+		}
 		if (restricted || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
 			return out;
 		}
@@ -542,6 +553,14 @@ export class LocalChatParticipants implements vscode.Disposable {
 			const out = result.content.map(c => (c instanceof vscode.LanguageModelTextPart ? c.value : '')).join('\n');
 			if (call.name === READ_TOOL) {
 				readFiles.add(displayPath(resolveWorkspacePath(String(input.path ?? ''))));
+			}
+			if (out.includes(MISSING_PREFIX)) {
+				// An engine isn't installed: offer an Install button instead of letting the model guess.
+				for (const line of out.split('\n').filter(l => l.startsWith(MISSING_PREFIX))) {
+					const [id, label, size] = line.slice(MISSING_PREFIX.length).split('|');
+					stream.button({ command: 'localcode.re.install', arguments: [id], title: `Install ${label}${size ? ` (${size})` : ''}` });
+				}
+				return out.split('\n').filter(l => !l.startsWith(MISSING_PREFIX)).join('\n');
 			}
 			const fromServer = external?.offered.find(t => t.name === call.name);
 			if (fromServer) {

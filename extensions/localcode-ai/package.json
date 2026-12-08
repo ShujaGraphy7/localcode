@@ -50,7 +50,8 @@
 			"description": "%untrustedWorkspaces%",
 			"restrictedConfigurations": [
 				"localcode.re.toolPaths",
-				"localcode.re.downloadMirror"
+				"localcode.re.downloadMirror",
+				"localcode.re.yaraRulesFolder"
 			]
 		}
 	},
@@ -467,6 +468,249 @@
 						"path"
 					]
 				}
+			},
+			{
+				"name": "localcode_reFunctions",
+				"toolReferenceName": "reFunctions",
+				"displayName": "%tool.reFunctions%",
+				"modelDescription": "List the functions in a native program or library (exe, dll, so, dylib, ELF, Mach-O) found by rizin analysis, with addresses and sizes. Filter by name with query.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(symbol-function)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the file to analyze"
+						},
+						"query": {
+							"type": "string",
+							"description": "Only functions whose name contains this"
+						},
+						"offset": {
+							"type": "number"
+						},
+						"limit": {
+							"type": "number",
+							"description": "Most functions (default 100)"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_reDisassemble",
+				"toolReferenceName": "reDisassemble",
+				"displayName": "%tool.reDisassemble%",
+				"modelDescription": "Disassemble a function or address of a native program with rizin (annotated assembly with calls, strings and jumps).",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(debug-disassembly)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the file to analyze"
+						},
+						"target": {
+							"type": "string",
+							"description": "Function name (e.g. main, sym.decrypt, fcn.00401000) or address (0x401000)"
+						},
+						"maxInstructions": {
+							"type": "number",
+							"description": "When target is not a function start: how many instructions (default 200)"
+						}
+					},
+					"required": [
+						"path",
+						"target"
+					]
+				}
+			},
+			{
+				"name": "localcode_reDecompile",
+				"toolReferenceName": "reDecompile",
+				"displayName": "%tool.reDecompile%",
+				"modelDescription": "Decompile a function of a native program to C-like pseudo-code (Ghidra decompiler plugin when installed; otherwise a call/string summary plus disassembly to explain).",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(code)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the file to analyze"
+						},
+						"target": {
+							"type": "string",
+							"description": "Function name (e.g. main, sym.decrypt, fcn.00401000) or address (0x401000)"
+						}
+					},
+					"required": [
+						"path",
+						"target"
+					]
+				}
+			},
+			{
+				"name": "localcode_reXrefs",
+				"toolReferenceName": "reXrefs",
+				"displayName": "%tool.reXrefs%",
+				"modelDescription": "Find cross-references in a native program: where a function, import or address is used (to), or what it uses (from).",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(references)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the file to analyze"
+						},
+						"target": {
+							"type": "string",
+							"description": "Function name (e.g. main, sym.decrypt, fcn.00401000) or address (0x401000)"
+						},
+						"direction": {
+							"type": "string",
+							"enum": [
+								"to",
+								"from"
+							],
+							"description": "to = callers/users (default), from = what it calls/uses"
+						}
+					},
+					"required": [
+						"path",
+						"target"
+					]
+				}
+			},
+			{
+				"name": "localcode_reDecompileFile",
+				"toolReferenceName": "reDecompileFile",
+				"displayName": "%tool.reDecompileFile%",
+				"modelDescription": "Decompile a whole app or library to source: Android APK/DEX/AAB and Java JAR/class (jadx → Java), .NET exe/dll (ILSpy → C#), WebAssembly (wasm2c → C), Python .pyc (pycdc), bundled JavaScript (webcrack). Without item it lists classes/types/modules; give item to get one; query searches the decompiled code.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(file-code)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the file to analyze"
+						},
+						"item": {
+							"type": "string",
+							"description": "Class, type, function or module to show (e.g. com.example.MainActivity)"
+						},
+						"query": {
+							"type": "string",
+							"description": "Search the decompiled code for this text (Android/Java)"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_reTriage",
+				"toolReferenceName": "reTriage",
+				"displayName": "%tool.reTriage%",
+				"modelDescription": "Triage a suspicious file with the installed engines: Detect It Easy (compiler/packer), capa (capabilities mapped to MITRE ATT&CK), YARA-X rules (malware families), FLOSS (hidden strings). Read-only: the file is never run.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(shield)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"path": {
+							"type": "string",
+							"description": "Workspace-relative or absolute path of the file to analyze"
+						},
+						"engines": {
+							"type": "array",
+							"items": {
+								"type": "string",
+								"enum": [
+									"die",
+									"capa",
+									"yara",
+									"floss"
+								]
+							},
+							"description": "Which engines (default: all installed)"
+						}
+					},
+					"required": [
+						"path"
+					]
+				}
+			},
+			{
+				"name": "localcode_reRunWithFrida",
+				"toolReferenceName": "reRunWithFrida",
+				"displayName": "%tool.reRunWithFrida%",
+				"modelDescription": "Dynamic analysis: start a program the user chose with a Frida instrumentation script (JavaScript using Interceptor, Module, console.log) and return what the script logged. The user confirms every run. Use only when static analysis is not enough.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(debug-alt)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"program": {
+							"type": "string",
+							"description": "Workspace path of the program to run"
+						},
+						"args": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"script": {
+							"type": "string",
+							"description": "Frida JavaScript that logs what to observe"
+						},
+						"seconds": {
+							"type": "number",
+							"description": "Stop after this many seconds (default 30, at most 300)"
+						}
+					},
+					"required": [
+						"program",
+						"script"
+					]
+				}
+			},
+			{
+				"name": "localcode_reDebug",
+				"toolReferenceName": "reDebug",
+				"displayName": "%tool.reDebug%",
+				"modelDescription": "Dynamic analysis: start a program in the debugger (CodeLLDB), paused at its entry point, so the user can step through it. The user confirms every run.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(debug)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"program": {
+							"type": "string",
+							"description": "Workspace path of the program to run"
+						},
+						"args": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"stopOnEntry": {
+							"type": "boolean"
+						}
+					},
+					"required": [
+						"program"
+					]
+				}
 			}
 		],
 		"configuration": {
@@ -622,6 +866,30 @@
 					"minimum": 2000,
 					"maximum": 200000,
 					"description": "%config.re.maxOutputChars%"
+				},
+				"localcode.re.analysisDepth": {
+					"type": "string",
+					"enum": [
+						"quick",
+						"full"
+					],
+					"enumDescriptions": [
+						"%config.re.analysisDepth.quick%",
+						"%config.re.analysisDepth.full%"
+					],
+					"default": "quick",
+					"description": "%config.re.analysisDepth%"
+				},
+				"localcode.re.yaraRulesFolder": {
+					"type": "string",
+					"default": "",
+					"scope": "machine",
+					"description": "%config.re.yaraRulesFolder%"
+				},
+				"localcode.re.dynamic.enabled": {
+					"type": "boolean",
+					"default": false,
+					"description": "%config.re.dynamic.enabled%"
 				},
 				"localcode.contextLength": {
 					"type": "number",

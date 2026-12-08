@@ -16,6 +16,8 @@ import { LocalModelInstaller } from './localInstaller';
 import { registerBinaryTools } from './re/binaryTools';
 import { registerInspectorView } from './re/inspectorView';
 import { ReToolManager } from './re/toolManager';
+import { EngineTools, registerEngineTools } from './re/engineTools';
+import { registerDynamicTools } from './re/dynamicTools';
 import { registerWorkspaceTools } from './workspaceTools';
 import { PowerMonitor } from './powerMonitor';
 import { StatsStore } from './stats';
@@ -46,6 +48,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const routes = new RouteNotifier();
 	const installer = new LocalModelInstaller(service, log);
 	const reTools = new ReToolManager(context, log);
+	const engines = new EngineTools(reTools, context.globalStorageUri.fsPath);
 	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
 	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
 	const setupDeps = { context, service, online, installer };
@@ -82,6 +85,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		registerBinaryTools(),
 		registerInspectorView(),
 		reTools,
+		registerEngineTools(engines),
+		registerDynamicTools(reTools),
 		vscode.commands.registerCommand('localcode.re.tools', () => reTools.showPicker()),
 		vscode.commands.registerCommand('localcode.re.install', (id?: unknown) => typeof id === 'string' ? reTools.install(id) : reTools.showPicker()),
 		vscode.commands.registerCommand('localcode.re.remove', (id?: unknown) => typeof id === 'string' ? reTools.remove(id) : reTools.showPicker()),
