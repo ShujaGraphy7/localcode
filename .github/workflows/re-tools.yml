@@ -70,7 +70,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: macos-arm64, os: macos-14 }
+          - { platform: macos-arm64, os: macos-15 }
           - { platform: macos-x64, os: macos-15-intel }
           - { platform: windows-x64, os: windows-latest }
     defaults:
@@ -226,11 +226,13 @@ jobs:
           	run('install_name_tool', '-add_rpath', '@loader_path' if rel == '.' else f'@loader_path/{rel}', f)
           	own_id = run('otool', '-D', f).splitlines()[1:]
           	own_id = own_id[0].strip() if own_id else None
+          	new_id = None
           	if own_id:
-          		run('install_name_tool', '-id', f'@rpath/{os.path.basename(f)}' if os.path.dirname(f) == libdir else os.path.basename(f), f)
+          		new_id = f'@rpath/{os.path.basename(f)}' if os.path.dirname(f) == libdir else os.path.basename(f)
+          		run('install_name_tool', '-id', new_id, f)
           	for line in run('otool', '-L', f).splitlines()[1:]:
           		dep = line.strip().split(' (')[0]
-          		if dep == own_id or dep.startswith(system) or dep.startswith('@'):
+          		if dep in (own_id, new_id) or dep.startswith(system) or dep.startswith('@'):
           			continue
           		name = os.path.basename(dep)
           		if not os.path.exists(os.path.join(libdir, name)):
@@ -320,7 +322,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { platform: macos-arm64, os: macos-14 }
+          - { platform: macos-arm64, os: macos-15 }
           - { platform: macos-x64, os: macos-15-intel }
           - { platform: windows-x64, os: windows-latest }
     defaults:
@@ -476,7 +478,7 @@ jobs:
       matrix:
         include:
           - platform: macos-arm64
-            os: macos-14
+            os: macos-15
             upstream: macos-arm64.xz
             sha256: 92f8469c1cc2183565dd0a59491d3bafd7300ac2a6f2beb1075b155abd96f59f
           - platform: macos-x64
@@ -678,7 +680,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { key: darwin-arm64, os: macos-14 }
+          - { key: darwin-arm64, os: macos-15 }
           - { key: darwin-x64, os: macos-15-intel }
           - { key: win32-x64, os: windows-latest }
     steps:
