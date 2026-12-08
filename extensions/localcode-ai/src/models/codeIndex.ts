@@ -81,6 +81,16 @@ export class VectorStore {
 		return this.count++;
 	}
 
+	/** Vector `id`, de-quantized (for compaction). */
+	vector(id: number): Float32Array {
+		const out = new Float32Array(this.dims);
+		const base = id * this.dims;
+		for (let i = 0; i < this.dims; i++) {
+			out[i] = this.data[base + i] * this.scales[id];
+		}
+		return out;
+	}
+
 	/** Dot product (cosine for normalized vectors) of a query with vector `id`. */
 	score(query: Float32Array, id: number): number {
 		const base = id * this.dims;

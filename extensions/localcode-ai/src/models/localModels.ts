@@ -61,6 +61,8 @@ export interface LocalModel {
 	readonly maxOutputTokens?: number;
 	/** False when the catalog says the model cannot call tools. Unknown (undefined) is treated as yes. */
 	readonly toolCalling?: boolean;
+	/** The model can take images (vision). */
+	readonly vision?: boolean;
 }
 
 export type ChatRole = 'system' | 'user' | 'assistant' | 'tool';
@@ -79,6 +81,14 @@ export interface ChatMessage {
 	/** For role === 'tool': the id of the call this message answers */
 	readonly toolCallId?: string;
 	readonly name?: string;
+	/** Images (base64) for vision models. */
+	readonly images?: readonly ChatImage[];
+}
+
+export interface ChatImage {
+	readonly mimeType: string;
+	/** Base64-encoded bytes. */
+	readonly data: string;
 }
 
 export interface ToolDefinition {

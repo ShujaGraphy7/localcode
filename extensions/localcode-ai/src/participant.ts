@@ -24,6 +24,9 @@ import { ReToolSetting, reInstructions, shouldOfferReTools } from './models/reMo
 import { BINARY_TOOL_NAMES, looksBinary } from './re/binaryTools';
 import { ENGINE_TOOL_NAMES, MISSING_PREFIX } from './re/engineTools';
 import { DYNAMIC_TOOL_NAMES, dynamicAnalysisEnabled } from './re/dynamicTools';
+import { codebaseIndexer } from './codebaseIndex';
+import { mentionsProject } from './models/codeIndex';
+import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_BYTES, visionFromName } from './models/modelCapabilities';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
@@ -80,6 +83,7 @@ const imageTool: vscode.LanguageModelChatTool = {
 };
 
 const FIND_TOOLS_TOOL = 'localcode_findTools';
+const CODEBASE_TOOL = 'localcode_codebaseSearch';
 
 /** Offered when some installed MCP or extension tools were left out to keep the tool list short. */
 const findToolsTool: vscode.LanguageModelChatTool = {
@@ -229,7 +233,10 @@ export class LocalChatParticipants implements vscode.Disposable {
 		const messages: vscode.LanguageModelChatMessage[] = [
 			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn, [externalToolsPrompt(external.offered, external.hidden.length), offerRe ? reInstructions({ learn, allowSolutions: cfg.get<boolean>('learnMode.allowSolutions', true), detail: cfg.get<'stepByStep' | 'concise'>('reMode.detail', 'stepByStep') }) : ''].filter(Boolean).join('\n')))),
 			...historyToMessages(context),
-			vscode.LanguageModelChatMessage.User(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, prompt))),
+			vscode.LanguageModelChatMessage.User([
+				new vscode.LanguageModelTextPart(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, await this.codebaseContext(mode, request, prompt, stream, token)))),
+				...await attachedImages(request, stream),
+			]),
 		];
 		const listeners: vscode.Disposable[] = [];
 		// Show which model Auto (any of the Auto modes) chose (once per model, as progress text).
@@ -335,7 +342,9 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		for (let step = 0; step < maxSteps; step++) {
-			const response = await request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
+			const sent = request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
+			// The codebase index pauses while the model answers (both models in memory at once is slow).
+			const response = await (codebaseIndexer()?.hold(sent) ?? sent);
 			const textParts: vscode.LanguageModelTextPart[] = [];
 			const calls: vscode.LanguageModelToolCallPart[] = [];
 			const trailer = learn ? new ConceptTrailerFilter() : undefined;
@@ -455,6 +464,10 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		const out: vscode.LanguageModelChatTool[] = READ_ONLY_TOOL_NAMES.flatMap(pick);
+		// Codebase search only reads the index, so it is offered whenever the index is ready.
+		if (codebaseIndexer()?.ready) {
+			out.push(...pick(CODEBASE_TOOL));
+		}
 		// The binary inspector only reads bytes, so it is offered in every mode and folder.
 		if (offerRe && vscode.workspace.workspaceFolders?.length) {
 			out.push(...BINARY_TOOL_NAMES.flatMap(pick));
@@ -522,6 +535,35 @@ export class LocalChatParticipants implements vscode.Disposable {
 			this.log.info(`[${mode}] external tools: ${selection.offered.length} offered, ${selection.hidden.length} hidden of ${candidates.length} (budget ${budget})`);
 		}
 		return selection;
+	}
+
+	/**
+	 * Code found by meaning, added before the request: for #codebase or @codebase, and in ask mode
+	 * when the question is about the project (localcode.codebase.autoContext).
+	 */
+	private async codebaseContext(mode: Mode, request: vscode.ChatRequest, prompt: string, stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<string> {
+		const indexer = codebaseIndexer();
+		const referenced = (request.toolReferences ?? []).some(r => r.name === CODEBASE_TOOL) || /(^|\s)@codebase\b/i.test(prompt);
+		const auto = mode === 'ask' && vscode.workspace.getConfiguration('localcode.codebase').get<boolean>('autoContext', true) && !request.references.some(r => r.value instanceof vscode.Uri || r.value instanceof vscode.Location) && mentionsProject(prompt);
+		const cleaned = prompt.replace(/(^|\s)@codebase\b/gi, ' ').trim();
+		if (!referenced && !auto) {
+			return prompt;
+		}
+		if (!indexer?.ready) {
+			if (referenced) {
+				stream.markdown(indexer?.state === 'noModel' || !indexer
+					? '_Codebase search is not set up yet. Run **LocalCode: Set Up Codebase Search** to index this project._\n\n'
+					: `_The codebase index is still being built (${Math.round(indexer.stats().progress * 100)}%); answering without it._\n\n`);
+			}
+			return cleaned;
+		}
+		stream.progress('Searching the codebase…');
+		const budget = Math.min(6000, Math.floor((request.model.maxInputTokens || 16_384) * 0.25 * 3));
+		const { text, hits } = await indexer.contextFor(cleaned, budget, referenced ? 8 : 4, token);
+		for (const hit of hits) {
+			stream.reference(new vscode.Location(vscode.Uri.file(hit.meta.path), new vscode.Range(hit.meta.startLine - 1, 0, hit.meta.endLine - 1, 0)));
+		}
+		return text ? `Relevant code from this workspace (found by meaning):\n${text}\n\n${cleaned}` : cleaned;
 	}
 
 	/** `localcode_findTools`: offers the hidden tools that match what the model needs. */
@@ -840,6 +882,37 @@ async function buildUserPrompt(request: vscode.ChatRequest, includeActiveFile: b
 	}
 	const context = parts.length ? `Context:\n${parts.join('\n\n')}\n\n` : '';
 	return `${context}${prompt}`;
+}
+
+/**
+ * Images pasted or attached to the request, for models that can see them (at most 4, 5 MB each).
+ * Models without vision get a note instead.
+ */
+async function attachedImages(request: vscode.ChatRequest, stream: vscode.ChatResponseStream): Promise<vscode.LanguageModelDataPart[]> {
+	const images = request.references.map(r => r.value).filter((v): v is vscode.ChatReferenceBinaryData => v instanceof vscode.ChatReferenceBinaryData && IMAGE_TYPES.includes(v.mimeType));
+	if (!images.length) {
+		return [];
+	}
+	if (!visionFromName(request.model.name) && !visionFromName(request.model.id)) {
+		stream.warning(`${request.model.name} can't see images, so the attached image is left out. Choose a model with vision (for example qwen2.5vl, gemma3 or llama3.2-vision in Ollama).`);
+		return [];
+	}
+	const parts: vscode.LanguageModelDataPart[] = [];
+	for (const image of images.slice(0, MAX_IMAGES)) {
+		const bytes = await image.data();
+		if (bytes.length > MAX_IMAGE_BYTES) {
+			stream.warning(`An image larger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB was left out.`);
+			continue;
+		}
+		parts.push(vscode.LanguageModelDataPart.image(bytes, image.mimeType));
+	}
+	if (images.length > MAX_IMAGES) {
+		stream.warning(`Only the first ${MAX_IMAGES} images were sent.`);
+	}
+	if (parts.length && request.model.vendor !== 'localcode') {
+		stream.progress('Images are sent to the model as attached (Secret guard checks text only).');
+	}
+	return parts;
 }
 
 /** Files attached to the request that look like binaries. */

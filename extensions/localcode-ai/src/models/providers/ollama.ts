@@ -5,6 +5,7 @@
 
 import { ChatChunk, ChatMessage, ChatRequest, FetchLike, FimRequest, LocalEndpoint, LocalModel, LocalModelError, ModelProcessError, ModelProvider, ToolsUnsupportedError, looksLikeModelProcessFailure, looksLikeToolsUnsupported } from '../localModels';
 import { cleanFimCompletion, fimTemplateFor } from '../fim';
+import { visionFromName } from '../modelCapabilities';
 import { ensureOk, readNdjson, timeoutSignal } from '../streaming';
 
 interface OllamaTagsResponse {
@@ -12,7 +13,7 @@ interface OllamaTagsResponse {
 		name: string;
 		model?: string;
 		size?: number;
-		details?: { family?: string; parameter_size?: string; quantization_level?: string };
+		details?: { family?: string; families?: string[]; parameter_size?: string; quantization_level?: string };
 	}[];
 }
 
@@ -53,6 +54,7 @@ export class OllamaProvider implements ModelProvider {
 					parameterSize: m.details?.parameter_size,
 					quantization: m.details?.quantization_level,
 					sizeBytes: m.size,
+					vision: visionFromName(m.name, m.details?.families ?? []),
 				}));
 		} catch {
 			return [];
@@ -211,6 +213,9 @@ function toOllamaMessage(m: ChatMessage): Record<string, unknown> {
 	}
 	if (m.role === 'tool' && m.name) {
 		out.tool_name = m.name;
+	}
+	if (m.images?.length) {
+		out.images = m.images.map(i => i.data);
 	}
 	return out;
 }

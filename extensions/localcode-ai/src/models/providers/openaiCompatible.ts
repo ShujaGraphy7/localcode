@@ -7,6 +7,7 @@ import { ChatChunk, ChatMessage, ChatRequest, FetchLike, FimRequest, LocalEndpoi
 import { cleanFimCompletion, fimTemplateFor } from '../fim';
 import { ByteCounter, ensureOk, readSseData, timeoutSignal } from '../streaming';
 import { isEmbeddingModel } from './ollama';
+import { visionFromName } from '../modelCapabilities';
 
 interface OpenAIModelsResponse {
 	data?: { id: string; owned_by?: string }[];
@@ -58,7 +59,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
 			const body = await res.json() as OpenAIModelsResponse;
 			return (body.data ?? [])
 				.filter(m => !isEmbeddingModel(m.id))
-				.map(m => ({ id: `${endpoint.id}/${m.id}`, name: m.id, endpoint }));
+				.map(m => ({ id: `${endpoint.id}/${m.id}`, name: m.id, endpoint, vision: visionFromName(m.id) }));
 		} catch {
 			return [];
 		}
@@ -188,7 +189,10 @@ function toOpenAIMessage(m: ChatMessage): Record<string, unknown> {
 	if (m.role === 'tool') {
 		return { role: 'tool', content: m.content, tool_call_id: m.toolCallId ?? '' };
 	}
-	const out: Record<string, unknown> = { role: m.role, content: m.content };
+	const content = m.images?.length && m.role === 'user'
+		? [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: `data:${i.mimeType};base64,${i.data}` } }))]
+		: m.content;
+	const out: Record<string, unknown> = { role: m.role, content };
 	if (m.toolCalls?.length) {
 		out.tool_calls = m.toolCalls.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } }));
 	}

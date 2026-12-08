@@ -18,6 +18,8 @@ import { registerInspectorView } from './re/inspectorView';
 import { ReToolManager } from './re/toolManager';
 import { EngineTools, registerEngineTools } from './re/engineTools';
 import { registerDynamicTools } from './re/dynamicTools';
+import { CodebaseIndexer, CodebaseSearchTool } from './codebaseIndex';
+import { codebaseMenu, setUpCodebaseSearch } from './codebaseCommands';
 import { registerWorkspaceTools } from './workspaceTools';
 import { PowerMonitor } from './powerMonitor';
 import { StatsStore } from './stats';
@@ -48,6 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const routes = new RouteNotifier();
 	const installer = new LocalModelInstaller(service, log);
 	const reTools = new ReToolManager(context, log);
+	const codebase = new CodebaseIndexer(context, power, log);
 	const engines = new EngineTools(reTools, context.globalStorageUri.fsPath);
 	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
 	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
@@ -87,6 +90,11 @@ export function activate(context: vscode.ExtensionContext): void {
 		reTools,
 		registerEngineTools(engines),
 		registerDynamicTools(reTools),
+		codebase,
+		vscode.lm.registerTool('localcode_codebaseSearch', new CodebaseSearchTool()),
+		vscode.commands.registerCommand('localcode.codebase.setup', () => setUpCodebaseSearch(installer, codebase)),
+		vscode.commands.registerCommand('localcode.codebase.rebuild', () => codebase.rebuild()),
+		vscode.commands.registerCommand('localcode.codebase.menu', () => codebaseMenu(codebase, installer)),
 		vscode.commands.registerCommand('localcode.re.tools', () => reTools.showPicker()),
 		vscode.commands.registerCommand('localcode.re.install', (id?: unknown) => typeof id === 'string' ? reTools.install(id) : reTools.showPicker()),
 		vscode.commands.registerCommand('localcode.re.remove', (id?: unknown) => typeof id === 'string' ? reTools.remove(id) : reTools.showPicker()),

@@ -17,6 +17,7 @@
 		"../../src/vscode-dts/vscode.proposed.chatProvider.d.ts",
 		"../../src/vscode-dts/vscode.proposed.languageModelSystem.d.ts",
 		"../../src/vscode-dts/vscode.proposed.languageModelThinkingPart.d.ts",
-		"../../src/vscode-dts/vscode.proposed.environmentPower.d.ts"
+		"../../src/vscode-dts/vscode.proposed.environmentPower.d.ts",
+		"../../src/vscode-dts/vscode.proposed.chatReferenceBinaryData.d.ts"
 	]
 }

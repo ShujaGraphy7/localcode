@@ -196,7 +196,10 @@ export function toAnthropicConversation(messages: readonly ChatMessage[], replay
 				}
 				break;
 			case 'user':
-				push('user', m.content ? [{ type: 'text', text: m.content }] : []);
+				push('user', [
+					...(m.images ?? []).filter(i => /^image\/(jpeg|png|gif|webp)$/.test(i.mimeType)).map((i): BetaContentBlockParam => ({ type: 'image', source: { type: 'base64', media_type: i.mimeType as 'image/png', data: i.data } })),
+					...(m.content ? [{ type: 'text' as const, text: m.content }] : []),
+				]);
 				break;
 			case 'tool':
 				push('user', [{ type: 'tool_result', tool_use_id: m.toolCallId ?? '', ...(m.content ? { content: m.content } : {}) }]);

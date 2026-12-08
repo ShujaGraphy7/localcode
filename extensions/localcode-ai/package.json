@@ -14,7 +14,8 @@
 		"chatParticipantPrivate",
 		"chatProvider",
 		"languageModelSystem",
-		"environmentPower"
+		"environmentPower",
+		"chatReferenceBinaryData"
 	],
 	"main": "./out/extension",
 	"categories": [
@@ -51,7 +52,8 @@
 			"restrictedConfigurations": [
 				"localcode.re.toolPaths",
 				"localcode.re.downloadMirror",
-				"localcode.re.yaraRulesFolder"
+				"localcode.re.yaraRulesFolder",
+				"localcode.codebase.allowRemoteEndpoint"
 			]
 		}
 	},
@@ -711,6 +713,30 @@
 						"program"
 					]
 				}
+			},
+			{
+				"name": "localcode_codebaseSearch",
+				"toolReferenceName": "codebase",
+				"displayName": "%tool.codebaseSearch%",
+				"modelDescription": "Find code in this workspace by meaning (semantic search over an index of the project). Use it first for questions like 'where is X handled' or 'how does Y work', then read the files it points to.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(search)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"query": {
+							"type": "string",
+							"description": "What to look for, in words (e.g. 'where are login tokens refreshed')"
+						},
+						"maxResults": {
+							"type": "number",
+							"description": "Most code snippets (default 8)"
+						}
+					},
+					"required": [
+						"query"
+					]
+				}
 			}
 		],
 		"configuration": {
@@ -1072,6 +1098,49 @@
 					"type": "boolean",
 					"default": true,
 					"markdownDescription": "%config.chat.answerInfo%"
+				},
+				"localcode.codebase.enabled": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.codebase.enabled%"
+				},
+				"localcode.codebase.embeddingModel": {
+					"type": "string",
+					"default": "",
+					"description": "%config.codebase.embeddingModel%"
+				},
+				"localcode.codebase.autoContext": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.codebase.autoContext%"
+				},
+				"localcode.codebase.allowRemoteEndpoint": {
+					"type": "boolean",
+					"default": false,
+					"scope": "machine",
+					"description": "%config.codebase.allowRemoteEndpoint%"
+				},
+				"localcode.codebase.exclude": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"description": "%config.codebase.exclude%"
+				},
+				"localcode.codebase.maxFiles": {
+					"type": "number",
+					"default": 5000,
+					"minimum": 100,
+					"maximum": 50000,
+					"description": "%config.codebase.maxFiles%"
+				},
+				"localcode.codebase.maxFileSizeKB": {
+					"type": "number",
+					"default": 512,
+					"minimum": 16,
+					"maximum": 8192,
+					"description": "%config.codebase.maxFileSizeKB%"
 				}
 			}
 		},
@@ -1250,6 +1319,21 @@
 				"title": "%command.aiAccounts%",
 				"category": "LocalCode",
 				"icon": "$(account)"
+			},
+			{
+				"command": "localcode.codebase.setup",
+				"title": "%command.codebase.setup%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.codebase.rebuild",
+				"title": "%command.codebase.rebuild%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.codebase.menu",
+				"title": "%command.codebase.menu%",
+				"category": "LocalCode"
 			}
 		],
 		"keybindings": [

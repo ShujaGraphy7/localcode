@@ -4,8 +4,9 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { ChatMessage, ChatUsage, LocalModel, ModelProcessError, RateLimitedError, ToolCall, ToolDefinition, ToolsUnsupportedError } from './models/localModels';
+import { ChatImage, ChatMessage, ChatUsage, LocalModel, ModelProcessError, RateLimitedError, ToolCall, ToolDefinition, ToolsUnsupportedError } from './models/localModels';
 import { textToolInstructions } from './models/toolCallParser';
+import { visionFromName } from './models/modelCapabilities';
 import { ToolAwareTextStream } from './models/toolStream';
 import { LocalModelService } from './modelService';
 import { isTooSmallForChat } from './models/modelDiscovery';
@@ -169,7 +170,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 					tooltip: `${m.name} · shared from ${host} on your local network. Your prompt and code are sent to that computer.`,
 					maxInputTokens: context,
 					maxOutputTokens: Math.min(8192, Math.floor(context / 2)),
-					capabilities: { toolCalling: m.toolCalling !== false, imageInput: false },
+					capabilities: { toolCalling: m.toolCalling !== false, imageInput: m.vision ?? visionFromName(m.name) },
 					isUserSelectable: true,
 				};
 			});
@@ -189,7 +190,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 						: `${m.name} · ${m.endpoint.label} (free${m.endpoint.online?.keyless ? ', no account' : ''}). Your prompt and code are sent to ${m.endpoint.label}.`,
 					maxInputTokens: context,
 					maxOutputTokens: Math.min(8192, Math.floor(context / 2)),
-					capabilities: { toolCalling: m.toolCalling !== false, imageInput: false },
+					capabilities: { toolCalling: m.toolCalling !== false, imageInput: m.vision ?? visionFromName(m.name) },
 					isUserSelectable: true,
 				};
 			});
@@ -211,7 +212,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			tooltip: `${m.name} · ${m.endpoint.label} (${m.endpoint.baseUrl})${m.parameterSize ? ` · ${m.parameterSize}` : ''}${m.quantization ? ` ${m.quantization}` : ''}`,
 			maxInputTokens: contextLength,
 			maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
-			capabilities: { toolCalling: true, imageInput: false },
+			capabilities: { toolCalling: true, imageInput: m.vision ?? visionFromName(m.name) },
 			isUserSelectable: true,
 			isDefault: !onlineOn && m.id === defaultModel?.id,
 		}));
@@ -616,6 +617,7 @@ export function toChatMessages(messages: readonly vscode.LanguageModelChatReques
 		let text = '';
 		const toolCalls: ToolCall[] = [];
 		const toolResults: ChatMessage[] = [];
+		const images: ChatImage[] = [];
 
 		for (const part of m.content) {
 			if (part instanceof vscode.LanguageModelTextPart) {
@@ -623,15 +625,17 @@ export function toChatMessages(messages: readonly vscode.LanguageModelChatReques
 			} else if (part instanceof vscode.LanguageModelToolCallPart) {
 				callNames.set(part.callId, part.name);
 				toolCalls.push({ id: part.callId, name: part.name, arguments: JSON.stringify(part.input ?? {}) });
+			} else if (part instanceof vscode.LanguageModelDataPart && part.mimeType.startsWith('image/')) {
+				images.push({ mimeType: part.mimeType, data: Buffer.from(part.data).toString('base64') });
 			} else if (part instanceof vscode.LanguageModelToolResultPart) {
-				const content = part.content.map(c => c instanceof vscode.LanguageModelTextPart ? c.value : (typeof c === 'string' ? c : JSON.stringify(c))).join('\n');
+				const content = part.content.map(c => c instanceof vscode.LanguageModelTextPart ? c.value : c instanceof vscode.LanguageModelDataPart ? (c.mimeType.startsWith('image/') ? '[image]' : new TextDecoder().decode(c.data)) : (typeof c === 'string' ? c : JSON.stringify(c))).join('\n');
 				toolResults.push({ role: 'tool', content, toolCallId: part.callId, name: callNames.get(part.callId) });
 			}
 		}
 
 		out.push(...toolResults);
-		if (text || toolCalls.length) {
-			out.push({ role, content: text, toolCalls: toolCalls.length ? toolCalls : undefined });
+		if (text || toolCalls.length || images.length) {
+			out.push({ role, content: text, toolCalls: toolCalls.length ? toolCalls : undefined, ...(images.length ? { images } : {}) });
 		}
 	}
 	return out;
