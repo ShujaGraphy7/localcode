@@ -391,6 +391,28 @@
 					"minimum": 1,
 					"description": "%config.agent.maxSteps%"
 				},
+				"localcode.agent.mcpTools": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"all",
+						"off"
+					],
+					"enumDescriptions": [
+						"%config.agent.mcpTools.auto%",
+						"%config.agent.mcpTools.all%",
+						"%config.agent.mcpTools.off%"
+					],
+					"default": "auto",
+					"description": "%config.agent.mcpTools%"
+				},
+				"localcode.agent.maxExternalTools": {
+					"type": "number",
+					"default": 0,
+					"minimum": 0,
+					"maximum": 128,
+					"description": "%config.agent.maxExternalTools%"
+				},
 				"localcode.contextLength": {
 					"type": "number",
 					"default": 16384,

@@ -156,7 +156,7 @@ export class McpLanguageModelToolContribution extends Disposable implements IWor
 					canRequestPreApproval: !tool.definition.annotations?.readOnlyHint,
 					canRequestPostApproval: !!tool.definition.annotations?.openWorldHint,
 					runsInWorkspace: collection?.scope === StorageScope.WORKSPACE || !!collection?.remoteAuthority,
-					tags: ['mcp'],
+					tags: ['mcp', ...(tool.definition.annotations?.readOnlyHint ? ['mcp:readOnly'] : [])], // LocalCode
 				};
 
 				if (existing) {

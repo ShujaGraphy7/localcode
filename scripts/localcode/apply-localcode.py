@@ -462,6 +462,18 @@ edit('src/vs/platform/update/electron-main/updateService.linux.ts', linux_servic
 edit('src/vs/code/electron-main/app.ts', mac_download_only_updates)
 
 
+# ---- MCP tools in LocalCode's agent: extensions see a tool's tags but not its MCP annotations.
+# Tag read-only MCP tools so ask mode and Learn mode can offer only those.
+
+def mcp_read_only_tag(text):
+	return text.replace(
+		"\t\t\t\t\ttags: ['mcp'],\n",
+		"\t\t\t\t\ttags: ['mcp', ...(tool.definition.annotations?.readOnlyHint ? ['mcp:readOnly'] : [])], // LocalCode\n", 1)
+
+
+edit('src/vs/workbench/contrib/mcp/common/mcpLanguageModelToolContribution.ts', mcp_read_only_tag)
+
+
 # ---- About box: LocalCode's own version (product.json `localCodeVersion`, set from the release tag
 # by .github/workflows/release.yml) above VS Code's. A separate string, so language packs that
 # translate VS Code's `aboutDetail` keep working.

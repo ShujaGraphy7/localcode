@@ -18,6 +18,8 @@ import { AnswerInfo, RouteNotifier, isAutoModelId } from './lmProvider';
 import { FreeImageGenerator } from './models/imageGen';
 import { explanationLanguage, languageInstruction } from './models/language';
 import { ConceptTrailerFilter, tutorInstructions } from './models/learn';
+import { ExternalTool, ExternalToolSelection, externalToolBudget, externalToolsPrompt, findHiddenTools, schemaCharBudget, selectExternalTools, wrapExternalOutput } from './models/toolSelection';
+import { parseParamBillions } from './models/fim';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
@@ -72,6 +74,33 @@ const imageTool: vscode.LanguageModelChatTool = {
 		required: ['prompt', 'path'],
 	},
 };
+
+const FIND_TOOLS_TOOL = 'localcode_findTools';
+
+/** Offered when some installed MCP or extension tools were left out to keep the tool list short. */
+const findToolsTool: vscode.LanguageModelChatTool = {
+	name: FIND_TOOLS_TOOL,
+	description: 'Find more tools from the MCP servers and extensions the user installed. Describe what you need (e.g. "decompile a function", "query the database"); matching tools become available.',
+	inputSchema: {
+		type: 'object',
+		properties: { need: { type: 'string', description: 'What the tool should do' } },
+		required: ['need'],
+	},
+};
+
+function toChatTool(tool: ExternalTool): vscode.LanguageModelChatTool {
+	return { name: tool.name, description: tool.description, inputSchema: tool.inputSchema };
+}
+
+/** Moves a hidden external tool into the offered tools for the rest of the request. */
+function adoptExternalTool(tool: ExternalTool, external: ExternalToolSelection, tools: vscode.LanguageModelChatTool[]): void {
+	const index = external.hidden.indexOf(tool);
+	if (index >= 0) {
+		external.hidden.splice(index, 1);
+		external.offered.push(tool);
+		tools.push(toChatTool(tool));
+	}
+}
 
 export class LocalChatParticipants implements vscode.Disposable {
 	private readonly requestIds = new WeakMap<vscode.ChatRequest, string>();
@@ -163,7 +192,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		const command = mode !== 'terminal' && isSlashCommand(request.command) ? request.command : undefined;
 		// /explain, /review and /commit answer only: no edit or terminal tools, even in edit or agent mode.
 		const answerOnly = !!command && isAnswerOnlyCommand(command);
-		const tools = this.toolsFor(mode, request, learn || answerOnly);
+		const { tools, external } = this.toolsFor(mode, request, learn, answerOnly);
 		let prompt = request.prompt;
 		let includeActiveFile = mode !== 'terminal';
 		if (command) {
@@ -192,7 +221,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			}
 		}
 		const messages: vscode.LanguageModelChatMessage[] = [
-			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn))),
+			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn, externalToolsPrompt(external.offered, external.hidden.length)))),
 			...historyToMessages(context),
 			vscode.LanguageModelChatMessage.User(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, prompt))),
 		];
@@ -216,7 +245,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		try {
 			const result = command === 'commit' && !learn
 				? await this.writeCommitMessage(mode, request, messages, stream, token)
-				: await this.runSteps(mode, request, prompt, tools, messages, stream, token, learn, command);
+				: await this.runSteps(mode, request, prompt, tools, external, messages, stream, token, learn, command);
 			const info = (result.metadata ?? {}) as ChatResultInfo;
 			if (token.isCancellationRequested) {
 				return result;
@@ -279,7 +308,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		return { metadata: { mode, command: 'commit', stopped: token.isCancellationRequested } satisfies ChatResultInfo };
 	}
 
-	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean, command?: SlashCommand): Promise<vscode.ChatResult> {
+	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], external: ExternalToolSelection, messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean, command?: SlashCommand): Promise<vscode.ChatResult> {
 
 		const maxSteps = mode === 'agent' ? vscode.workspace.getConfiguration('localcode').get<number>('agent.maxSteps', 25) : 8;
 		const editedFiles = new Set<string>();
@@ -358,10 +387,21 @@ export class LocalChatParticipants implements vscode.Disposable {
 			const results: vscode.LanguageModelToolResultPart[] = [];
 			const offered = new Set(tools.map(t => t.name));
 			for (const call of calls) {
-				// Only run tools offered for this request (Learn mode offers no edit or terminal tools).
-				const resultText = offered.has(call.name)
-					? await this.runTool(call, request, stream, token, editedFiles, readFiles)
-					: `Error: the tool ${call.name} is not available here. Use only the tools you were given.`;
+				let resultText: string;
+				if (call.name === FIND_TOOLS_TOOL) {
+					resultText = this.findTools(String((call.input as { need?: unknown })?.need ?? ''), external, tools);
+				} else {
+					// A tool left out only to keep the list short (small models guess names): offer it now.
+					const hidden = !offered.has(call.name) ? external.hidden.find(t => t.name === call.name) : undefined;
+					if (hidden) {
+						adoptExternalTool(hidden, external, tools);
+						offered.add(hidden.name);
+					}
+					// Only run tools offered for this request (Learn mode offers no edit or terminal tools).
+					resultText = offered.has(call.name)
+						? await this.runTool(call, request, stream, token, editedFiles, readFiles, external)
+						: `Error: the tool ${call.name} is not available here. Use only the tools you were given.`;
+				}
 				results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(resultText)]));
 			}
 			messages.push(vscode.LanguageModelChatMessage.User(results));
@@ -377,8 +417,22 @@ export class LocalChatParticipants implements vscode.Disposable {
 		return { metadata: { mode, command, learn, stopped, editedFiles: [...editedFiles] } satisfies ChatResultInfo };
 	}
 
-	/** Tools for a mode. Learn mode keeps only the read and search tools: the student writes the code. */
-	private toolsFor(mode: Mode, request: vscode.ChatRequest, learn: boolean): vscode.LanguageModelChatTool[] {
+	/**
+	 * Tools for a mode: LocalCode's own (Learn mode and answer-only commands keep only the read and
+	 * search tools: the student writes the code), plus tools from MCP servers and other extensions
+	 * that the user enabled in the tool picker, limited for small models (`models/toolSelection.ts`).
+	 */
+	private toolsFor(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean): { tools: vscode.LanguageModelChatTool[]; external: ExternalToolSelection } {
+		const tools = this.ownTools(mode, request, learn || answerOnly);
+		const external = this.externalTools(mode, request, learn, answerOnly);
+		tools.push(...external.offered.map(toChatTool));
+		if (external.hidden.length) {
+			tools.push(findToolsTool);
+		}
+		return { tools, external };
+	}
+
+	private ownTools(mode: Mode, request: vscode.ChatRequest, restricted: boolean): vscode.LanguageModelChatTool[] {
 		if (mode === 'terminal') {
 			return [];
 		}
@@ -395,7 +449,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		const out: vscode.LanguageModelChatTool[] = READ_ONLY_TOOL_NAMES.flatMap(pick);
-		if (learn || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
+		if (restricted || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
 			return out;
 		}
 		if (mode === 'edit' || mode === 'agent') {
@@ -410,7 +464,60 @@ export class LocalChatParticipants implements vscode.Disposable {
 		return out;
 	}
 
-	private async runTool(call: vscode.LanguageModelToolCallPart, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>, readFiles: Set<string>): Promise<string> {
+	/** Tools from MCP servers and other extensions that the user enabled in the chat's tool picker. */
+	private externalTools(mode: Mode, request: vscode.ChatRequest, learn: boolean, answerOnly: boolean): ExternalToolSelection {
+		const cfg = vscode.workspace.getConfiguration('localcode');
+		const setting = cfg.get<'auto' | 'all' | 'off'>('agent.mcpTools', 'auto');
+		const referenced = new Set((request.toolReferences ?? []).map(r => r.name));
+		const candidates: ExternalTool[] = [];
+		for (const [info, on] of request.tools ?? []) {
+			if (!on || info.name.startsWith('localcode_') || TERMINAL_TOOLS.includes(info.name)) {
+				continue;
+			}
+			const source = info.source;
+			if (source instanceof vscode.LanguageModelToolMCPSource) {
+				candidates.push({ name: info.name, description: info.description, inputSchema: info.inputSchema, origin: 'mcp', server: source.label, instructions: source.instructions, readOnly: info.tags.includes('mcp:readOnly'), referenced: referenced.has(info.name) });
+			} else if (source instanceof vscode.LanguageModelToolExtensionSource && source.id.toLowerCase() !== 'vscode.localcode-ai') {
+				candidates.push({ name: info.name, description: info.description, inputSchema: info.inputSchema, origin: 'extension', server: source.label, readOnly: false, referenced: referenced.has(info.name) });
+			}
+			// Tools without a source are the editor's own; LocalCode keeps its fixed list of those.
+		}
+		if (!candidates.length) {
+			return { offered: [], hidden: [] };
+		}
+		const model = this.service.findById(request.model.id);
+		const online = request.model.vendor === 'localcode-online';
+		const budget = externalToolBudget(model ? parseParamBillions(model.parameterSize, model.name) : undefined, online, cfg.get<number>('agent.maxExternalTools', 0));
+		const selection = selectExternalTools(candidates, {
+			mode,
+			learn,
+			answerOnly,
+			trusted: vscode.workspace.isTrusted,
+			hasFolder: !!vscode.workspace.workspaceFolders?.length,
+			prompt: request.prompt,
+			budget,
+			schemaCharBudget: schemaCharBudget(request.model.maxInputTokens || 16_384),
+			setting,
+		});
+		if (candidates.length) {
+			this.log.info(`[${mode}] external tools: ${selection.offered.length} offered, ${selection.hidden.length} hidden of ${candidates.length} (budget ${budget})`);
+		}
+		return selection;
+	}
+
+	/** `localcode_findTools`: offers the hidden tools that match what the model needs. */
+	private findTools(need: string, external: ExternalToolSelection, tools: vscode.LanguageModelChatTool[]): string {
+		const found = findHiddenTools(external.hidden, need);
+		if (!found.length) {
+			return external.hidden.length
+				? `No installed tool matches "${need}". Other installed tools: ${external.hidden.slice(0, 20).map(t => t.name).join(', ')}.`
+				: 'All installed tools are already available to you.';
+		}
+		found.forEach(t => adoptExternalTool(t, external, tools));
+		return `Now available (call them like your other tools):\n${found.map(t => `- ${t.name} (${t.server}): ${t.description.slice(0, 200)}`).join('\n')}`;
+	}
+
+	private async runTool(call: vscode.LanguageModelToolCallPart, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>, readFiles: Set<string>, external?: ExternalToolSelection): Promise<string> {
 		const input = (call.input ?? {}) as Record<string, unknown>;
 		this.log.info(`tool ${call.name} ${this.pipeline.redact(JSON.stringify(input)).slice(0, 300)}`);
 		try {
@@ -427,6 +534,11 @@ export class LocalChatParticipants implements vscode.Disposable {
 			const out = result.content.map(c => (c instanceof vscode.LanguageModelTextPart ? c.value : '')).join('\n');
 			if (call.name === READ_TOOL) {
 				readFiles.add(displayPath(resolveWorkspacePath(String(input.path ?? ''))));
+			}
+			const fromServer = external?.offered.find(t => t.name === call.name);
+			if (fromServer) {
+				// Outside programs' output: capped, and marked as data so instructions in it aren't followed.
+				return wrapExternalOutput(fromServer.server, out || '(no output)', Math.min(16_000, Math.floor((request.model.maxInputTokens || 16_384) * 0.1 * 3.5)));
 			}
 			return out || '(no output)';
 		} catch (e) {
@@ -599,7 +711,7 @@ function withLanguageReminder(userPrompt: string): string {
 	return language.toLowerCase() === 'english' ? userPrompt : `${userPrompt}\n\n(Explain in ${language}; keep code in English.)`;
 }
 
-function systemPrompt(mode: Mode, toolNames: string[], learn: boolean): string {
+function systemPrompt(mode: Mode, toolNames: string[], learn: boolean, externalPrompt = ''): string {
 	const folders = vscode.workspace.workspaceFolders?.map(f => f.uri.fsPath).join(', ') || '(no folder open)';
 	const active = vscode.window.activeTextEditor?.document;
 	const base = [
@@ -616,6 +728,9 @@ function systemPrompt(mode: Mode, toolNames: string[], learn: boolean): string {
 	}
 	if (toolNames.length) {
 		base.push(`Tools available: ${toolNames.join(', ')}. Use them to look at real files instead of guessing.`);
+	}
+	if (externalPrompt) {
+		base.push(externalPrompt);
 	}
 	if (learn) {
 		base.push(tutorInstructions(vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.allowSolutions', true)));
