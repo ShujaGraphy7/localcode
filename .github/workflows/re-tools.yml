@@ -34,6 +34,10 @@ on:
         description: Replace assets that are already in the release (changes their hashes)
         type: boolean
         default: false
+      verify_only:
+        description: Only download and check the tools in re-tools.json (no builds)
+        type: boolean
+        default: false
   schedule:
     # Mondays: only the verify job runs.
     - cron: '17 6 * * 1'
@@ -63,7 +67,7 @@ env:
 jobs:
   rizin:
     name: rizin + rz-ghidra (${{ matrix.platform }})
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.verify_only
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -315,7 +319,7 @@ jobs:
 
   pycdc:
     name: pycdc (${{ matrix.platform }})
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.verify_only
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -394,7 +398,7 @@ jobs:
 
   webcrack:
     name: webcrack
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.verify_only
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -470,7 +474,7 @@ jobs:
 
   frida:
     name: frida-inject (${{ matrix.platform }})
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.verify_only
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -545,7 +549,7 @@ jobs:
 
   wabt:
     name: WABT (macos-x64)
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.verify_only
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -588,7 +592,7 @@ jobs:
     name: Publish
     needs: [rizin, pycdc, webcrack, frida, wabt]
     # Publishes whatever was built, so one failing platform does not hold back the rest.
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.verify_only }}
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -673,7 +677,7 @@ jobs:
   verify:
     name: Verify (${{ matrix.key }})
     needs: publish
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.publish.result == 'success') }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.verify_only || needs.publish.result == 'success') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
