@@ -790,7 +790,8 @@ jobs:
           		const binPath = detect && tool.bins?.[detect.bin]?.[osName];
           		if (binPath) {
           			const env = Object.fromEntries(Object.entries(tool.env ?? {}).map(([k, v]) => [k, v.replaceAll('{dir}', dir)]));
-          			const r = run(path.join(dir, binPath), detect.args, env);
+          			// runWith: node tools are scripts LocalCode runs with its own Node runtime.
+          			const r = tool.runWith === 'node' ? run(process.execPath, [path.join(dir, binPath), ...detect.args], env) : run(path.join(dir, binPath), detect.args, env);
           			const output = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
           			const match = new RegExp(detect.regex).exec(output);
           			if (!match) {
