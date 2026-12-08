@@ -47,7 +47,11 @@
 		"virtualWorkspaces": true,
 		"untrustedWorkspaces": {
 			"supported": "limited",
-			"description": "%untrustedWorkspaces%"
+			"description": "%untrustedWorkspaces%",
+			"restrictedConfigurations": [
+				"localcode.re.toolPaths",
+				"localcode.re.downloadMirror"
+			]
 		}
 	},
 	"contributes": {
@@ -585,6 +589,40 @@
 					"default": "stepByStep",
 					"description": "%config.reMode.detail%"
 				},
+				"localcode.re.preferSystemTools": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.re.preferSystemTools%"
+				},
+				"localcode.re.toolPaths": {
+					"type": "object",
+					"default": {},
+					"scope": "machine",
+					"additionalProperties": {
+						"type": "string"
+					},
+					"markdownDescription": "%config.re.toolPaths%"
+				},
+				"localcode.re.downloadMirror": {
+					"type": "string",
+					"default": "",
+					"scope": "machine",
+					"description": "%config.re.downloadMirror%"
+				},
+				"localcode.re.timeoutSeconds": {
+					"type": "number",
+					"default": 120,
+					"minimum": 10,
+					"maximum": 1800,
+					"description": "%config.re.timeoutSeconds%"
+				},
+				"localcode.re.maxOutputChars": {
+					"type": "number",
+					"default": 16000,
+					"minimum": 2000,
+					"maximum": 200000,
+					"description": "%config.re.maxOutputChars%"
+				},
 				"localcode.contextLength": {
 					"type": "number",
 					"default": 16384,
@@ -854,6 +892,21 @@
 				"title": "%command.re.showHex%",
 				"category": "LocalCode",
 				"icon": "$(output)"
+			},
+			{
+				"command": "localcode.re.tools",
+				"title": "%command.re.tools%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.re.install",
+				"title": "%command.re.install%",
+				"category": "LocalCode"
+			},
+			{
+				"command": "localcode.re.cancelDownload",
+				"title": "%command.re.cancelDownload%",
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.setup",

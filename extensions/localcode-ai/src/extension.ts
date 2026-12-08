@@ -15,6 +15,7 @@ import { ConnectivityMonitor } from './connectivity';
 import { LocalModelInstaller } from './localInstaller';
 import { registerBinaryTools } from './re/binaryTools';
 import { registerInspectorView } from './re/inspectorView';
+import { ReToolManager } from './re/toolManager';
 import { registerWorkspaceTools } from './workspaceTools';
 import { PowerMonitor } from './powerMonitor';
 import { StatsStore } from './stats';
@@ -44,6 +45,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	const connectivity = new ConnectivityMonitor(() => online.enabled || online.models.length > 0, log);
 	const routes = new RouteNotifier();
 	const installer = new LocalModelInstaller(service, log);
+	const reTools = new ReToolManager(context, log);
 	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
 	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
 	const setupDeps = { context, service, online, installer };
@@ -79,6 +81,11 @@ export function activate(context: vscode.ExtensionContext): void {
 		registerWorkspaceTools(),
 		registerBinaryTools(),
 		registerInspectorView(),
+		reTools,
+		vscode.commands.registerCommand('localcode.re.tools', () => reTools.showPicker()),
+		vscode.commands.registerCommand('localcode.re.install', (id?: unknown) => typeof id === 'string' ? reTools.install(id) : reTools.showPicker()),
+		vscode.commands.registerCommand('localcode.re.remove', (id?: unknown) => typeof id === 'string' ? reTools.remove(id) : reTools.showPicker()),
+		vscode.commands.registerCommand('localcode.re.cancelDownload', () => reTools.cancel()),
 		new LocalChatParticipants(service, online, shared, new PromptRefiner(service, log), routes, stats, pipeline, log),
 		vscode.languages.registerInlineCompletionItemProvider({ pattern: '**' }, autocomplete),
 		service.onDidChangeModels(() => autocomplete.warmUp()),
