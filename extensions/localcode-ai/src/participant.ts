@@ -25,6 +25,7 @@ import { BINARY_TOOL_NAMES, looksBinary } from './re/binaryTools';
 import { ENGINE_TOOL_NAMES, MISSING_PREFIX } from './re/engineTools';
 import { DYNAMIC_TOOL_NAMES, dynamicAnalysisEnabled } from './re/dynamicTools';
 import { codebaseIndexer } from './codebaseIndex';
+import { WEB_TOOL_NAMES, webSearchEnabled, webTools } from './webTools';
 import { mentionsProject } from './models/codeIndex';
 import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_BYTES, visionFromName } from './models/modelCapabilities';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
@@ -464,6 +465,11 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		const out: vscode.LanguageModelChatTool[] = READ_ONLY_TOOL_NAMES.flatMap(pick);
+		// Web search only reads (and asks before sending anything); offered when the user turned it on.
+		if (webSearchEnabled()) {
+			webTools()?.rememberUserUrls(request.prompt);
+			out.push(...WEB_TOOL_NAMES.flatMap(pick));
+		}
 		// Codebase search only reads the index, so it is offered whenever the index is ready.
 		if (codebaseIndexer()?.ready) {
 			out.push(...pick(CODEBASE_TOOL));

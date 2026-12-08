@@ -53,7 +53,8 @@
 				"localcode.re.toolPaths",
 				"localcode.re.downloadMirror",
 				"localcode.re.yaraRulesFolder",
-				"localcode.codebase.allowRemoteEndpoint"
+				"localcode.codebase.allowRemoteEndpoint",
+				"localcode.webSearch.searxngUrl"
 			]
 		}
 	},
@@ -737,6 +738,60 @@
 						"query"
 					]
 				}
+			},
+			{
+				"name": "localcode_webSearch",
+				"toolReferenceName": "webSearch",
+				"displayName": "%tool.webSearch%",
+				"modelDescription": "Search the web (DuckDuckGo, or documentation sites) for documentation, error messages and library usage. Send only a few key words or the error message, never code or private data. Then read a result with localcode_readPage.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(globe)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"query": {
+							"type": "string",
+							"description": "A few words or an error message (at most 150 characters)"
+						},
+						"site": {
+							"type": "string",
+							"enum": [
+								"any",
+								"mdn",
+								"wikipedia",
+								"stackoverflow"
+							],
+							"description": "Search one site only"
+						}
+					},
+					"required": [
+						"query"
+					]
+				}
+			},
+			{
+				"name": "localcode_readPage",
+				"toolReferenceName": "readPage",
+				"displayName": "%tool.readPage%",
+				"modelDescription": "Read a public web page as text (from search results or a link the user gave). Long pages continue with start.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(link-external)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"url": {
+							"type": "string",
+							"description": "http(s) address"
+						},
+						"start": {
+							"type": "number",
+							"description": "Character offset to continue from"
+						}
+					},
+					"required": [
+						"url"
+					]
+				}
 			}
 		],
 		"configuration": {
@@ -1141,6 +1196,39 @@
 					"minimum": 16,
 					"maximum": 8192,
 					"description": "%config.codebase.maxFileSizeKB%"
+				},
+				"localcode.webSearch.enabled": {
+					"type": "boolean",
+					"default": false,
+					"description": "%config.webSearch.enabled%"
+				},
+				"localcode.webSearch.provider": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"duckduckgo",
+						"searxng",
+						"docsOnly"
+					],
+					"enumDescriptions": [
+						"%config.webSearch.provider.auto%",
+						"%config.webSearch.provider.duckduckgo%",
+						"%config.webSearch.provider.searxng%",
+						"%config.webSearch.provider.docsOnly%"
+					],
+					"default": "auto",
+					"description": "%config.webSearch.provider%"
+				},
+				"localcode.webSearch.searxngUrl": {
+					"type": "string",
+					"default": "",
+					"scope": "machine",
+					"description": "%config.webSearch.searxngUrl%"
+				},
+				"localcode.webSearch.confirm": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.webSearch.confirm%"
 				}
 			}
 		},

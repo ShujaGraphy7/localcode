@@ -20,6 +20,7 @@ import { EngineTools, registerEngineTools } from './re/engineTools';
 import { registerDynamicTools } from './re/dynamicTools';
 import { CodebaseIndexer, CodebaseSearchTool } from './codebaseIndex';
 import { codebaseMenu, setUpCodebaseSearch } from './codebaseCommands';
+import { WebTools, registerWebTools } from './webTools';
 import { registerWorkspaceTools } from './workspaceTools';
 import { PowerMonitor } from './powerMonitor';
 import { StatsStore } from './stats';
@@ -91,6 +92,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		registerEngineTools(engines),
 		registerDynamicTools(reTools),
 		codebase,
+		registerWebTools(new WebTools(context, pipeline, connectivity, log)),
 		vscode.lm.registerTool('localcode_codebaseSearch', new CodebaseSearchTool()),
 		vscode.commands.registerCommand('localcode.codebase.setup', () => setUpCodebaseSearch(installer, codebase)),
 		vscode.commands.registerCommand('localcode.codebase.rebuild', () => codebase.rebuild()),
