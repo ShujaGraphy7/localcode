@@ -39,6 +39,33 @@ You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localco
 | `localcode.auto.localModels` | `[]` | Local and shared models Auto and Auto (Local) may choose from: `name` for this computer, `name @ computer` for shared (empty: all) |
 | `localcode.auto.onlineModels` | `[]` | Online models Auto and Auto (Online) may choose from: free models by name, models on your own API key as `provider:name` (e.g. `anthropic:claude-opus-5-5`). Empty: all free models; paid models are never used unless listed |
 | `localcode.chat.answerInfo` | `true` | Show the model, location, time, tokens and data used under each chat answer |
+| `localcode.agent.mcpTools` | `auto` | Tools from MCP servers and extensions for the agent: `auto` (those that fit the request and model size), `all` or `off` |
+| `localcode.agent.maxExternalTools` | `0` | Most MCP and extension tools offered at once (`0`: from the model's size) |
+| `localcode.re.agentTools` | `auto` | Offer reverse-engineering tools: `auto` (with `/re`, a binary attached or open, or RE questions), `always` or `off` |
+| `localcode.reMode.detail` | `stepByStep` | `/re` explanations: `stepByStep` or `concise` |
+| `localcode.re.analysisDepth` | `quick` | rizin analysis: `quick` or `full` (finds more, slower) |
+| `localcode.re.preferSystemTools` | `true` | Use RE tools already on the PATH instead of downloading them |
+| `localcode.re.toolPaths` | `{}` | Your own paths to RE tools, e.g. `{ "rizin": "/opt/rizin/bin/rizin" }` (machine setting) |
+| `localcode.re.downloadMirror` | `""` | An HTTPS mirror for RE tool downloads (machine setting; hashes are still checked) |
+| `localcode.re.timeoutSeconds` | `120` | Longest run of one RE tool |
+| `localcode.re.maxOutputChars` | `16000` | Most characters of RE tool output given to the model |
+| `localcode.re.yaraRulesFolder` | `""` | Your own YARA rules instead of the YARA Forge core rules (machine setting) |
+| `localcode.re.dynamic.enabled` | `false` | Let the agent run programs under Frida or the debugger (you confirm every run) |
+| `localcode.codebase.enabled` | `true` | Codebase search (`#codebase`, `@codebase`) |
+| `localcode.codebase.embeddingModel` | `""` | Embedding model for the index (empty: an installed one, picked automatically) |
+| `localcode.codebase.autoContext` | `true` | In Ask mode, add matching code to questions about this project |
+| `localcode.codebase.allowRemoteEndpoint` | `false` | Allow an embedding server on another computer (your code is sent to it) |
+| `localcode.codebase.exclude` | `[]` | Extra glob patterns to leave out of the index |
+| `localcode.codebase.maxFiles` | `5000` | Most files indexed |
+| `localcode.codebase.maxFileSizeKB` | `512` | Largest file indexed |
+| `localcode.webSearch.enabled` | `false` | Let the agent search the web and read pages |
+| `localcode.webSearch.provider` | `auto` | `auto`, `duckduckgo`, `searxng` or `docsOnly` (Wikipedia, MDN, Stack Overflow) |
+| `localcode.webSearch.searxngUrl` | `""` | Your SearXNG server, e.g. `http://localhost:8888` |
+| `localcode.webSearch.confirm` | `true` | Confirm each search and page |
+| `localcode.security.engine` | `auto` | Security scan: `auto` (OpenGrep when installed, plus secrets), `opengrep` or `secretsOnly` |
+| `localcode.security.minSeverity` | `warning` | Findings shown: `error`, `warning` or `info` |
+| `localcode.security.scanOnSave` | `false` | Check a file for secrets each time it is saved |
+| `localcode.security.exclude` | `[]` | Glob patterns the security scan skips |
 
 ## Commands
 
@@ -67,6 +94,15 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 | **LocalCode: Show Savings** | Requests, where they ran, and the estimated money saved |
 | **LocalCode: Share This Computer's Models** / **Stop Sharing** | Share local models with computers on the local network, with a join code |
 | **LocalCode: Join Shared Computer** / **Leave Shared Computer** | Use or stop using another computer's shared models |
+| **LocalCode: Inspect Binary** | Headers, imports, strings and more of an executable, library, app or wasm file (also in the Explorer's right-click menu) |
+| **LocalCode: Analyze Binary in Chat** | Open the chat with `/re` and the file attached |
+| **LocalCode: Show Binary as Hex** | A hex view of a file, in pages |
+| **LocalCode: Reverse Engineering Tools** | Install, update or remove the RE engines |
+| **LocalCode: Cancel Tool Download** | Stop an engine download |
+| **LocalCode: Add Reverse Engineering Tools (MCP)** | Connect radare2, Ghidra or IDA Pro to the agent |
+| **LocalCode: Set Up Codebase Search** | Install an embedding model and index the folder |
+| **LocalCode: Codebase Index** / **Rebuild Codebase Index** | Pause, resume or rebuild the index |
+| **LocalCode: Scan for Security Problems** / **Clear Security Scan Results** | Scan the folder for security bugs and secrets; clear the findings |
 
 ## Keyboard shortcuts
 

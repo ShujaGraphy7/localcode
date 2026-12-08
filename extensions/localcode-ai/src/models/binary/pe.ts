@@ -30,6 +30,21 @@ export interface PeSection { readonly name: string; readonly virtualAddress: num
 export interface PeImport { readonly dll: string; readonly functions: string[]; readonly delayLoad: boolean }
 
 const MACHINES: Record<number, string> = { 0x14c: 'x86', 0x8664: 'x64', 0xaa64: 'ARM64', 0x1c0: 'ARM', 0x1c4: 'ARM (Thumb-2)', 0x200: 'Itanium', 0x5064: 'RISC-V 64' };
+/** .NET ReadyToRun images for other systems store the machine XOR a per-OS value. */
+const READY_TO_RUN_OS: Record<number, string> = { 0x4644: 'macOS', 0x7b79: 'Linux', 0xadc4: 'FreeBSD', 0x1993: 'NetBSD' };
+
+function machineName(machine: number): string {
+	if (MACHINES[machine]) {
+		return MACHINES[machine];
+	}
+	for (const [mask, os] of Object.entries(READY_TO_RUN_OS)) {
+		const name = MACHINES[machine ^ Number(mask)];
+		if (name) {
+			return `${name} (.NET ReadyToRun for ${os})`;
+		}
+	}
+	return hex(machine);
+}
 const SUBSYSTEMS: Record<number, string> = { 1: 'native', 2: 'Windows GUI', 3: 'console', 5: 'OS/2 console', 7: 'POSIX console', 9: 'Windows CE', 10: 'EFI application', 11: 'EFI boot driver', 12: 'EFI runtime driver', 14: 'Xbox', 16: 'Windows boot application' };
 
 /** Whether the file starts like a PE (MZ header pointing at a "PE\0\0" signature). */
@@ -114,7 +129,7 @@ export function parsePe(reader: Reader): PeInfo {
 	const security = dirs[4];
 	return {
 		format: 'pe',
-		machine: MACHINES[machine] ?? hex(machine),
+		machine: machineName(machine),
 		bits,
 		kind: characteristics & 0x2000 ? 'dll' : subsystem === 1 ? 'driver' : 'exe',
 		subsystem: SUBSYSTEMS[subsystem] ?? `subsystem ${subsystem}`,

@@ -71,6 +71,14 @@ LocalCode finds these automatically on their default ports: Ollama `11434`, LM S
 
 New servers and new models appear within 30 seconds, or when the window regains focus. Models smaller than 0.5B parameters are hidden from the chat model picker (they are too small to chat), but can still be used for Tab.
 
+### Embedding models (codebase search)
+
+Codebase search uses a small embedding model that turns code into numbers it can compare; it doesn't chat and isn't shown in the model picker. **LocalCode: Set Up Codebase Search** recommends one for your computer: `nomic-embed-text` (274 MB, recommended), `qwen3-embedding:0.6b` (best quality, 16 GB or more), `embeddinggemma` or `all-minilm` (46 MB, for slow connections). Any embedding model served by Ollama or an OpenAI-compatible server on this computer works; choose it with `localcode.codebase.embeddingModel`.
+
+### Vision models (images in chat)
+
+To ask about screenshots and pictures, use a model that can see images: for example `qwen2.5vl`, `gemma3` (4B and larger), `llama3.2-vision`, `llava` or `minicpm-v`. LocalCode recognizes them from Ollama's model details and from their names.
+
 ## Free online models
 
 Off until you turn them on (LocalCode asks once, or use **LocalCode: Manage Free AI Providers**). When on, your prompts and the code you share with chat are sent to the provider of the model that answers.

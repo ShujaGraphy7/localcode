@@ -115,7 +115,7 @@ export function formatFloss(output: string): string {
 	return lines.length ? lines.join('\n') : 'FLOSS found no hidden (stack, tight or decoded) strings.';
 }
 
-interface YaraMatch { identifier?: string; namespace?: string; meta?: unknown; patterns?: { identifier?: string; matches?: { offset?: number; data?: string }[] }[] }
+interface YaraMatch { identifier?: string; rule?: string; namespace?: string; meta?: unknown; patterns?: { identifier?: string; matches?: { offset?: number; data?: string }[] }[] }
 interface YaraOutput { matches?: YaraMatch[]; rules?: YaraMatch[] }
 
 /** yara-x `--output-format json` → matched rules with their descriptions. */
@@ -131,7 +131,7 @@ export function formatYara(output: string): string {
 		const get = (k: string) => pairs.find(([key]) => key === k)?.[1];
 		return [get('description'), get('author') ? `by ${get('author')}` : undefined].filter(Boolean).join(' ');
 	};
-	return [`${matches.length} YARA rules matched:`, ...matches.slice(0, 50).map(m => `  - ${m.identifier ?? '?'}${describe(m.meta) ? `: ${describe(m.meta)}` : ''}`)].join('\n');
+	return [`${matches.length} YARA rules matched:`, ...matches.slice(0, 50).map(m => `  - ${m.rule ?? m.identifier ?? '?'}${describe(m.meta) ? `: ${describe(m.meta)}` : ''}`)].join('\n');
 }
 
 interface DieValue { type?: string; name?: string; version?: string; info?: string; string?: string }
@@ -141,7 +141,7 @@ interface DieOutput { detects?: { filetype?: string; values?: DieValue[] }[] }
 export function formatDie(output: string): string {
 	const result = parseJsonOutput<DieOutput>(output);
 	const detects = result?.detects ?? [];
-	const lines = detects.flatMap(d => (d.values ?? []).map(v => `  ${d.filetype ? `[${d.filetype}] ` : ''}${v.type ?? ''}: ${v.name ?? v.string ?? ''}${v.version ? ` ${v.version}` : ''}${v.info ? ` (${v.info})` : ''}`));
+	const lines = detects.flatMap(d => (d.values ?? []).filter(v => v.type !== 'Unknown' && v.name !== 'Unknown').map(v => `  ${d.filetype ? `[${d.filetype}] ` : ''}${v.type ?? ''}: ${v.name ?? v.string ?? ''}${v.version ? ` ${v.version}` : ''}${v.info ? ` (${v.info})` : ''}`));
 	return lines.length ? `Detect It Easy:\n${lines.join('\n')}` : 'Detect It Easy recognized no compiler, packer or protector.';
 }
 

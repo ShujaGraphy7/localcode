@@ -30,6 +30,18 @@
 
 **I see `[REDACTED …]` in what the model received.** Secret guard removed a key or password before sending to an online model or shared computer. If it removed something that isn't a secret, set `localcode.secretGuard` to `ask`.
 
+**Windows: an RE tool disappears or "access is denied" after installing it.** Microsoft Defender sometimes quarantines reverse-engineering tools because malware analysts use them. Open Windows Security → Protection history, and restore the file if you trust it (it was checked against the official hash), or exclude LocalCode's tools folder. LocalCode never changes Defender settings.
+
+**macOS: "Needs Rosetta 2".** Some tools (FLOSS) only have an Intel build. Install Rosetta by running `softwareupdate --install-rosetta` in Terminal, then install the tool again.
+
+**macOS: the debugger doesn't start.** Install the developer tools with `xcode-select --install` and allow debugging with `sudo DevToolsSecurity -enable`.
+
+**Web search says it couldn't search DuckDuckGo.** DuckDuckGo sometimes shows a "are you a robot" check to automated searches. LocalCode then searches Wikipedia, MDN and Stack Overflow instead. For full web results, run your own [SearXNG](https://docs.searxng.org) and set `localcode.webSearch.provider` to `searxng`.
+
+**Codebase search says "not set up".** It needs an embedding model: run **LocalCode: Set Up Codebase Search**. If Ollama isn't running the index waits; start Ollama and it continues.
+
+**The model ignored my image.** The chosen model can't see images. Choose a vision model (see [Models](models.md#vision-models-images-in-chat)).
+
 **Something else.** Open the Output panel (`Cmd/Ctrl+Shift+U`) and choose **LocalCode** from the drop-down: it logs model discovery, which model answered, downloads and errors.
 
 ## FAQ

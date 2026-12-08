@@ -73,6 +73,10 @@ cd extensions/localcode-ai
 ../../node_modules/.bin/mocha --ui tdd 'out/test/*.test.js'
 ```
 
+## Reverse-engineering tools manifest
+
+`extensions/localcode-ai/re-tools.json` pins each downloadable engine: version, license, per-platform URL, size and SHA-256/SHA-512 hash, where the programs are inside the archive, and how to detect a copy already installed. A unit test (`reTools.test.ts`) validates it: HTTPS only, allowed hosts, hashes, sizes and a path for every program. To update an engine, change its version, URL, size and hash (take the hash from the release's published digest), then run the extension tests.
+
 ## Updating to a newer VS Code
 
 Merge the new upstream release, then run `python3 scripts/localcode/apply-localcode.py`. The script prints each file it changes and reports anything it could not find.

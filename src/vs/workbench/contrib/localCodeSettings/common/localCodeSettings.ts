@@ -68,7 +68,37 @@ export interface ISettingsInfo {
 	readonly accounts: { readonly claudeCode: boolean; readonly codex: boolean };
 	/** True while the one-time "install a local model" offer is hidden. */
 	readonly installOfferHidden: boolean;
+	/** Reverse-engineering tools (missing when an older extension answers). */
+	readonly reTools?: readonly ISettingsReTool[];
+	readonly codebase?: ISettingsCodebase;
+	/** The last security scan in this window. */
+	readonly securityScan?: { readonly findings: number; readonly engine: string; readonly when: number };
 }
+
+/** A reverse-engineering tool and whether it is installed. */
+export interface ISettingsReTool {
+	readonly id: string;
+	readonly label: string;
+	readonly description: string;
+	readonly group: string;
+	readonly state: 'installed' | 'system' | 'update' | 'missing' | 'unavailable';
+	readonly version?: string;
+	readonly latest: string;
+	/** Download size, e.g. "≈ 36 MB". */
+	readonly size?: string;
+	readonly reason?: string;
+}
+
+/** The codebase search index. */
+export interface ISettingsCodebase {
+	readonly state: 'off' | 'noModel' | 'indexing' | 'paused' | 'ready' | 'error';
+	readonly detail: string;
+	readonly model?: string;
+	readonly files: number;
+	readonly chunks: number;
+	readonly progress: number;
+}
+
 
 /** What the settings editor can do with an online provider's key. */
 export type SettingsProviderAction = 'getKey' | 'pasteKey' | 'removeKey';

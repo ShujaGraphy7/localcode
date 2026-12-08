@@ -81,7 +81,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		connectivity.onDidChange(isOnline => isOnline && online.refresh(false)),
 		installer,
 		registerOnboardingCommands({ context, service, online, installer, shared, shareHost, accounts, log }),
-		registerSettingsCommands({ context, service, online, shared, shareHost, accounts, stats }),
+		registerSettingsCommands({ context, service, online, shared, shareHost, accounts, stats, reTools, codebase, scanner }),
 		vscode.commands.registerCommand('localcode.installModel', () => installer.pickAndInstall()),
 		vscode.commands.registerCommand('localcode.deleteModel', (modelId?: unknown) => installer.deleteModel(modelId)),
 		vscode.commands.registerCommand('localcode.installFromHuggingFace', (query?: unknown) => installer.pickFromHuggingFace(typeof query === 'string' ? query : '')),

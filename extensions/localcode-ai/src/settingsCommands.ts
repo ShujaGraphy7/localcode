@@ -5,14 +5,18 @@
 
 import * as vscode from 'vscode';
 import { AiAccounts } from './aiAccounts';
+import { CodebaseIndexer } from './codebaseIndex';
 import { INSTALL_SUGGESTED_KEY, ollamaRunning } from './localInstaller';
 import { LocalModel } from './models/localModels';
+import { formatDownloadSize } from './models/reTools/manifest';
 import { ONLINE_PROVIDERS } from './models/online';
 import { estimateSavings, formatMoney } from './models/savings';
 import { ISettingsInfo, ISettingsModel, parseProviderAction, toGB } from './models/settingsInfo';
 import { LocalModelService } from './modelService';
 import { OnlineModelService } from './onlineModels';
 import { runProviderAction } from './providerManager';
+import { ReToolManager } from './re/toolManager';
+import { SecurityScanner } from './securityScan';
 import { SharedModelService } from './sharedModels';
 import { ShareHost } from './shareHost';
 import { StatsStore } from './stats';
@@ -26,6 +30,9 @@ export interface SettingsDeps {
 	readonly shareHost: ShareHost;
 	readonly accounts: AiAccounts;
 	readonly stats: StatsStore;
+	readonly reTools?: ReToolManager;
+	readonly codebase?: CodebaseIndexer;
+	readonly scanner?: SecurityScanner;
 }
 
 function toSettingsModel(model: LocalModel, server: string): ISettingsModel {
@@ -38,7 +45,7 @@ function toSettingsModel(model: LocalModel, server: string): ISettingsModel {
  * calls: the state it shows, key actions for online providers, and resetting hidden offers.
  */
 export function registerSettingsCommands(deps: SettingsDeps): vscode.Disposable {
-	const { context, service, online, shared, shareHost, accounts, stats } = deps;
+	const { context, service, online, shared, shareHost, accounts, stats, reTools, codebase, scanner } = deps;
 
 	const getInfo = async (): Promise<ISettingsInfo> => {
 		const running = await ollamaRunning();
@@ -81,6 +88,9 @@ export function registerSettingsCommands(deps: SettingsDeps): vscode.Disposable 
 			nearbyHosts: shared.nearbyHosts.map(h => ({ id: h.id, name: h.name, models: h.models, busy: h.busy, max: h.max })),
 			accounts: { claudeCode: accounts.isInstalled('claude-code'), codex: accounts.isInstalled('codex') },
 			installOfferHidden: !!context.globalState.get<boolean>(INSTALL_SUGGESTED_KEY),
+			...(reTools ? { reTools: (await reTools.allStatuses()).filter(s => s.group !== 'runtime' && s.group !== 'rules').map(s => ({ id: s.id, label: s.label, description: s.description, group: s.group, state: s.state, ...(s.version ? { version: s.version } : {}), latest: s.latest, ...(s.downloadBytes ? { size: formatDownloadSize(s.downloadBytes) } : {}), ...(s.reason ? { reason: s.reason } : {}) })) } : {}),
+			...(codebase ? { codebase: codebase.stats() } : {}),
+			...(scanner?.lastScan() ? { securityScan: scanner.lastScan()! } : {}),
 		};
 	};
 

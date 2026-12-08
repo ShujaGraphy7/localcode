@@ -2,6 +2,20 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## v0.3.0 — Reverse engineering, MCP tools and codebase search
+
+A major update: LocalCode can now take apart compiled programs, use MCP tools, search your whole project by meaning, see images, search the web and scan your code for security problems. Nothing new downloads unless you choose it.
+
+- **Reverse engineering.** Right-click an executable, library, app or wasm file → **Inspect Binary**: headers, imports and exports, strings, entropy, signatures, hardening and a hex view, read by LocalCode itself (PE/.NET, ELF, Mach-O, DEX/APK, JAR, wasm, `.pyc`). **Analyze Binary in Chat** opens `/re`, which explains code step by step for learning (with Learn-mode support). [Reverse engineering](docs/reverse-engineering.md)
+- **One-click RE engines** in LocalCode Settings → Reverse Engineering, downloaded from official releases and checked by hash: rizin (disassemble, decompile, cross-references), jadx (Android/Java), ILSpy (.NET), WABT (WebAssembly), capa, FLOSS, YARA-X with YARA Forge rules, and Detect It Easy. The agent uses them through new tools and shows an **Install** button when one is missing.
+- **Dynamic analysis** (off by default): the agent can run a program under Frida or the CodeLLDB debugger, with your confirmation for every run.
+- **MCP tools in the agent.** Tools from MCP servers and extensions now reach LocalCode's agent, sized to the model so small models stay accurate, read-only in Ask mode. **Add RE Tools** connects Ghidra (GhidraMCP), radare2 (r2mcp) or IDA Pro (ida-pro-mcp) through the editor's own MCP install page.
+- **Codebase search:** `@codebase` or `#codebase` in chat, plus automatic project context in Ask mode, from a local embedding index (`nomic-embed-text` and others) that updates as you edit and pauses while you chat or save battery.
+- **Images in chat:** paste screenshots and pictures for local vision models (qwen2.5vl, gemma3, llama3.2-vision…) and online models that see images.
+- **Web search for the agent** (off by default, asks for consent): DuckDuckGo with Wikipedia, MDN and Stack Overflow as fallback, or your own SearXNG. Only search words leave your computer; private addresses are never opened.
+- **Security scan:** `/scan` or **LocalCode: Scan for Security Problems** finds security bugs with OpenGrep (one-click download) and secrets written in code; findings go to the Problems panel with **Fix with LocalCode**.
+- **New LocalCode Settings pages:** Tools & MCP, Reverse Engineering and Codebase Search.
+
 ## v0.2.5 — Windows updates fixed
 
 - **Windows updates install again.** Updating LocalCode on Windows failed with "Failed to install … update" and could leave it without its AI extension ("The extension 'vscode.localcode-ai' cannot be installed because it was not found"). The setup now applies the downloaded update itself once LocalCode has closed, and puts the previous version back if any file can't be replaced, so a failed update never breaks LocalCode. If your LocalCode on Windows is already in that state, install the latest version once from the releases page; your settings and chats are kept.

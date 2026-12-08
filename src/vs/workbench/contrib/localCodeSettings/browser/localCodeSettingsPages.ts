@@ -8,7 +8,7 @@ import { Codicon } from '../../../../base/common/codicons.js';
 import { DisposableStore } from '../../../../base/common/lifecycle.js';
 import { ThemeIcon } from '../../../../base/common/themables.js';
 import { localize } from '../../../../nls.js';
-import { ISettingsInfo, ISettingsModel, ISettingsProvider, LOCAL_CODE_DOCS_URL, SettingsProviderAction } from '../common/localCodeSettings.js';
+import { ISettingsInfo, ISettingsModel, ISettingsProvider, ISettingsReTool, LOCAL_CODE_DOCS_URL, SettingsProviderAction } from '../common/localCodeSettings.js';
 import { LocalCodeSettingsActions } from './localCodeSettingsActions.js';
 import { ISelectOption, renderBadge, renderButton, renderRow, renderSelect, renderSwitch } from './localCodeSettingsWidgets.js';
 
@@ -150,6 +150,84 @@ function renderProviders(card: HTMLElement, context: ISettingsPageContext, paid:
 		}
 	}
 }
+
+
+function reToolStatus(tool: ISettingsReTool): { text: string; kind: 'ok' | 'muted' | 'warn' } {
+	switch (tool.state) {
+		case 'installed': return { text: localize('lcs.re.installed', "Installed {0}", tool.version ?? tool.latest), kind: 'ok' };
+		case 'system': return { text: localize('lcs.re.system', "On this computer {0}", tool.version ?? ''), kind: 'ok' };
+		case 'update': return { text: localize('lcs.re.update', "Update to {0}", tool.latest), kind: 'warn' };
+		case 'unavailable': return { text: localize('lcs.re.unavailable', "Not available"), kind: 'muted' };
+		default: return { text: localize('lcs.re.missing', "Not installed"), kind: 'muted' };
+	}
+}
+
+function renderReTools(card: HTMLElement, context: ISettingsPageContext): void {
+	const info = context.info;
+	if (!info) {
+		renderLoading(card);
+		return;
+	}
+	if (!info.reTools) {
+		renderNote(card, localize('lcs.re.old', "Restart LocalCode to manage reverse-engineering tools here."));
+		return;
+	}
+	for (const tool of info.reTools) {
+		const { controls } = renderRow(card, tool.label, tool.state === 'unavailable' && tool.reason ? `${tool.description} ${tool.reason}` : tool.description);
+		const status = reToolStatus(tool);
+		renderBadge(controls, status.text, status.kind);
+		if (tool.state === 'missing' || tool.state === 'update') {
+			const label = tool.state === 'update'
+				? (tool.size ? localize('lcs.re.updateSize', "Update ({0})", tool.size) : localize('lcs.re.updateButton', "Update"))
+				: (tool.size ? localize('lcs.re.installSize', "Install ({0})", tool.size) : localize('lcs.re.installButton', "Install"));
+			renderButton(controls, context.store, label, { kind: 'primary', icon: Codicon.cloudDownload }, () => context.runCommand('localcode.re.install', tool.id));
+		}
+		if (tool.state === 'installed' || tool.state === 'update') {
+			const remove = renderButton(controls, context.store, localize('lcs.re.remove', "Remove"), { icon: Codicon.trash }, () => context.runCommand('localcode.re.remove', tool.id));
+			remove.setAttribute('aria-label', localize('lcs.re.removeAria', "Remove {0}", tool.label));
+		}
+	}
+}
+
+function renderCodebase(card: HTMLElement, context: ISettingsPageContext): void {
+	const info = context.info;
+	if (!info) {
+		renderLoading(card);
+		return;
+	}
+	const codebase = info.codebase;
+	if (!codebase) {
+		renderNote(card, localize('lcs.codebase.old', "Restart LocalCode to see codebase search here."));
+		return;
+	}
+	let status: { text: string; kind: 'ok' | 'muted' | 'warn' };
+	switch (codebase.state) {
+		case 'ready': status = { text: localize('lcs.codebase.ready', "Ready · {0} files", codebase.files), kind: 'ok' }; break;
+		case 'indexing': status = { text: localize('lcs.codebase.indexing', "Indexing {0}%", Math.round(codebase.progress * 100)), kind: 'muted' }; break;
+		case 'paused': status = { text: localize('lcs.codebase.paused', "Paused"), kind: 'muted' }; break;
+		case 'noModel': status = { text: localize('lcs.codebase.noModel', "Not set up"), kind: 'warn' }; break;
+		case 'error': status = { text: localize('lcs.codebase.error', "Problem"), kind: 'warn' }; break;
+		default: status = { text: localize('lcs.codebase.off', "Off"), kind: 'muted' };
+	}
+	const description = codebase.model ? localize('lcs.codebase.detail', "{0} · embedding model {1}", codebase.detail, codebase.model) : codebase.detail;
+	const { controls } = renderRow(card, localize('lcs.codebase.index', "Codebase Index"), description);
+	renderBadge(controls, status.text, status.kind);
+	if (codebase.state === 'noModel') {
+		renderButton(controls, context.store, localize('lcs.codebase.setup', "Set Up"), { kind: 'primary' }, () => context.runCommand('localcode.codebase.setup'));
+	} else if (codebase.state !== 'off') {
+		renderButton(controls, context.store, localize('lcs.codebase.rebuild', "Rebuild"), { icon: Codicon.refresh }, () => context.runCommand('localcode.codebase.rebuild'));
+	}
+}
+
+function renderSecurityScan(card: HTMLElement, context: ISettingsPageContext): void {
+	const last = context.info?.securityScan;
+	const description = last
+		? localize('lcs.security.last', "Last scan: {0} findings ({1})", last.findings, last.engine)
+		: localize('lcs.security.never', "Check this folder for security bugs and secrets written in code. Results appear in the Problems panel.");
+	const { controls } = renderRow(card, localize('lcs.security.scan', "Security Scan"), description);
+	renderButton(controls, context.store, localize('lcs.security.scanNow', "Scan Now"), { kind: 'primary', icon: Codicon.shield }, () => context.runCommand('localcode.security.scan'));
+}
+
 
 function renderStat(container: HTMLElement, value: string, label: string): void {
 	const stat = append(container, $('.lcs-stat'));
@@ -515,6 +593,146 @@ export function settingsPages(): readonly ISettingsPage[] {
 						{ kind: 'switch', key: 'localcode.promptRefinement.enabled', label: localize('lcs.refine', "Refine Requests"), description: localize('lcs.refine.description', "Rewrite requests into clearer prompts with a local model before answering") },
 						{ kind: 'select', key: 'localcode.promptRefinement.model', label: localize('lcs.refine.model', "Refinement Model"), description: localize('lcs.refine.model.description', "Automatic uses the smallest local model of 7B or more"), options: context => modelOptions(context, localize('lcs.automatic', "Automatic")) },
 						{ kind: 'number', key: 'localcode.promptRefinement.timeoutMs', label: localize('lcs.refine.timeout', "Longest Refinement Time (ms)"), description: localize('lcs.refine.timeout.description', "After this, the original request is used"), min: 500, max: 60000 },
+					],
+				},
+			],
+		},
+		{
+			id: 'tools',
+			label: localize('lcs.page.tools', "Tools & MCP"),
+			icon: Codicon.tools,
+			groups: [
+				{
+					title: localize('lcs.group.mcp', "MCP Tools"),
+					description: localize('lcs.group.mcp.description', "Tools from MCP servers and other extensions that the agent can use. Small models are offered fewer tools so they stay accurate."),
+					rows: [
+						{
+							kind: 'select', key: 'localcode.agent.mcpTools', label: localize('lcs.mcpTools', "Offer MCP Tools"), description: localize('lcs.mcpTools.description', "Automatic offers the tools that fit the request and the model's size"), keywords: 'mcp server tools extension',
+							options: () => [
+								{ value: 'auto', label: localize('lcs.mcpTools.auto', "Automatic") },
+								{ value: 'all', label: localize('lcs.mcpTools.all', "All Enabled Tools") },
+								{ value: 'off', label: localize('lcs.mcpTools.off', "Off") },
+							],
+						},
+						{ kind: 'number', key: 'localcode.agent.maxExternalTools', label: localize('lcs.maxExternalTools', "Most Tools Offered"), description: localize('lcs.maxExternalTools.description', "0 picks a number from the model's size"), min: 0, max: 128 },
+						{
+							kind: 'buttons', label: localize('lcs.mcpServers', "MCP Servers"), description: localize('lcs.mcpServers.description', "Connect radare2, Ghidra or IDA Pro, or manage the servers you added"), keywords: 'ghidra radare2 ida reverse engineering mcp',
+							buttons: () => [
+								{ label: localize('lcs.mcpPresets', "Add RE Tools"), primary: true, run: context => context.runCommand('localcode.mcp.presets') },
+								{ label: localize('lcs.mcpManage', "Manage Servers"), run: context => context.runCommand('workbench.mcp.listServer') },
+							],
+						},
+					],
+				},
+				{
+					title: localize('lcs.group.web', "Web Search"),
+					description: localize('lcs.group.web.description', "Lets the agent search the web and read pages. Only short search words and page addresses are sent, never your code."),
+					rows: [
+						{ kind: 'switch', key: 'localcode.webSearch.enabled', label: localize('lcs.web', "Web Search for the Agent"), keywords: 'internet browse duckduckgo searxng' },
+						{
+							kind: 'select', key: 'localcode.webSearch.provider', label: localize('lcs.web.provider', "Search With"),
+							options: () => [
+								{ value: 'auto', label: localize('lcs.web.auto', "Automatic") },
+								{ value: 'duckduckgo', label: 'DuckDuckGo' },
+								{ value: 'searxng', label: 'SearXNG' },
+								{ value: 'docsOnly', label: localize('lcs.web.docsOnly', "Documentation Sites Only") },
+							],
+						},
+						{ kind: 'text', key: 'localcode.webSearch.searxngUrl', label: localize('lcs.web.searxng', "SearXNG Address"), description: localize('lcs.web.searxng.description', "Your own SearXNG server, for example http://localhost:8888"), placeholder: 'http://localhost:8888' },
+						{ kind: 'switch', key: 'localcode.webSearch.confirm', label: localize('lcs.web.confirm', "Ask Before Each Search"), description: localize('lcs.web.confirm.description', "Show each search and page before the agent opens it") },
+					],
+				},
+				{
+					title: localize('lcs.group.security', "Security Scan"),
+					rows: [
+						{ kind: 'custom', label: localize('lcs.security.scan', "Security Scan"), keywords: 'opengrep semgrep vulnerabilities secrets scan', render: renderSecurityScan },
+						{
+							kind: 'select', key: 'localcode.security.engine', label: localize('lcs.security.engine', "Scanner"), description: localize('lcs.security.engine.description', "OpenGrep finds security bugs; secrets are always checked"),
+							options: () => [
+								{ value: 'auto', label: localize('lcs.security.auto', "Automatic") },
+								{ value: 'opengrep', label: 'OpenGrep' },
+								{ value: 'secretsOnly', label: localize('lcs.security.secretsOnly', "Secrets Only") },
+							],
+						},
+						{
+							kind: 'select', key: 'localcode.security.minSeverity', label: localize('lcs.security.severity', "Show Findings From"),
+							options: () => [
+								{ value: 'error', label: localize('lcs.security.error', "Errors") },
+								{ value: 'warning', label: localize('lcs.security.warning', "Warnings and Errors") },
+								{ value: 'info', label: localize('lcs.security.info', "Everything") },
+							],
+						},
+						{ kind: 'switch', key: 'localcode.security.scanOnSave', label: localize('lcs.security.onSave', "Check for Secrets on Save") },
+					],
+				},
+			],
+		},
+		{
+			id: 'reverseEngineering',
+			label: localize('lcs.page.re', "Reverse Engineering"),
+			icon: Codicon.fileBinary,
+			groups: [
+				{
+					rows: [
+						{
+							kind: 'buttons', label: localize('lcs.re.inspect', "Inspect a Binary"), description: localize('lcs.re.inspect.description', "Headers, imports, strings and hex of an executable, library, app or wasm file. Also in the Explorer's right-click menu."), keywords: 'exe dll elf macho apk wasm hex',
+							buttons: () => [
+								{ label: localize('lcs.re.open', "Open File"), run: context => context.runCommand('localcode.re.openBinary') },
+								{ label: localize('lcs.re.analyze', "Explain with AI"), primary: true, run: context => context.runCommand('localcode.re.analyze') },
+							],
+						},
+					],
+				},
+				{
+					title: localize('lcs.group.engines', "Engines"),
+					description: localize('lcs.group.engines.description', "Free open-source tools the AI uses to disassemble, decompile and check files. Each downloads once from its official release and is checked before use."),
+					rows: [{ kind: 'custom', label: localize('lcs.group.engines', "Engines"), keywords: 'rizin jadx ilspy wabt capa floss yara die opengrep decompiler disassembler install', render: renderReTools }],
+				},
+				{
+					title: localize('lcs.group.reAgent', "Chat and Agent"),
+					rows: [
+						{
+							kind: 'select', key: 'localcode.re.agentTools', label: localize('lcs.re.agentTools', "Offer RE Tools"), description: localize('lcs.re.agentTools.description', "Automatic offers them with /re, or when a binary is attached or open"),
+							options: () => [
+								{ value: 'auto', label: localize('lcs.re.agentTools.auto', "Automatic") },
+								{ value: 'always', label: localize('lcs.re.agentTools.always', "Always") },
+								{ value: 'off', label: localize('lcs.re.agentTools.off', "Off") },
+							],
+						},
+						{
+							kind: 'select', key: 'localcode.reMode.detail', label: localize('lcs.re.detail', "Explanations in /re"), keywords: 'learn assembly',
+							options: () => [
+								{ value: 'stepByStep', label: localize('lcs.re.stepByStep', "Step by Step") },
+								{ value: 'concise', label: localize('lcs.re.concise', "Short") },
+							],
+						},
+						{
+							kind: 'select', key: 'localcode.re.analysisDepth', label: localize('lcs.re.depth', "Analysis Depth"), description: localize('lcs.re.depth.description', "Full analysis finds more functions but takes longer on big files"),
+							options: () => [
+								{ value: 'quick', label: localize('lcs.re.quick', "Quick") },
+								{ value: 'full', label: localize('lcs.re.full', "Full") },
+							],
+						},
+						{ kind: 'switch', key: 'localcode.re.preferSystemTools', label: localize('lcs.re.preferSystem', "Use Tools Already Installed"), description: localize('lcs.re.preferSystem.description', "Use a tool found on this computer instead of downloading it") },
+						{ kind: 'switch', key: 'localcode.re.dynamic.enabled', label: localize('lcs.re.dynamic', "Dynamic Analysis"), description: localize('lcs.re.dynamic.description', "Let the agent run programs under Frida or the debugger. You confirm every run. Only run files you trust, or use a virtual machine."), keywords: 'frida lldb debug run' },
+					],
+				},
+			],
+		},
+		{
+			id: 'codebase',
+			label: localize('lcs.page.codebase', "Codebase Search"),
+			icon: Codicon.search,
+			groups: [
+				{
+					description: localize('lcs.codebase.description', "Finds the code that answers a question with #codebase or @codebase in chat. The index is built on this computer by a small local embedding model."),
+					rows: [
+						{ kind: 'custom', label: localize('lcs.codebase.index', "Codebase Index"), keywords: 'embedding index semantic search', render: renderCodebase },
+						{ kind: 'switch', key: 'localcode.codebase.enabled', label: localize('lcs.codebase.enabled', "Codebase Search") },
+						{ kind: 'switch', key: 'localcode.codebase.autoContext', label: localize('lcs.codebase.autoContext', "Add Code to Questions Automatically"), description: localize('lcs.codebase.autoContext.description', "In Ask mode, add matching code when a question is about this project") },
+						{ kind: 'text', key: 'localcode.codebase.embeddingModel', label: localize('lcs.codebase.model', "Embedding Model"), description: localize('lcs.codebase.model.description', "Leave empty to pick an installed one automatically"), placeholder: 'nomic-embed-text' },
+						{ kind: 'number', key: 'localcode.codebase.maxFiles', label: localize('lcs.codebase.maxFiles', "Most Files Indexed"), min: 100, max: 50000 },
+						{ kind: 'number', key: 'localcode.codebase.maxFileSizeKB', label: localize('lcs.codebase.maxSize', "Largest File (KB)"), min: 16, max: 8192 },
 					],
 				},
 			],

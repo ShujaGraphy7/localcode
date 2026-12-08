@@ -118,6 +118,41 @@ Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached,
 
 **LocalCode: Show Savings** shows how many AI requests you've made, how many ran on your own computer, on shared computers or offline, and an estimate of the money saved compared with paid AI tools. There are two comparisons: the same tokens at typical paid API prices ($3 per million input and $15 per million output tokens), and a typical $20 a month AI editor plan; the headline figure is the larger of the two. **Copy to Share** copies a short summary. The numbers are estimates, stay on your computer, and can be turned off with `localcode.savings.enabled`.
 
+## Codebase search — `#codebase`, `@codebase`
+
+Ask about the whole project: *"@codebase where do we check the login token?"*. A small local embedding model indexes the folder on your computer, and LocalCode finds the matching code by meaning and by exact words, then adds it to the question. In Ask mode, questions about "this project" or "our code" get matching code automatically (`localcode.codebase.autoContext`); the agent can also search with `#codebase`.
+
+Set it up once with **LocalCode: Set Up Codebase Search** (or LocalCode Settings → Codebase Search → **Set Up**), which installs an embedding model through Ollama:
+
+| Model | Download | For |
+|---|---|---|
+| `nomic-embed-text` | 274 MB | Recommended |
+| `qwen3-embedding:0.6b` | 640 MB | Best quality, 16 GB or more |
+| `embeddinggemma` | 622 MB | Alternative from Google |
+| `all-minilm` | 46 MB | Slow connections or 8 GB computers |
+
+The index respects `.gitignore` and `localcode.codebase.exclude`, skips binary, minified, generated, lock and secret files, and updates as you edit (only changed parts are indexed again). It pauses while a chat request runs and in battery and heat mode. The status bar shows its progress; **LocalCode: Codebase Index** pauses, resumes or rebuilds it. The index is stored per folder in LocalCode's workspace storage.
+
+## Images in chat
+
+Paste or drag screenshots and pictures into the chat (up to 4 images of 5 MB each per message) and ask about them: an error dialog, a design to build, a diagram. Images go to models that can see them: local vision models (for example `qwen2.5vl`, `gemma3`, `llava`, `llama3.2-vision`, `minicpm-v`) and online models that accept images. If the chosen model can't see images, LocalCode says so instead of dropping them.
+
+## MCP tools in the agent
+
+Tools from MCP servers and other extensions (enabled in the chat's tool picker) are offered to the agent. Small local models are offered fewer tools so they stay accurate (none under 4B, then 5, 10 and 20 by size, 40 for online models); the agent can find the others with a search tool. Ask mode, `/explain`, `/review` and Learn mode get only read-only tools; Edit mode, terminal mode and untrusted folders get none. Change this in LocalCode Settings → **Tools & MCP** (`localcode.agent.mcpTools`, `localcode.agent.maxExternalTools`). Output from MCP tools is passed to the model as data, not instructions.
+
+## Reverse engineering
+
+Inspect executables, libraries, apps and wasm files, explain them with `/re`, and let the AI disassemble, decompile and check them with rizin, jadx, ILSpy, WABT, capa, FLOSS, YARA-X and Detect It Easy (one-click downloads), or connect Ghidra, radare2 and IDA Pro through MCP. See [Reverse engineering](reverse-engineering.md).
+
+## Web search for the agent (off by default)
+
+Turn on **Web Search for the Agent** in LocalCode Settings → Tools & MCP to let the agent look things up: documentation, error messages, release notes. It searches with DuckDuckGo, falling back to Wikipedia, MDN and Stack Overflow, or your own SearXNG server (`localcode.webSearch.provider`), and reads pages as text. Only short search words and page addresses leave your computer, never your code; queries that look like secrets are refused. Private and local network addresses are never opened. By default you confirm each search and page (`localcode.webSearch.confirm`). Web search counts toward the daily data limit and returns fewer results in low-bandwidth mode.
+
+## Security scan
+
+**LocalCode: Scan for Security Problems**, `/scan` in chat, or **Scan Now** in LocalCode Settings → Tools & MCP checks the open folder for security bugs (with OpenGrep and its community rules, a one-click download) and for passwords, keys and tokens written in code (always, no download needed). Findings appear in the Problems panel with **Fix with LocalCode**, which opens the agent with the finding. `/scan` explains the findings; in agent mode it also fixes the high-severity ones (each edit shown as a diff), and in Learn mode it gives hints instead. Choose what to show with `localcode.security.minSeverity`; `localcode.security.scanOnSave` checks for secrets each time you save. Scanning only reads files, so it also works in untrusted folders.
+
 ## LocalCode Settings
 
 Click the gear at the top right of the window and choose **LocalCode Settings** (the first item; the same menu has VS Code's Extensions, Themes, Profiles and **Restart to Update**), press `Cmd/Ctrl+Shift+J` or run **LocalCode: Open LocalCode Settings**. A sidebar lists the pages, and the search box at the top finds any option (`Cmd/Ctrl+F`). Changes are saved right away.
@@ -131,6 +166,9 @@ Click the gear at the top right of the window and choose **LocalCode Settings** 
 | **Auto** | Which models Auto may choose from, and switching the Auto mode |
 | **Online Models** | The free online models switch, every free provider with its status, Get Free Key, Paste Key, Remove and an on/off switch, refreshing the lists, the image model |
 | **Agents** | Maximum agent steps, prompt refinement on/off, its model and time limit |
+| **Tools & MCP** | Which MCP tools the agent gets and how many, **Add RE Tools** (Ghidra, radare2, IDA Pro) and **Manage Servers**, web search, and the security scan with **Scan Now** |
+| **Reverse Engineering** | **Inspect a Binary**, the engines with Install, Update and Remove, when RE tools are offered, `/re` explanations, analysis depth, using tools already installed, dynamic analysis |
+| **Codebase Search** | The index status with **Set Up** and **Rebuild**, codebase search on/off, automatic code in questions, the embedding model and limits |
 | **Tab** | Tab autocomplete on/off, the Tab model, the delay after typing and the longest suggestion |
 | **Learn Mode** | Learn mode, allowing full solutions, learning progress |
 | **Privacy & Network** | Secret guard, low-bandwidth mode, the daily data limit |

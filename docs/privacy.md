@@ -24,6 +24,14 @@ Free online models are **off** until you choose to use them. When they are on:
 
 To keep everything local: choose **Local Only** when asked, or run **LocalCode: Turn Off Free Online Models**, or set `localcode.online.enabled` to `false`.
 
+## Tools and downloads you choose
+
+- **Reverse-engineering engines and the security scanner** download only when you click Install, from each project's official release (GitHub, NuGet, Microsoft's .NET downloads) or a mirror you set. Each download is checked against a hash shipped with LocalCode. The tools run on your computer; nothing about the files you analyze is sent anywhere.
+- **The codebase index** is built and stored on your computer by a local embedding model. LocalCode refuses an embedding server on another computer unless you allow it (`localcode.codebase.allowRemoteEndpoint`).
+- **Images** you paste go to the model you chose, like the rest of the message: they stay on your computer with a local model and go to the provider with an online model.
+- **Web search** is off until you turn it on and agree. Then the agent's search words go to DuckDuckGo (or Wikipedia, MDN, Stack Exchange, or your SearXNG server) and pages it reads are downloaded from their sites. Your code is not sent; queries that look like secrets are refused.
+- **MCP servers** you add run as programs on your computer, or connect to the service they belong to, and get what the agent sends them. Add servers you trust; the editor asks you to trust each one when it first starts.
+
 ## Shared computers (Classroom sharing)
 
 - When you **use** a shared computer's model, your prompt and the code included with it go to that computer over your local network, not to the internet.

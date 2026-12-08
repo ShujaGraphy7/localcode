@@ -58,7 +58,13 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Secret guard** | automatic | Removes API keys, passwords and `.env` values before anything is sent to an online model or shared computer. |
 | **Low-bandwidth mode** | `localcode.lowBandwidth.enabled` | Sends less data to online models and enforces an optional daily data limit. |
 | **Savings meter** | `LocalCode: Show Savings` | Shows how much LocalCode saved you compared with paid AI tools. |
-| **LocalCode Settings** | gear at the top right → **LocalCode Settings**, or `Cmd/Ctrl+Shift+J` | Every LocalCode option on one page with a sidebar, like Cursor's settings: models, Auto, online providers and keys, agents, Tab, Learn mode, privacy, power, classroom sharing and usage. Also imports settings, keyboard shortcuts and extensions from VS Code, shows hidden "Don't ask again" warnings again, and switches between the Agent and Editor window layouts. |
+| **LocalCode Settings** | gear at the top right → **LocalCode Settings**, or `Cmd/Ctrl+Shift+J` | Every LocalCode option on one page with a sidebar, like Cursor's settings: models, Auto, online providers and keys, agents, tools and MCP, reverse engineering, codebase search, Tab, Learn mode, privacy, power, classroom sharing and usage. Also imports settings, keyboard shortcuts and extensions from VS Code, shows hidden "Don't ask again" warnings again, and switches between the Agent and Editor window layouts. |
+| **Codebase search** | `#codebase` or `@codebase` in chat | Finds the code that answers a question across the whole project, with a small local embedding model. Nothing leaves your computer. |
+| **Images in chat** | paste or drag into chat | Ask about screenshots, errors and designs with local vision models or online models that see images. |
+| **Reverse engineering** | right-click a binary → **Inspect Binary**, `/re` | Inspect executables, libraries, apps and wasm files; the AI disassembles, decompiles and checks them with rizin, jadx, ILSpy, WABT, capa, FLOSS, YARA-X and Detect It Easy (one-click downloads), or Ghidra, radare2 and IDA Pro through MCP. |
+| **MCP tools** | tool picker in chat | Tools from MCP servers and extensions in agent mode, sized to the model so small models stay accurate. |
+| **Web search** | LocalCode Settings → Tools & MCP | Off by default. The agent looks up docs and errors; only search words leave your computer, never your code. |
+| **Security scan** | `/scan` or `LocalCode: Scan for Security Problems` | Finds security bugs (OpenGrep) and secrets written in code; **Fix with LocalCode** from the Problems panel. |
 | **AI accounts** | `LocalCode: AI Accounts` | One click to Anthropic's official Claude Code and OpenAI's official Codex extensions (sign in with your own account), or add your own Anthropic and OpenAI API keys to use Claude and GPT in LocalCode's chat. |
 
 <p align="center">
@@ -97,9 +103,10 @@ Full walkthrough: **[Getting started](docs/getting-started.md)**.
 ## Documentation
 
 - [Getting started](docs/getting-started.md) — install, first run, first chat
-- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, images, Learn mode, battery mode, Secret guard, low bandwidth, savings
+- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, codebase search, images in chat, MCP tools, web search, security scan, image generation, Learn mode, battery mode, Secret guard, low bandwidth, savings
 - [Models](docs/models.md) — local models, free online providers, keys, Auto and offline switching
 - [Settings](docs/settings.md) — every LocalCode setting and command
+- [Reverse engineering](docs/reverse-engineering.md) — inspect and decompile binaries, `/re`, engines, Ghidra/radare2/IDA through MCP
 - [Learn mode](docs/learn-mode.md) — the AI tutor for students and teachers
 - [Classroom sharing](docs/classroom.md) — share one strong computer's models over your network
 - [AI accounts](docs/ai-accounts.md) — Claude Code, Codex, and your own Anthropic and OpenAI API keys

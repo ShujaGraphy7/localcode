@@ -35,8 +35,11 @@ suite('LocalCode - reverse-engineering engine output', () => {
 		]);
 		assert.strictEqual(formatFloss(JSON.stringify({ strings: { decoded_strings: [{ string: 'http://evil.example/c2' }], stack_strings: [], tight_strings: [] } })), 'Decoded strings (1):\n  "http://evil.example/c2"');
 		assert.strictEqual(formatYara(JSON.stringify({ rules: [{ identifier: 'MAL_Emotet', meta: [['description', 'Detects Emotet'], ['author', 'Someone']] }] })), '1 YARA rules matched:\n  - MAL_Emotet: Detects Emotet by Someone');
+		// yara-x 1.25 prints this shape
+		assert.strictEqual(formatYara(JSON.stringify({ version: '1.25.0', matches: [{ rule: 't', file: '/bin/ls', meta: { description: 'macho' } }] })), '1 YARA rules matched:\n  - t: macho');
 		assert.strictEqual(formatYara('{"rules":[]}'), 'No YARA rules matched (this does not prove the file is clean).');
 		assert.strictEqual(formatDie(JSON.stringify({ detects: [{ filetype: 'PE64', values: [{ type: 'Compiler', name: 'Microsoft Visual C/C++', version: '19.36' }, { type: 'Packer', name: 'UPX', version: '4.2', info: 'brute' }] }] })), 'Detect It Easy:\n  [PE64] Compiler: Microsoft Visual C/C++ 19.36\n  [PE64] Packer: UPX 4.2 (brute)');
+		assert.strictEqual(formatDie(JSON.stringify({ detects: [{ filetype: 'Mach-O64', values: [{ type: 'Unknown', name: 'Unknown' }] }] })), 'Detect It Easy recognized no compiler, packer or protector.');
 		assert.strictEqual(parseJsonOutput('no json here'), undefined);
 	});
 
