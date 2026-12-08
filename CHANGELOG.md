@@ -2,7 +2,7 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
-## Unreleased
+## v0.2.4 — Windows updates fixed and one settings gear
 
 - **Windows updates install again.** Updating from v0.2.3 or earlier failed with "Failed to install … update" and could leave LocalCode without its AI extension ("The extension 'vscode.localcode-ai' cannot be installed because it was not found"). Updates now install into a version folder, as VS Code's own builds do. If your LocalCode on Windows is in that state, install the latest version once from the releases page; your settings and chats are kept.
 - The Windows update progress says "Updating LocalCode…" instead of "Updating Visual Studio Code…".
