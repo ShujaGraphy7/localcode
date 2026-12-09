@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Kernivro's own onboarding (not upstream VS Code). The modal in `../browser/` talks to the
-// Kernivro AI extension through the `localcode.onboarding.*` commands below. The contract types
+// LocalCode's own onboarding (not upstream VS Code). The modal in `../browser/` talks to the
+// LocalCode AI extension through the `localcode.onboarding.*` commands below. The contract types
 // are copied in `extensions/localcode-ai/src/models/onboarding.ts`; keep both in sync.
 
 /** Whether a model runs well on this computer. */
@@ -28,7 +28,7 @@ export interface IOnboardingState {
 	accounts?: IOnboardingAccounts;
 }
 
-/** Which Kernivro connections exist: the official extensions installed, and paid API keys saved. */
+/** Which LocalCode connections exist: the official extensions installed, and paid API keys saved. */
 export interface IOnboardingAccounts { claudeCode: boolean; codex: boolean; anthropicKey: boolean; openaiKey: boolean }
 
 /** The official extension to connect: Anthropic's Claude Code or OpenAI's Codex. */
@@ -104,7 +104,7 @@ export interface IDidCloseOnboardingArgs { completed: boolean; installedModel: b
 
 /**
  * Command ids of the onboarding contract. `Show` is registered by core; the others by the
- * Kernivro AI extension.
+ * LocalCode AI extension.
  */
 export const enum LocalCodeOnboardingCommands {
 	Show = 'localcode.onboarding.show',
@@ -144,7 +144,7 @@ export const DEFAULT_ONBOARDING_SETTINGS: Readonly<IOnboardingSettings> = {
 };
 
 /**
- * Talks to the Kernivro AI extension. Every method maps failures and timeouts to a safe value,
+ * Talks to the LocalCode AI extension. Every method maps failures and timeouts to a safe value,
  * so the modal keeps working when the extension never answers.
  */
 export interface ILocalCodeOnboardingBackend {

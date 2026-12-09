@@ -7,7 +7,7 @@ import assert from 'assert';
 import { reInstructions, shouldOfferReTools } from '../models/reMode';
 import { isAnswerOnlyCommand, isSlashCommand, slashCommandPrompt } from '../models/slashCommands';
 
-suite('Kernivro - reverse-engineering mode', () => {
+suite('LocalCode - reverse-engineering mode', () => {
 
 	test('RE tools are offered for /re, binaries and RE requests, never in the terminal or when off', () => {
 		const offer = (prompt: string, extra: Partial<Parameters<typeof shouldOfferReTools>[0]> = {}) => shouldOfferReTools({ setting: 'auto', prompt, binaryAttached: false, terminal: false, ...extra });

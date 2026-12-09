@@ -51,7 +51,7 @@ const ollamaEp: LocalEndpoint = { id: 'ollama@http://h:11434', kind: 'ollama', l
 const lmEp: LocalEndpoint = { id: 'openai-compatible@http://h:1234', kind: 'openai-compatible', label: 'LM Studio', baseUrl: 'http://h:1234' };
 const model = (name: string, endpoint: LocalEndpoint, extra: Partial<LocalModel> = {}): LocalModel => ({ id: `${endpoint.id}/${name}`, name, endpoint, ...extra });
 
-suite('Kernivro - local models', () => {
+suite('LocalCode - local models', () => {
 
 	test('ollama: lists models and drops embedding models', async () => {
 		const p = new OllamaProvider(fakeFetch({

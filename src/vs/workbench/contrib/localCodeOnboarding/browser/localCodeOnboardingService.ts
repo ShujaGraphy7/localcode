@@ -13,7 +13,7 @@ import { LocalCodeOnboardingModal } from './localCodeOnboardingModal.js';
 
 export const ILocalCodeOnboardingService = createDecorator<ILocalCodeOnboardingService>('localCodeOnboardingService');
 
-/** Opens the Kernivro onboarding modal. */
+/** Opens the LocalCode onboarding modal. */
 export interface ILocalCodeOnboardingService {
 	readonly _serviceBrand: undefined;
 	readonly isShowing: boolean;

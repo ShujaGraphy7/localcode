@@ -49,7 +49,7 @@ import { IFindingActions, renderFindingCard, renderLanguageBar, renderSeverityPi
 /** Re-renders are batched; a scan can update the report about four times a second. */
 const RENDER_DELAY = 100;
 
-/** Commands of the Scan Details actions (Kernivro AI extension). */
+/** Commands of the Scan Details actions (LocalCode AI extension). */
 const INSTALL_TOOL_COMMAND = 'localcode.re.install';
 const INSTALL_MODEL_COMMAND = 'localcode.installModel';
 
@@ -274,7 +274,7 @@ export class LocalCodeProjectReportEditor extends EditorPane {
 			detail.textContent = scanning
 				? localize('lcpc.report.starting', "Starting the scan…")
 				: status === 'unavailable'
-					? localize('lcpc.report.unavailable', "Kernivro AI isn't responding, so this project can't be scanned right now.")
+					? localize('lcpc.report.unavailable', "LocalCode AI isn't responding, so this project can't be scanned right now.")
 					: localize('lcpc.report.noneDetail', "Check this project to see what would run and whether any code could harm your computer.");
 		}
 
@@ -509,7 +509,7 @@ export class LocalCodeProjectReportEditor extends EditorPane {
 			}
 			const result = await this.service.runTask(task.id, variant);
 			if (!result.ok) {
-				this.logService.warn(`[Kernivro project check] task ${task.id} failed: ${result.message ?? ''}`);
+				this.logService.warn(`[LocalCode project check] task ${task.id} failed: ${result.message ?? ''}`);
 			}
 		}), `task/${task.id}/${variant ?? 'run'}`);
 		if (blocked) {
@@ -540,7 +540,7 @@ export class LocalCodeProjectReportEditor extends EditorPane {
 		try {
 			await this.commandService.executeCommand(id, ...args);
 		} catch (error) {
-			this.logService.warn(`[Kernivro project check] ${id} failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[LocalCode project check] ${id} failed: ${toErrorMessage(error)}`);
 		}
 	}
 

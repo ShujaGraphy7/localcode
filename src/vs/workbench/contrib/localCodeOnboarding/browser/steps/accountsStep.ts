@@ -49,7 +49,7 @@ function apiKeyResultMessage(outcome: ISetApiKeyOutcome): { readonly text: strin
 		case 'unverified':
 			return { text: localize('lco.accounts.keyUnverified', "Key saved; it couldn't be checked right now"), error: false };
 		case 'failed':
-			return { text: localize('lco.accounts.keyFailed', "Couldn't save the key. Kernivro AI isn't responding."), error: true };
+			return { text: localize('lco.accounts.keyFailed', "Couldn't save the key. LocalCode AI isn't responding."), error: true };
 	}
 }
 
@@ -72,7 +72,7 @@ export const accountsStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Accounts,
 	needsBackend: true,
 	title: () => localize('lco.accounts.title', "Your AI Accounts"),
-	subtitle: () => localize('lco.accounts.subtitle', "Use Claude Code and Codex with your own accounts, or add API keys for Claude and OpenAI models in Kernivro chat."),
+	subtitle: () => localize('lco.accounts.subtitle', "Use Claude Code and Codex with your own accounts, or add API keys for Claude and OpenAI models in LocalCode chat."),
 	render(container: HTMLElement, context: IOnboardingStepContext): void {
 		if (!renderBackendState(container, context) || context.backendState.kind !== 'ready') {
 			return;
@@ -101,7 +101,7 @@ export const accountsStep: ILocalCodeOnboardingStep = {
 		}
 		renderSwitch(container, context, {
 			label: localize('lco.accounts.askBeforePaid', "Ask Before Using Paid Models"),
-			description: localize('lco.accounts.askBeforePaidDescription', "Kernivro uses local models first, then free online models, and your API keys only as the last resort. It asks before each chat message that would use them and suggests free models instead."),
+			description: localize('lco.accounts.askBeforePaidDescription', "LocalCode uses local models first, then free online models, and your API keys only as the last resort. It asks before each chat message that would use them and suggests free models instead."),
 			checked: context.settings.askBeforePaid,
 			onChange: askBeforePaid => context.applySettings({ askBeforePaid }),
 		});

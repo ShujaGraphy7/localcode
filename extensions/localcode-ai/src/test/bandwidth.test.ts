@@ -10,7 +10,7 @@ import { addDailyUsage, compactMessages, dayKey, isOverDailyLimit, rollDaily } f
 const text = (label: string, size: number) => `${label} ${'x'.repeat(size)}`;
 const summary = (messages: readonly ChatMessage[]) => messages.map(m => `${m.role}:${m.content.split(' ')[0]}${m.toolCalls ? `[${m.toolCalls.map(c => c.id).join(',')}]` : ''}${m.toolCallId ? `(${m.toolCallId})` : ''}`);
 
-suite('Kernivro - low-bandwidth mode', () => {
+suite('LocalCode - low-bandwidth mode', () => {
 
 	test('small conversations are sent unchanged', () => {
 		const messages: ChatMessage[] = [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hi' }];

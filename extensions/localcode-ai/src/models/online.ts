@@ -251,7 +251,7 @@ export const ONLINE_PROVIDERS: readonly OnlineProviderSpec[] = [
 		keyless: false,
 		keyUrl: 'https://console.anthropic.com/settings/keys',
 		keyCheckUrl: 'https://api.anthropic.com/v1/models',
-		summary: 'Your own API key, paid per use by Anthropic. Claude models in Kernivro\'s chat.',
+		summary: 'Your own API key, paid per use by Anthropic. Claude models in LocalCode\'s chat.',
 		minIntervalMs: 0,
 		parseCatalog: body => list(body)
 			.map(m => m.id)
@@ -267,7 +267,7 @@ export const ONLINE_PROVIDERS: readonly OnlineProviderSpec[] = [
 		keyless: false,
 		keyUrl: 'https://platform.openai.com/api-keys',
 		keyCheckUrl: 'https://api.openai.com/v1/models',
-		summary: 'Your own API key, paid per use by OpenAI. GPT and o-series models in Kernivro\'s chat.',
+		summary: 'Your own API key, paid per use by OpenAI. GPT and o-series models in LocalCode\'s chat.',
 		minIntervalMs: 0,
 		parseCatalog: parseOpenAICatalog,
 	},

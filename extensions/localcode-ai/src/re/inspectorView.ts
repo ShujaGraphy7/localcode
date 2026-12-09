@@ -24,7 +24,7 @@ class BinaryReportProvider implements vscode.TextDocumentContentProvider {
 			if (params.get('view') === 'hex') {
 				const offset = Math.max(0, Math.min(Number(params.get('offset')) || 0, Math.max(0, binary.source.size - 1)));
 				const length = Math.min(HEX_PAGE, binary.source.size - offset);
-				const header = `Hex view of ${binary.name}: bytes ${offset}–${offset + length - 1} of ${binary.source.size}. Run "Kernivro: Show Binary as Hex" to go to another offset.\n\n`;
+				const header = `Hex view of ${binary.name}: bytes ${offset}–${offset + length - 1} of ${binary.source.size}. Run "LocalCode: Show Binary as Hex" to go to another offset.\n\n`;
 				return header + (length > 0 ? hexDump(binary.source.read(offset, length), offset) : '(empty)');
 			}
 			const inspection = inspectBinary(binary.source, binary.name);

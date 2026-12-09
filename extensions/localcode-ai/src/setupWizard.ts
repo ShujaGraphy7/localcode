@@ -85,7 +85,7 @@ async function pick<T>(title: string, placeholder: string, items: readonly Choic
 	}
 }
 
-/** Set Up Kernivro: language, online models, battery mode, low bandwidth, Learn mode, model install. */
+/** Set Up LocalCode: language, online models, battery mode, low bandwidth, Learn mode, model install. */
 export async function runSetupWizard(deps: SetupDeps): Promise<void> {
 	await deps.context.globalState.update(SETUP_SHOWN_KEY, true);
 	await deps.service.whenReady();
@@ -176,7 +176,7 @@ export async function runSetupWizard(deps: SetupDeps): Promise<void> {
 	let current: StepId | undefined = STEP_ORDER[0];
 	while (current) {
 		const visible = visibleSteps();
-		const title = `Set Up Kernivro (${visible.indexOf(current) + 1}/${visible.length})`;
+		const title = `Set Up LocalCode (${visible.indexOf(current) + 1}/${visible.length})`;
 		const outcome = await runStep(current, title, history.length > 0);
 		if (outcome === 'cancel') {
 			return; // choices made so far are already saved
@@ -206,11 +206,11 @@ function summary(deps: SetupDeps): string {
 		power[cfg.get<string>('powerSaving', 'auto')] ?? 'automatic power saving',
 		cfg.get<boolean>('learnMode.enabled', false) ? 'Learn mode on' : 'normal answers',
 	];
-	return `Kernivro is set up: ${parts.join(', ')}. Run "Set Up Kernivro" again any time to change this.`;
+	return `LocalCode is set up: ${parts.join(', ')}. Run "Set Up LocalCode" again any time to change this.`;
 }
 
 /**
- * On first start, only remembers that setup was offered: the Kernivro onboarding modal (core)
+ * On first start, only remembers that setup was offered: the LocalCode onboarding modal (core)
  * owns the first run, so there is no notification. `runSetupWizard` stays as the fallback.
  */
 export async function offerSetupOnce(deps: SetupDeps): Promise<void> {

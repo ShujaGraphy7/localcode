@@ -19,7 +19,7 @@ function summary(rel: string, text: string): { findings: string[]; refs: string[
 	};
 }
 
-suite('Kernivro - Project Check auto-run checks', () => {
+suite('LocalCode - Project Check auto-run checks', () => {
 
 	test('lenient JSONC: comments, trailing commas, escapes', () => {
 		assert.deepStrictEqual({
@@ -157,7 +157,7 @@ suite('Kernivro - Project Check auto-run checks', () => {
 	});
 });
 
-suite('Kernivro - Project Check inventory', () => {
+suite('LocalCode - Project Check inventory', () => {
 
 	test('classifies paths and globs', () => {
 		assert.deepStrictEqual({

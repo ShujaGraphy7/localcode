@@ -64,7 +64,7 @@ export function createBrowserAboutDialogDetails(productService: IProductService)
 	};
 
 	// LocalCode: its own version above VS Code's.
-	const localCodeVersion = localize('localCodeVersion', "Kernivro: {0}", productService.localCodeVersion ?? localize('localCodeDevelopmentBuild', "Development Build"));
+	const localCodeVersion = localize('localCodeVersion', "LocalCode: {0}", productService.localCodeVersion ?? localize('localCodeDevelopmentBuild', "Development Build"));
 	const details = `${localCodeVersion}\n${detailString(true)}`;
 	const detailsToCopy = `${localCodeVersion}\n${detailString(false)}`;
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generates Kernivro's color themes (extensions/theme-localcode/themes/*.json) from one palette, so
+Generates LocalCode's color themes (extensions/theme-localcode/themes/*.json) from one palette, so
 the dark and light themes always use the same roles. Edit the palettes or the token map here,
 then run:
 
@@ -388,7 +388,7 @@ def build(kind, name):
 	}
 
 
-for kind, file, name in (('dark', 'localcode-dark-color-theme.json', 'Kernivro Dark'), ('light', 'localcode-light-color-theme.json', 'Kernivro Light')):
+for kind, file, name in (('dark', 'localcode-dark-color-theme.json', 'LocalCode Dark'), ('light', 'localcode-light-color-theme.json', 'LocalCode Light')):
 	text = json.dumps(build(kind, name), indent='\t') + '\n'
 	(OUT / file).write_text(text, encoding='utf-8')
 	print(f'wrote {file} ({len(TOKENS)} colors)')

@@ -46,9 +46,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Kernivro Settings: a sidebar of pages (General, Models, Agents, Classroom, …) with every
- * Kernivro option as cards of rows. Rows bound to a setting read and write it directly; live
- * state comes from the Kernivro AI extension through `localcode.settings.getInfo`.
+ * LocalCode Settings: a sidebar of pages (General, Models, Agents, Classroom, …) with every
+ * LocalCode option as cards of rows. Rows bound to a setting read and write it directly; live
+ * state comes from the LocalCode AI extension through `localcode.settings.getInfo`.
  */
 export class LocalCodeSettingsEditor extends EditorPane {
 
@@ -221,7 +221,7 @@ export class LocalCodeSettingsEditor extends EditorPane {
 				this.scheduleRender();
 			}
 		} catch (error) {
-			this.logService.warn(`[Kernivro settings] ${LocalCodeSettingsCommands.GetInfo} failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[LocalCode settings] ${LocalCodeSettingsCommands.GetInfo} failed: ${toErrorMessage(error)}`);
 		}
 	}
 
@@ -384,7 +384,7 @@ export class LocalCodeSettingsEditor extends EditorPane {
 				try {
 					await this.commandService.executeCommand(id, ...args);
 				} catch (error) {
-					this.logService.warn(`[Kernivro settings] ${id} failed: ${toErrorMessage(error)}`);
+					this.logService.warn(`[LocalCode settings] ${id} failed: ${toErrorMessage(error)}`);
 				}
 				this.scheduleRender();
 				this.infoScheduler.schedule();

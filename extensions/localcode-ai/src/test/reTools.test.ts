@@ -11,7 +11,7 @@ import { assertSafeNodeScript, assertSafeProgram, capOutput, isSafeEntry, saniti
 
 const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 're-tools.json'), 'utf8')) as ToolManifest;
 
-suite('Kernivro - reverse-engineering tool manager', () => {
+suite('LocalCode - reverse-engineering tool manager', () => {
 
 	test('the shipped manifest is valid: every platform covered, HTTPS from allowed hosts, hashes, dependencies', () => {
 		assert.deepStrictEqual(validateManifest(manifest), []);
@@ -78,7 +78,7 @@ suite('Kernivro - reverse-engineering tool manager', () => {
 	});
 
 	test('safety: environment cleaned, unsafe archive paths and programs refused, output capped', () => {
-		assert.deepStrictEqual(sanitizeEnv({ PATH: '/bin', HOME: '/h', DYLD_INSERT_LIBRARIES: 'x', LD_PRELOAD: 'x', NODE_OPTIONS: '--require x', JAVA_TOOL_OPTIONS: '-javaagent:x', DOTNET_STARTUP_HOOKS: 'x', PYTHONPATH: 'x' }, { RZ_EXTRA: 'set by Kernivro' }), { PATH: '/bin', HOME: '/h', RZ_EXTRA: 'set by Kernivro' });
+		assert.deepStrictEqual(sanitizeEnv({ PATH: '/bin', HOME: '/h', DYLD_INSERT_LIBRARIES: 'x', LD_PRELOAD: 'x', NODE_OPTIONS: '--require x', JAVA_TOOL_OPTIONS: '-javaagent:x', DOTNET_STARTUP_HOOKS: 'x', PYTHONPATH: 'x' }, { RZ_EXTRA: 'set by LocalCode' }), { PATH: '/bin', HOME: '/h', RZ_EXTRA: 'set by LocalCode' });
 		assert.deepStrictEqual(['bin/rizin', 'a/../../etc', '/etc/passwd', 'C:\\Windows\\x', 'file.txt:stream', 'ok/dir/'].map(isSafeEntry), [true, false, false, false, false, true]);
 		assert.deepStrictEqual([stripPath('wabt-1.0.42/bin/wasm2wat', 1), stripPath('wabt-1.0.42/', 1)], ['bin/wasm2wat', undefined]);
 		const refuse = (program: string) => { try { assertSafeProgram(program, '/w/sample.exe', ['/w'], false); return 'ok'; } catch (e) { return (e as Error).message; } };
@@ -86,10 +86,10 @@ suite('Kernivro - reverse-engineering tool manager', () => {
 		assert.strictEqual(capOutput('a'.repeat(30) + 'END', 20).endsWith('aEND'), true);
 	});
 
-	test('safety: Kernivro\'s own runtime only runs JavaScript from its tools folder', () => {
-		const runtime = '/Applications/Kernivro.app/Contents/MacOS/Kernivro';
+	test('safety: LocalCode\'s own runtime only runs JavaScript from its tools folder', () => {
+		const runtime = '/Applications/LocalCode.app/Contents/MacOS/LocalCode';
 		const program = (p: string) => { try { assertSafeProgram(p, '/w/sample.js', ['/w'], false, runtime); return 'ok'; } catch (e) { return (e as Error).message; } };
-		assert.deepStrictEqual([program(runtime), program('/tools/webcrack.cjs')], ['Refusing to run Kernivro itself as a tool.', 'Refusing to run a script as a tool.']);
+		assert.deepStrictEqual([program(runtime), program('/tools/webcrack.cjs')], ['Refusing to run LocalCode itself as a tool.', 'Refusing to run a script as a tool.']);
 		const tools = '/data/globalStorage/localcode.localcode-ai/tools';
 		const script = (p: string, insensitive = false) => { try { assertSafeNodeScript(p, tools, '/w/sample.js', ['/w'], insensitive); return 'ok'; } catch (e) { return (e as Error).message; } };
 		assert.deepStrictEqual([
@@ -106,10 +106,10 @@ suite('Kernivro - reverse-engineering tool manager', () => {
 			'ok',
 			'Refusing to run the file being analyzed.',
 			'Refusing to run a program from inside the workspace.',
-			'Refusing to run a script outside Kernivro\'s tools folder.',
-			'Refusing to run a script outside Kernivro\'s tools folder.',
-			'Refusing to run a script outside Kernivro\'s tools folder.',
-			'Only JavaScript files can be run with Kernivro\'s Node runtime.',
+			'Refusing to run a script outside LocalCode\'s tools folder.',
+			'Refusing to run a script outside LocalCode\'s tools folder.',
+			'Refusing to run a script outside LocalCode\'s tools folder.',
+			'Only JavaScript files can be run with LocalCode\'s Node runtime.',
 		]);
 	});
 });

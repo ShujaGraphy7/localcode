@@ -19,7 +19,7 @@ const online = [model(onlineEndpoint, 'openai-fast'), model(onlineEndpoint, 'mis
 const ids = (models: readonly LocalModel[]) => models.map(m => m.id);
 const input = (overrides: Partial<AutoCandidateInput> = {}): AutoCandidateInput => ({ local, shared, online, localPool: [], onlinePool: [], onlineAvailable: true, ...overrides });
 
-suite('Kernivro - Auto model pools', () => {
+suite('LocalCode - Auto model pools', () => {
 
 	test('an empty pool means all models', () => {
 		assert.deepStrictEqual(ids(filterPool(local, [])), ids(local));

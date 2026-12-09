@@ -57,7 +57,7 @@ export function outputBudget(requested: number | undefined, modelLimit: number |
 	return Math.min(requested ?? modelLimit ?? DEFAULT_MAX_TOKENS, modelLimit ?? MAX_TOKENS_CAP, MAX_TOKENS_CAP);
 }
 
-/** Maps typed SDK errors to Kernivro's errors; aborts and connection errors pass through unchanged. */
+/** Maps typed SDK errors to LocalCode's errors; aborts and connection errors pass through unchanged. */
 export function toLocalCodeError(error: unknown): unknown {
 	if (!(error instanceof Anthropic.APIError) || error instanceof Anthropic.APIUserAbortError || error instanceof Anthropic.APIConnectionError) {
 		return error;
@@ -186,7 +186,7 @@ export class AnthropicProvider implements ModelProvider {
 								inputs.set(block.id, input);
 								parsedCalls.push({ index: event.index, call: { id: block.id, name: block.name, arguments: JSON.stringify(input) } });
 							} else {
-								console.warn(`[Kernivro] Skipped a Claude tool call to "${block.name}" with invalid JSON input.`);
+								console.warn(`[LocalCode] Skipped a Claude tool call to "${block.name}" with invalid JSON input.`);
 							}
 						}
 						break;

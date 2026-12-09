@@ -35,7 +35,7 @@ interface IHiddenPromptItem extends IQuickPickItem {
 	readonly installOffer?: boolean;
 }
 
-/** What was found in VS Code that Kernivro does not have yet. */
+/** What was found in VS Code that LocalCode does not have yet. */
 interface IImportPlan {
 	readonly settings: [string, unknown][];
 	readonly keybindings: unknown[];
@@ -119,7 +119,7 @@ export class LocalCodeSettingsActions {
 		};
 	}
 
-	/** Imports what the user picks from VS Code. Settings already set in Kernivro are kept. */
+	/** Imports what the user picks from VS Code. Settings already set in LocalCode are kept. */
 	async importFromVSCode(): Promise<void> {
 		const plan = await this.findImport();
 		if (!plan) {
@@ -128,22 +128,22 @@ export class LocalCodeSettingsActions {
 		}
 		const items: IImportItem[] = [];
 		if (plan.settings.length) {
-			items.push({ part: 'settings', label: localize('lcs.import.settings', "Settings"), description: localize('lcs.import.settingsCount', "{0} not set in Kernivro yet", plan.settings.length), picked: true });
+			items.push({ part: 'settings', label: localize('lcs.import.settings', "Settings"), description: localize('lcs.import.settingsCount', "{0} not set in LocalCode yet", plan.settings.length), picked: true });
 		}
 		if (plan.keybindings.length) {
 			items.push({ part: 'keybindings', label: localize('lcs.import.keybindings', "Keyboard Shortcuts"), description: localize('lcs.import.keybindingsCount', "{0} new", plan.keybindings.length), picked: true });
 		}
 		if (plan.extensionIds.length) {
-			items.push({ part: 'extensions', label: localize('lcs.import.extensions', "Extensions"), description: localize('lcs.import.extensionsCount', "{0} not installed in Kernivro, installed from Open VSX when available", plan.extensionIds.length), picked: true });
+			items.push({ part: 'extensions', label: localize('lcs.import.extensions', "Extensions"), description: localize('lcs.import.extensionsCount', "{0} not installed in LocalCode, installed from Open VSX when available", plan.extensionIds.length), picked: true });
 		}
 		if (!items.length) {
-			this.notificationService.info(localize('lcs.import.upToDate', "Kernivro already has your VS Code settings, keyboard shortcuts and extensions."));
+			this.notificationService.info(localize('lcs.import.upToDate', "LocalCode already has your VS Code settings, keyboard shortcuts and extensions."));
 			return;
 		}
 		const picked = await this.quickInputService.pick(items, {
 			canPickMany: true,
 			title: localize('lcs.import.title', "Import from VS Code"),
-			placeHolder: localize('lcs.import.placeholder', "Choose what to import. Settings you already changed in Kernivro are kept."),
+			placeHolder: localize('lcs.import.placeholder', "Choose what to import. Settings you already changed in LocalCode are kept."),
 		});
 		if (!picked?.length) {
 			return;
@@ -161,7 +161,7 @@ export class LocalCodeSettingsActions {
 				results.push(localize('lcs.import.didKeybindings', "{0} keyboard shortcuts", plan.keybindings.length));
 			}
 		} catch (error) {
-			this.logService.warn(`[Kernivro settings] import failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[LocalCode settings] import failed: ${toErrorMessage(error)}`);
 			this.notificationService.error(localize('lcs.import.failed', "Could not import from VS Code: {0}", toErrorMessage(error)));
 			return;
 		}
@@ -191,7 +191,7 @@ export class LocalCodeSettingsActions {
 						await this.extensionsWorkbenchService.install(extension, undefined, ProgressLocation.Window);
 						installed++;
 					} catch (error) {
-						this.logService.warn(`[Kernivro settings] could not install ${extension.identifier.id}: ${toErrorMessage(error)}`);
+						this.logService.warn(`[LocalCode settings] could not install ${extension.identifier.id}: ${toErrorMessage(error)}`);
 					}
 				}
 				const missing = ids.length - found.length;
@@ -230,7 +230,7 @@ export class LocalCodeSettingsActions {
 			}
 		}
 		if (installOfferHidden && picked.some(item => item.installOffer || item.setting?.key === 'localcode.localModels.suggestOnStartup')) {
-			await this.commandService.executeCommand(LocalCodeSettingsCommands.ShowInstallOffer).catch(error => this.logService.warn(`[Kernivro settings] ${toErrorMessage(error)}`));
+			await this.commandService.executeCommand(LocalCodeSettingsCommands.ShowInstallOffer).catch(error => this.logService.warn(`[LocalCode settings] ${toErrorMessage(error)}`));
 		}
 		this.notificationService.notify({ severity: Severity.Info, message: localize('lcs.prompts.done', "{0} warnings and tips will show again.", picked.length) });
 	}

@@ -23,7 +23,7 @@ export const computerStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Computer,
 	needsBackend: true,
 	title: () => localize('lco.computer.title', "Your Computer"),
-	subtitle: () => localize('lco.computer.subtitle', "Choose how Kernivro balances speed, battery and data."),
+	subtitle: () => localize('lco.computer.subtitle', "Choose how LocalCode balances speed, battery and data."),
 	render(container: HTMLElement, context: IOnboardingStepContext): void {
 		if (!renderBackendState(container, context)) {
 			return;

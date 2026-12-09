@@ -47,7 +47,7 @@ export function paidPromptDetail(reason: PaidReason, alternatives: readonly Free
 	}
 	const setup: string[] = [];
 	if (hints.noLocalModel) {
-		setup.push('• Install a local model that runs on this computer for free ("Kernivro: Install Local Model").');
+		setup.push('• Install a local model that runs on this computer for free ("LocalCode: Install Local Model").');
 	}
 	if (hints.freeOnlineOff) {
 		setup.push('• Turn on free online models (Pollinations works without an account).');
@@ -62,7 +62,7 @@ export function paidPromptDetail(reason: PaidReason, alternatives: readonly Free
 
 /** The error text when the user declines a paid model: what was not used, and the free options. */
 export function paidDeclinedMessage(modelName: string, provider: string, alternatives: readonly FreeAlternative[], hints: FreeSetupHints, now = Date.now()): string {
-	const parts = [`Kernivro didn't use ${modelName} (${provider}, your paid API key).`];
+	const parts = [`LocalCode didn't use ${modelName} (${provider}, your paid API key).`];
 	const ready = alternatives.find(a => a.waitMs <= 0);
 	const next = alternatives[0];
 	if (ready) {
@@ -71,12 +71,12 @@ export function paidDeclinedMessage(modelName: string, provider: string, alterna
 		parts.push(`${next.name} (${next.where}) is free again ${formatWait(next.waitMs, now)}; try again then.`);
 	}
 	if (hints.noLocalModel) {
-		parts.push('Install a free local model with "Kernivro: Install Local Model".');
+		parts.push('Install a free local model with "LocalCode: Install Local Model".');
 	}
 	if (hints.freeOnlineOff) {
-		parts.push('Turn on free online models with "Kernivro: Enable Free Online Models".');
+		parts.push('Turn on free online models with "LocalCode: Enable Free Online Models".');
 	} else if (hints.providersWithoutKey.length) {
-		parts.push(`Add a free key for ${joinNames(hints.providersWithoutKey)} with "Kernivro: Manage Free AI Providers".`);
+		parts.push(`Add a free key for ${joinNames(hints.providersWithoutKey)} with "LocalCode: Manage Free AI Providers".`);
 	}
 	return parts.join(' ');
 }

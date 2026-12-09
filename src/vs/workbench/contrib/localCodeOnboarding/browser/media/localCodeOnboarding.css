@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/* Kernivro onboarding modal. Adapted from welcomeOnboarding/browser/media/variationA.css. */
+/* LocalCode onboarding modal. Adapted from welcomeOnboarding/browser/media/variationA.css. */
 
 .lco-overlay {
 	position: fixed;
@@ -98,7 +98,7 @@
 	width: 24px;
 	height: 24px;
 	border-radius: var(--vscode-cornerRadius-medium);
-	/* Kernivro brand colors (logo mark) */
+	/* LocalCode brand colors (logo mark) */
 	background: linear-gradient(135deg, #6f7bf7, #67c3dd);
 	color: #ffffff;
 	outline: var(--vscode-strokeThickness) solid var(--vscode-contrastBorder, transparent);

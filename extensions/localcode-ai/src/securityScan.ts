@@ -16,8 +16,8 @@ const RULE_FOLDERS = ['python', 'javascript', 'typescript', 'java', 'go', 'ruby'
 const SKIP_DIRS = '{**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/vendor/**,**/target/**,**/.venv/**,**/venv/**,**/*.min.js,**/*.map}';
 
 /** Problems panel `source` of each kind of finding. */
-const DIAGNOSTIC_SOURCES: Readonly<Record<Finding['source'], string>> = { OpenGrep: 'OpenGrep', Secrets: 'Kernivro Secrets' };
-/** Diagnostics that offer "Fix with Kernivro". */
+const DIAGNOSTIC_SOURCES: Readonly<Record<Finding['source'], string>> = { OpenGrep: 'OpenGrep', Secrets: 'LocalCode Secrets' };
+/** Diagnostics that offer "Fix with LocalCode". */
 const FIXABLE_SOURCES: ReadonlySet<string> = new Set(Object.values(DIAGNOSTIC_SOURCES));
 
 /** Options for {@link SecurityScanner.collect}. */
@@ -61,8 +61,8 @@ function cfg(): vscode.WorkspaceConfiguration {
 
 /**
  * Scans the workspace for security bugs (OpenGrep with community rules, when installed) and
- * secrets written in code (Kernivro's Secret guard detectors). Results go to the Problems panel
- * with a "Fix with Kernivro" action. Scanning only reads files, so it also works in untrusted folders.
+ * secrets written in code (LocalCode's Secret guard detectors). Results go to the Problems panel
+ * with a "Fix with LocalCode" action. Scanning only reads files, so it also works in untrusted folders.
  */
 export class SecurityScanner implements vscode.Disposable {
 	private readonly diagnostics = vscode.languages.createDiagnosticCollection('localcode-security');
@@ -230,20 +230,20 @@ function toDiagnostic(f: Finding): vscode.Diagnostic {
 	return d;
 }
 
-/** "Fix with Kernivro" on a security finding: opens the agent with the finding. */
+/** "Fix with LocalCode" on a security finding: opens the agent with the finding. */
 class FixAction implements vscode.CodeActionProvider {
 	provideCodeActions(document: vscode.TextDocument, _range: vscode.Range, context: vscode.CodeActionContext): vscode.CodeAction[] {
 		return context.diagnostics.filter(d => d.source !== undefined && FIXABLE_SOURCES.has(d.source)).map(d => {
-			const action = new vscode.CodeAction('Fix with Kernivro', vscode.CodeActionKind.QuickFix);
+			const action = new vscode.CodeAction('Fix with LocalCode', vscode.CodeActionKind.QuickFix);
 			const where = `${vscode.workspace.asRelativePath(document.uri)}:${d.range.start.line + 1}`;
-			action.command = { command: 'workbench.action.chat.open', title: 'Fix with Kernivro', arguments: [{ query: `/fix Security finding at ${where}: ${d.message}`, attachFiles: [document.uri] }] };
+			action.command = { command: 'workbench.action.chat.open', title: 'Fix with LocalCode', arguments: [{ query: `/fix Security finding at ${where}: ${d.message}`, attachFiles: [document.uri] }] };
 			action.diagnostics = [d];
 			return action;
 		});
 	}
 }
 
-/** "Kernivro: Scan for Security Problems". */
+/** "LocalCode: Scan for Security Problems". */
 export async function runSecurityScanCommand(scanner: SecurityScanner, tools: ReToolManager): Promise<void> {
 	const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Security scan', cancellable: true }, (progress, token) => scanner.scan(token, message => progress.report({ message })));
 	const showProblems = 'Show Problems';

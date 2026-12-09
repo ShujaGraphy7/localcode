@@ -137,7 +137,7 @@ export class VectorStore {
 
 	static deserialize(bytes: Uint8Array): VectorStore {
 		if (bytes.length < 12 || bytes[0] !== 0x4c || bytes[1] !== 0x43 || bytes[2] !== 0x56 || bytes[3] !== 0x31) {
-			throw new Error('not a Kernivro vector file');
+			throw new Error('not a LocalCode vector file');
 		}
 		const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 		const dims = view.getUint32(4, true);

@@ -166,7 +166,7 @@ export class LocalModelStatus implements vscode.Disposable {
 	private readonly disposables: vscode.Disposable[] = [];
 
 	constructor(private readonly service: LocalModelService, private readonly online: OnlineModelService, private readonly connectivity: ConnectivityMonitor, private readonly extras: StatusExtras) {
-		this.item.name = 'Kernivro Models';
+		this.item.name = 'LocalCode Models';
 		this.item.command = 'localcode.showModels';
 		const update = () => this.update();
 		this.disposables.push(
@@ -197,7 +197,7 @@ export class LocalModelStatus implements vscode.Disposable {
 		const icons = `${learn ? '$(mortar-board) ' : ''}${policy.lowPower ? '$(zap) ' : ''}${host.sharing ? '$(broadcast) ' : ''}`;
 		if (!models.length && !onlineCount && !sharedModels.length) {
 			this.item.text = `${icons}$(circle-slash) No local models`;
-			this.item.tooltip = new vscode.MarkdownString(`No local model server found.\n\nStart **Ollama** or **LM Studio**, add a server in the \`localcode.endpoints\` setting, or join a shared computer with **Kernivro: Join Shared Computer**.\n\n${this.accountsLine()}`);
+			this.item.tooltip = new vscode.MarkdownString(`No local model server found.\n\nStart **Ollama** or **LM Studio**, add a server in the \`localcode.endpoints\` setting, or join a shared computer with **LocalCode: Join Shared Computer**.\n\n${this.accountsLine()}`);
 			this.item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
 			return;
 		}
@@ -257,7 +257,7 @@ export class LocalModelStatus implements vscode.Disposable {
 	private accountsLine(): string {
 		const { claudeCode, codex, anthropicKey, openaiKey } = this.extras.accounts.status;
 		if (!claudeCode && !codex && !anthropicKey && !openaiKey) {
-			return 'Connect Claude Code or Codex: **Kernivro: AI Accounts**';
+			return 'Connect Claude Code or Codex: **LocalCode: AI Accounts**';
 		}
 		const keys = [anthropicKey ? 'Anthropic' : '', openaiKey ? 'OpenAI' : ''].filter(Boolean).join(', ');
 		return `**AI accounts:** Claude Code: ${claudeCode ? 'installed' : 'not installed'} · Codex: ${codex ? 'installed' : 'not installed'} · API keys: ${keys || 'none'}`;

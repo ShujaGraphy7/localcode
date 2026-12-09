@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /*
- * Kernivro's calm redesign on top of VS Code's Modern UI (floating cards, refreshed tabs and pop-up
+ * LocalCode's calm redesign on top of VS Code's Modern UI (floating cards, refreshed tabs and pop-up
  * animations). Every rule is scoped to `.lc-shell`, which LocalCodeShellController sets on the
  * main workbench. Selectors here target upstream VS Code DOM: when updating VS Code, check this
  * file first. Each block names the part it styles.

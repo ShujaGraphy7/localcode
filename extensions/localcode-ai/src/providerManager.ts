@@ -63,7 +63,7 @@ export async function pasteProviderKey(online: OnlineModelService, spec: OnlineP
 	vscode.window.showInformationMessage(`${spec.label} key saved${result === 'unknown' ? ' (could not verify it right now)' : ''}. ${count} ${spec.label} models are available in the chat model picker.`);
 }
 
-/** Runs a key action for a provider from the Kernivro Settings editor. */
+/** Runs a key action for a provider from the LocalCode Settings editor. */
 export async function runProviderAction(online: OnlineModelService, providerId: string, action: SettingsProviderAction): Promise<void> {
 	const spec = ONLINE_PROVIDERS.find(p => p.id === providerId);
 	if (!spec) {

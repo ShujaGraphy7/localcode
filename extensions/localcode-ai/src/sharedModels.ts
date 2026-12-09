@@ -10,7 +10,7 @@ import { BEACON_PORT, DEFAULT_SHARE_PORT, ensureMachineId, isPrivateAddress, nor
 import { timeoutSignal } from './models/streaming';
 import { IJoinResult, IJoinTarget, joinFailureResult, joinResultMessage } from './models/onboarding';
 
-/** A Kernivro computer on the local network that shares its models. */
+/** A LocalCode computer on the local network that shares its models. */
 export interface SharedHost {
 	readonly id: string;
 	readonly name: string;
@@ -440,7 +440,7 @@ export class SharedModelService implements vscode.Disposable {
 			if (result.kind === 'wrongCode' && !this.wrongCodeNotified.has(host.id)) {
 				this.wrongCodeNotified.add(host.id);
 				this.log.warn(`Shared: ${host.name} no longer accepts the saved join code`);
-				vscode.window.showWarningMessage(`${host.name} no longer accepts your join code. Run Kernivro: Join Shared Computer to enter the new one.`);
+				vscode.window.showWarningMessage(`${host.name} no longer accepts your join code. Run LocalCode: Join Shared Computer to enter the new one.`);
 			} else if (result.kind === 'unreachable') {
 				this.log.debug(`Shared: ${host.name} (${host.address}:${host.port}) not reachable: ${result.message}`);
 			}

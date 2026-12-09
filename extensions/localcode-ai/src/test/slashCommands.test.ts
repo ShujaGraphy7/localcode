@@ -9,7 +9,7 @@ import { AnswerSample, SlashCommandContext, capDiff, detectTestFramework, format
 const ctx = (overrides: Partial<SlashCommandContext> = {}): SlashCommandContext => ({ userText: '', canEdit: false, learn: false, hasSelection: false, ...overrides });
 const local = (model: string, durationMs: number, tokens?: [number, number]): AnswerSample => ({ model, location: { kind: 'local' }, durationMs, promptTokens: tokens?.[0], completionTokens: tokens?.[1] });
 
-suite('Kernivro - slash commands', () => {
+suite('LocalCode - slash commands', () => {
 
 	test('commands are recognized; explain, review and commit only answer', () => {
 		assert.deepStrictEqual(
@@ -110,7 +110,7 @@ suite('Kernivro - slash commands', () => {
 	});
 });
 
-suite('Kernivro - chat follow-ups', () => {
+suite('LocalCode - chat follow-ups', () => {
 
 	const labels = (...args: Parameters<typeof selectFollowups>) => selectFollowups(...args).map(f => f.label);
 
@@ -143,7 +143,7 @@ suite('Kernivro - chat follow-ups', () => {
 	});
 });
 
-suite('Kernivro - answer info line', () => {
+suite('LocalCode - answer info line', () => {
 
 	test('one local model: name, place, time and tokens', () => {
 		assert.deepStrictEqual(formatAnswerInfo([local('qwen2.5-coder:14b', 12_300, [1000, 200])]), 'qwen2.5-coder:14b · this computer · 12 s · 1.2k tokens');

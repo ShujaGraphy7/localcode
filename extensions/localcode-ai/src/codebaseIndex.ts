@@ -70,7 +70,7 @@ export class CodebaseIndexer implements vscode.Disposable {
 
 	constructor(private readonly context: vscode.ExtensionContext, private readonly power: PowerMonitor, private readonly log: vscode.LogOutputChannel) {
 		current = this;
-		this.status.name = 'Kernivro Codebase Index';
+		this.status.name = 'LocalCode Codebase Index';
 		this.status.command = 'localcode.codebase.menu';
 		const watcher = vscode.workspace.createFileSystemWatcher('**/*');
 		this.disposables.push(
@@ -293,7 +293,7 @@ export class CodebaseIndexer implements vscode.Disposable {
 	pause(paused: boolean): void {
 		this.paused = paused;
 		if (paused) {
-			this.setState('paused', 'Paused. Resume from the status bar or Kernivro Settings.');
+			this.setState('paused', 'Paused. Resume from the status bar or LocalCode Settings.');
 		} else {
 			this.kick();
 		}

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Kernivro's own settings editor (not upstream VS Code). Imported from workbench.common.main.ts
+// LocalCode's own settings editor (not upstream VS Code). Imported from workbench.common.main.ts
 // by scripts/localcode/apply-localcode.py.
 import './media/localCodeSettings.css';
 
@@ -24,7 +24,7 @@ import { LocalCodeSettingsEditor } from './localCodeSettingsEditor.js';
 import { LocalCodeSettingsInput } from './localCodeSettingsInput.js';
 
 Registry.as<IEditorPaneRegistry>(EditorExtensions.EditorPane).registerEditorPane(
-	EditorPaneDescriptor.create(LocalCodeSettingsEditor, LocalCodeSettingsEditor.ID, localize('localCodeSettingsEditor', "Kernivro Settings")),
+	EditorPaneDescriptor.create(LocalCodeSettingsEditor, LocalCodeSettingsEditor.ID, localize('localCodeSettingsEditor', "LocalCode Settings")),
 	[new SyncDescriptor(LocalCodeSettingsInput)]
 );
 
@@ -48,8 +48,8 @@ registerAction2(class OpenLocalCodeSettingsAction extends Action2 {
 	constructor() {
 		super({
 			id: LocalCodeSettingsCommands.Open,
-			title: localize2('openLocalCodeSettings', "Open Kernivro Settings"),
-			category: localize2('localCodeCategory', "Kernivro"),
+			title: localize2('openLocalCodeSettings', "Open LocalCode Settings"),
+			category: localize2('localCodeCategory', "LocalCode"),
 			icon: Codicon.settingsGear,
 			f1: true,
 			keybinding: {

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Kernivro's Project Check (not upstream VS Code): offers a scan before a new folder is trusted.
+// LocalCode's Project Check (not upstream VS Code): offers a scan before a new folder is trusted.
 // Imported from workbench.common.main.ts by scripts/localcode/apply-localcode.py.
 import '../../localCodeOnboarding/browser/media/localCodeOnboarding.css';
 import '../../localCodeSettings/browser/media/localCodeSettings.css';
@@ -44,7 +44,7 @@ registerSingleton(ILocalCodeProjectCheckService, LocalCodeProjectCheckService, I
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
 	id: 'localcode.projectCheck',
 	order: 30,
-	title: localize('lcpc.config.title', "Kernivro Project Check"),
+	title: localize('lcpc.config.title', "LocalCode Project Check"),
 	type: 'object',
 	properties: {
 		[LocalCodeProjectCheckSettings.Enabled]: {
@@ -116,7 +116,7 @@ registerAction2(class CheckThisProjectAction extends Action2 {
 		super({
 			id: LocalCodeProjectCheckActionIds.Check,
 			title: localize2('lcpc.command.check', "Check This Project"),
-			category: localize2('localCodeCategory', "Kernivro"),
+			category: localize2('localCodeCategory', "LocalCode"),
 			f1: true,
 		});
 	}
@@ -131,7 +131,7 @@ registerAction2(class ShowProjectReportAction extends Action2 {
 		super({
 			id: LocalCodeProjectCheckActionIds.ShowReport,
 			title: localize2('lcpc.command.showReport', "Show Project Report"),
-			category: localize2('localCodeCategory', "Kernivro"),
+			category: localize2('localCodeCategory', "LocalCode"),
 			f1: true,
 		});
 	}
@@ -192,7 +192,7 @@ class LocalCodeProjectCheckGate extends Disposable implements IWorkbenchContribu
 			result = shouldOfferProjectCheck(this.input(undefined));
 		}
 		if (result !== 'offer' || this._store.isDisposed) {
-			this.logService.trace(`[Kernivro project check] not offered: ${result}`);
+			this.logService.trace(`[LocalCode project check] not offered: ${result}`);
 			return;
 		}
 		const limit = this.minCodeFiles();
@@ -205,7 +205,7 @@ class LocalCodeProjectCheckGate extends Disposable implements IWorkbenchContribu
 		if (result === 'offer') {
 			this.projectCheckService.showModal('firstOpen', codeFiles, codeFiles >= limit);
 		} else {
-			this.logService.trace(`[Kernivro project check] not offered: ${result}`);
+			this.logService.trace(`[LocalCode project check] not offered: ${result}`);
 		}
 	}
 }

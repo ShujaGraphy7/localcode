@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const NPM_URL = 'https://raw.githubusercontent.com/wooorm/npm-high-impact/main/lib/top.js';
 const PYPI_URL = 'https://hugovk.dev/top-pypi-packages/top-pypi-packages-30-days.min.json';
 const CRATES_URL = page => `https://crates.io/api/v1/crates?sort=downloads&per_page=100&page=${page}`;
-const USER_AGENT = 'Kernivro-popular-packages-script';
+const USER_AGENT = 'LocalCode-popular-packages-script';
 
 const LIMITS = { npm: 5000, PyPI: 5000, crates: 1500 };
 

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Kernivro's window shell (not upstream VS Code). Imported from workbench.common.main.ts by
+// LocalCode's window shell (not upstream VS Code). Imported from workbench.common.main.ts by
 // scripts/localcode/apply-localcode.py.
 import './media/localCodeTokens.css';
 import './media/localCodeShell.css';
@@ -18,21 +18,21 @@ import { LocalCodeShellController } from './localCodeShellController.js';
 Registry.as<IConfigurationRegistry>(ConfigurationExtensions.Configuration).registerConfiguration({
 	id: 'localcode.ui',
 	order: 29,
-	title: localize('lcs.config.title', "Kernivro Appearance"),
+	title: localize('lcs.config.title', "LocalCode Appearance"),
 	type: 'object',
 	properties: {
 		[LocalCodeShellSettings.Animations]: {
 			type: 'string',
 			enum: ['auto', 'full', 'reduced', 'off'],
 			enumDescriptions: [
-				localize('lcs.animations.auto', "Full animations, reduced while reduced motion is on or while Kernivro saves battery, memory or heat."),
+				localize('lcs.animations.auto', "Full animations, reduced while reduced motion is on or while LocalCode saves battery, memory or heat."),
 				localize('lcs.animations.full', "Full animations, unless reduced motion is on."),
 				localize('lcs.animations.reduced', "Only short fades; nothing moves or loops."),
 				localize('lcs.animations.off', "No animations."),
 			],
 			default: 'auto',
 			scope: ConfigurationScope.APPLICATION,
-			description: localize('lcs.animations', "Controls how much Kernivro animates. Animations are short and only move or fade elements, so they stay light on older computers."),
+			description: localize('lcs.animations', "Controls how much LocalCode animates. Animations are short and only move or fade elements, so they stay light on older computers."),
 		},
 		[LocalCodeShellSettings.AutoCollapse]: {
 			type: 'boolean',

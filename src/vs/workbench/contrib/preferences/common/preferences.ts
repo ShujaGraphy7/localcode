@@ -239,7 +239,7 @@ knownTermMappings.set('powershell', 'PowerShell');
 knownTermMappings.set('javascript', 'JavaScript');
 knownTermMappings.set('typescript', 'TypeScript');
 knownTermMappings.set('github', 'GitHub');
-knownTermMappings.set('localcode', 'Kernivro'); // Kernivro: settings keys keep the localcode prefix
+knownTermMappings.set('localcode', 'LocalCode'); // LocalCode: settings keys keep the localcode prefix
 knownTermMappings.set('ocaml', 'OCaml');
 knownTermMappings.set('jet brains', 'JetBrains');
 knownTermMappings.set('jetbrains', 'JetBrains');

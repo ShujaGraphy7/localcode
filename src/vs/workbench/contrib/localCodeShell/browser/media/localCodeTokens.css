@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /*
- * Kernivro's shared motion and shape values, used by the shell and by Kernivro's own screens
+ * LocalCode's shared motion and shape values, used by the shell and by LocalCode's own screens
  * (onboarding, settings, Project Check). Motion follows `lc-motion-*` on the workbench, set by
  * LocalCodeShellController: full animates opacity and a short rise; reduced only fades; off is
  * instant. Only `opacity` and `transform` are ever animated, so nothing triggers layout.

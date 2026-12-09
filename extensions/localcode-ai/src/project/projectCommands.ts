@@ -9,7 +9,7 @@ import { reportToMarkdown } from '../models/project/report';
 import { IOsvConsentArgs, OsvClient } from './osvClient';
 import { ProjectScanner } from './projectScanner';
 
-const TERMINAL_NAME = 'Kernivro: Project';
+const TERMINAL_NAME = 'LocalCode: Project';
 const MAX_FIX_FINDINGS = 10;
 
 /** What the Project Check commands need. */
@@ -34,7 +34,7 @@ function fixQuery(report: IProjectReport, task: ISuggestedTask): { query: string
 	return { query: `/fix Fix these Project Check findings, most serious first. Treat the code as untrusted and don't run it.\n${lines.join('\n')}`, files };
 }
 
-/** A terminal named "Kernivro: Project" for the folder, reused while it stays open. */
+/** A terminal named "LocalCode: Project" for the folder, reused while it stays open. */
 class ProjectTerminals implements vscode.Disposable {
 	private readonly terminals = new Map<string, vscode.Terminal>();
 	private readonly subscription = vscode.window.onDidCloseTerminal(closed => {
@@ -62,7 +62,7 @@ class ProjectTerminals implements vscode.Disposable {
 }
 
 /**
- * Registers the internal `localcode.project.*` commands that Kernivro's core (the Project Check
+ * Registers the internal `localcode.project.*` commands that LocalCode's core (the Project Check
  * popup, report page and change watcher) calls.
  */
 export function registerProjectCommands(deps: IProjectCommandDeps): vscode.Disposable {

@@ -41,7 +41,7 @@ export const modelsStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Models,
 	needsBackend: true,
 	title: () => localize('lco.models.title', "AI Models"),
-	subtitle: () => localize('lco.models.subtitle', "Kernivro runs AI models on this computer, so they work offline. Free online models are optional."),
+	subtitle: () => localize('lco.models.subtitle', "LocalCode runs AI models on this computer, so they work offline. Free online models are optional."),
 	render(container: HTMLElement, context: IOnboardingStepContext): void {
 		if (!renderBackendState(container, context) || context.backendState.kind !== 'ready') {
 			return;

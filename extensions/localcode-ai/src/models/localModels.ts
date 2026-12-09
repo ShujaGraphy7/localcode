@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * Core types for Kernivro's local-model layer. Everything in `common/` is free of
+ * Core types for LocalCode's local-model layer. Everything in `common/` is free of
  * VS Code service dependencies so it can run in the renderer, a utility process or
  * electron-main, and can be unit tested with a fake `fetch`.
  */
@@ -23,7 +23,7 @@ export interface LocalEndpoint {
 	readonly chatPath?: string;
 	/** Set for free online providers; absent for servers on this machine or network. */
 	readonly online?: OnlineEndpointInfo;
-	/** Set for models another Kernivro computer on the local network shares (Classroom sharing). */
+	/** Set for models another LocalCode computer on the local network shares (Classroom sharing). */
 	readonly shared?: SharedEndpointInfo;
 }
 

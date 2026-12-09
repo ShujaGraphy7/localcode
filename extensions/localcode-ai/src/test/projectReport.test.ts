@@ -13,7 +13,7 @@ function finding(id: string, overrides: Partial<IProjectFinding> = {}): IProject
 	return { id, ruleId: `rule.${id}`, category: 'malicious', severity: 'medium', confidence: 'medium', source: 'harm', title: `Title ${id}`, what: 'What.', how: 'How.', path: 'src/a.ts', line: 1, ...overrides };
 }
 
-suite('Kernivro - Project Check score and report', () => {
+suite('LocalCode - Project Check score and report', () => {
 
 	test('score: penalties with a per-category cap; AI and ignored findings do not count', () => {
 		const verdict = (list: IProjectFinding[]) => { const s = scoreFindings(list); return `${s.verdict} ${s.score}`; };

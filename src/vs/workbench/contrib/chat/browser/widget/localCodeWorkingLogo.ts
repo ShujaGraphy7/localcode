@@ -14,7 +14,7 @@ const SPARK = 'M19 2 Q19.6 4.9 22.5 5.5 Q19.6 6.1 19 9 Q18.4 6.1 15.5 5.5 Q18.4 
 let gradientIdPool = 0;
 
 /**
- * Kernivro's mark for the chat working indicator, in place of the VS Code logo. While a response
+ * LocalCode's mark for the chat working indicator, in place of the VS Code logo. While a response
  * is being generated the chevron draws itself in the brand gradient, a spark pops and twinkles, a
  * glint runs along the stroke, then it unwinds and rests. The motion is CSS only; the mark is
  * static when the response is idle or reduced motion is on.

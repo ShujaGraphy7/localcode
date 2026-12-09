@@ -35,7 +35,7 @@ const summary = (state: IOnboardingState) => ({
 	total: state.models.length,
 });
 
-suite('Kernivro - onboarding', () => {
+suite('LocalCode - onboarding', () => {
 
 	test('settings patches keep only known keys with valid values', () => {
 		assert.deepStrictEqual([
@@ -142,8 +142,8 @@ suite('Kernivro - onboarding', () => {
 		}, {
 			targets: [{ hostId: 'abc', address: '192.168.1.20', port: 47610 }, { address: '10.0.0.5' }, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
 			wrongCode: { kind: 'wrongCode' },
-			unreachable: { kind: 'unreachable', message: 'Can\'t reach 192.168.1.20:47610. Check that Teacher is sharing its models, that both computers are on the same network, and that its firewall allows Kernivro.' },
-			error: { kind: 'error', message: 'Teacher answered with an error (500). Make sure it runs Kernivro and is sharing its models.' },
+			unreachable: { kind: 'unreachable', message: 'Can\'t reach 192.168.1.20:47610. Check that Teacher is sharing its models, that both computers are on the same network, and that its firewall allows LocalCode.' },
+			error: { kind: 'error', message: 'Teacher answered with an error (500). Make sure it runs LocalCode and is sharing its models.' },
 		});
 	});
 

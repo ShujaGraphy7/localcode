@@ -7,7 +7,7 @@ import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
 import { AnimationsSetting, CollapsiblePart, EMPTY_COLLAPSE_STATE, ICollapseState, noteVisibilityChange, planCollapse, resolveMotion, widthClass } from '../../common/localCodeShell.js';
 
-suite('Kernivro Shell', () => {
+suite('LocalCode Shell', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 

@@ -225,23 +225,23 @@ const LocalCodeAIStep: BuiltinGettingStartedStep = {
 
 const LocalCodeSetupStep: BuiltinGettingStartedStep = {
 	id: 'localcodeSetup',
-	title: localize('gettingStarted.localcodeSetup.title', "Personalize Kernivro"),
+	title: localize('gettingStarted.localcodeSetup.title', "Personalize LocalCode"),
 	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Open the setup guide to choose the language for AI explanations, a theme, online or local-only models, a free local model to install, the battery mode, Learn mode and classroom sharing.\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Open the Setup Guide"), 'command:localcode.setup')),
 	completionEvents: ['onCommand:localcode.setup'],
 	media: {
-		type: 'svg', altText: 'Kernivro settings', path: 'settings.svg'
+		type: 'svg', altText: 'LocalCode settings', path: 'settings.svg'
 	},
 };
 
 export const walkthroughs: GettingStartedWalkthroughContent = [
 	{
 		id: 'Setup',
-		title: localize('gettingStarted.setup.title', "Get started with Kernivro"),
+		title: localize('gettingStarted.setup.title', "Get started with LocalCode"),
 		description: localize('gettingStarted.setup.description', "Customize your editor, learn the basics, and start coding"),
 		isFeatured: true,
 		icon: setupIcon,
 		when: '!isWeb',
-		walkthroughPageTitle: localize('gettingStarted.setup.walkthroughPageTitle', 'Set Up Kernivro'),
+		walkthroughPageTitle: localize('gettingStarted.setup.walkthroughPageTitle', 'Set Up LocalCode'),
 		next: 'Beginner',
 		content: {
 			type: 'steps',

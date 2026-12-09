@@ -92,7 +92,7 @@ class FakeBackend implements ILocalCodeOnboardingBackend {
 	async didClose(args: IDidCloseOnboardingArgs): Promise<void> { this.calls.push({ didClose: args }); }
 }
 
-suite('Kernivro onboarding', () => {
+suite('LocalCode onboarding', () => {
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 
 	function setup(state: IOnboardingState | 'unavailable' = createState()) {
@@ -302,7 +302,7 @@ suite('Kernivro onboarding', () => {
 		}, {
 			checked: ['true', 'false', 'false'],
 			tabStops: [0, -1, -1],
-			error: 'Couldn\'t save this choice. Kernivro AI isn\'t available right now.',
+			error: 'Couldn\'t save this choice. LocalCode AI isn\'t available right now.',
 			calls: [{ applySettings: { explanationLanguage: 'English' } }],
 		});
 	});

@@ -45,7 +45,7 @@ const STEPS: readonly ILocalCodeOnboardingStep[] = [welcomeStep, themeStep, mode
 export const LOCAL_CODE_ONBOARDING_FINISH_COMMAND = 'workbench.action.chat.open';
 
 /**
- * The Kernivro onboarding: a centered modal with progress dots and eight steps. Modelled on
+ * The LocalCode onboarding: a centered modal with progress dots and eight steps. Modelled on
  * upstream's `OnboardingVariationA` (welcomeOnboarding), without sign-in or telemetry.
  * One instance is shown once; open a new instance to show the onboarding again.
  */
@@ -142,7 +142,7 @@ export class LocalCodeOnboardingModal extends Disposable {
 		this.overlay = append(container, $('.lco-overlay'));
 		this.overlay.setAttribute('role', 'dialog');
 		this.overlay.setAttribute('aria-modal', 'true');
-		this.overlay.setAttribute('aria-label', localize('lco.aria', "Set Up Kernivro"));
+		this.overlay.setAttribute('aria-label', localize('lco.aria', "Set Up LocalCode"));
 
 		const card = append(this.overlay, $('.lco-card'));
 
@@ -152,13 +152,13 @@ export class LocalCodeOnboardingModal extends Disposable {
 		this.closeButton.title = localize('lco.close', "Close");
 		this.closeButton.appendChild(renderIcon(Codicon.close));
 
-		// Header: Kernivro mark and progress
+		// Header: LocalCode mark and progress
 		const header = append(card, $('.lco-header'));
 		const brand = append(header, $('.lco-brand'));
 		const mark = append(brand, $('span.lco-brand-mark'));
 		mark.setAttribute('aria-hidden', 'true');
 		mark.appendChild(renderIcon(Codicon.sparkle));
-		append(brand, $('span.lco-brand-name')).textContent = 'Kernivro';
+		append(brand, $('span.lco-brand-name')).textContent = 'LocalCode';
 		this.progressContainer = append(header, $('.lco-progress'));
 		this.stepLabelEl = $('span.lco-step-label');
 
@@ -341,7 +341,7 @@ export class LocalCodeOnboardingModal extends Disposable {
 			revertSetting(this.chosenSettings, this.settings, key, previousChosen, previousSettings);
 		}
 		this.session.settingsError = applied === undefined || this.backendState.kind === 'unavailable'
-			? localize('lco.settings.unavailable', "Couldn't save this choice. Kernivro AI isn't available right now.")
+			? localize('lco.settings.unavailable', "Couldn't save this choice. LocalCode AI isn't available right now.")
 			: localize('lco.settings.failed', "Couldn't save this choice. Try again, or change it later in Settings.");
 		if (this.isShowing) {
 			this.accessibilityService.alert(this.session.settingsError);

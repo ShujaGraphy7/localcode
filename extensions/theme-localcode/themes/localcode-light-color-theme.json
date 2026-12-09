@@ -1,6 +1,6 @@
 {
 	"$schema": "vscode://schemas/color-theme",
-	"name": "Kernivro Light",
+	"name": "LocalCode Light",
 	"type": "light",
 	"semanticHighlighting": true,
 	"colors": {

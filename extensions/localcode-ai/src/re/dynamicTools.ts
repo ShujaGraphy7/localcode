@@ -50,7 +50,7 @@ async function confirmRun(title: string, detail: string): Promise<boolean> {
 	const run = 'Run Once';
 	return await vscode.window.showWarningMessage(title, {
 		modal: true,
-		detail: `${detail}\n\nThe program runs on this computer with your permissions. Kernivro does not sandbox it: run programs you don't trust only inside a virtual machine.`,
+		detail: `${detail}\n\nThe program runs on this computer with your permissions. LocalCode does not sandbox it: run programs you don't trust only inside a virtual machine.`,
 	}, run) === run;
 }
 
@@ -66,7 +66,7 @@ class RunWithFridaTool implements vscode.LanguageModelTool<FridaInput> {
 
 	async invoke(options: vscode.LanguageModelToolInvocationOptions<FridaInput>, token: vscode.CancellationToken): Promise<vscode.LanguageModelToolResult> {
 		if (!dynamicAnalysisEnabled()) {
-			return text('Dynamic analysis is turned off. The user can turn it on in Kernivro Settings → Reverse Engineering.');
+			return text('Dynamic analysis is turned off. The user can turn it on in LocalCode Settings → Reverse Engineering.');
 		}
 		const program = programPath(options.input.program);
 		const args = cleanArgs(options.input.args);
@@ -109,7 +109,7 @@ class DebugTool implements vscode.LanguageModelTool<DebugInput> {
 
 	async invoke(options: vscode.LanguageModelToolInvocationOptions<DebugInput>): Promise<vscode.LanguageModelToolResult> {
 		if (!dynamicAnalysisEnabled()) {
-			return text('Dynamic analysis is turned off. The user can turn it on in Kernivro Settings → Reverse Engineering.');
+			return text('Dynamic analysis is turned off. The user can turn it on in LocalCode Settings → Reverse Engineering.');
 		}
 		const program = programPath(options.input.program);
 		const args = cleanArgs(options.input.args);
@@ -126,7 +126,7 @@ class DebugTool implements vscode.LanguageModelTool<DebugInput> {
 			return text('The user did not allow running the program.');
 		}
 		const folder = vscode.workspace.workspaceFolders?.[0];
-		const started = await vscode.debug.startDebugging(folder, { type: 'lldb', request: 'launch', name: `Kernivro: debug ${path.basename(program.file)}`, program: program.file, args, cwd: path.dirname(program.file), stopOnEntry: options.input.stopOnEntry !== false });
+		const started = await vscode.debug.startDebugging(folder, { type: 'lldb', request: 'launch', name: `LocalCode: debug ${path.basename(program.file)}`, program: program.file, args, cwd: path.dirname(program.file), stopOnEntry: options.input.stopOnEntry !== false });
 		return text(started ? `The debugger started ${program.name}${options.input.stopOnEntry !== false ? ', paused at its entry point' : ''}. The user can now step through it, set breakpoints and inspect registers in the Run and Debug view.` : `The debugger could not start ${program.name}.`);
 	}
 }

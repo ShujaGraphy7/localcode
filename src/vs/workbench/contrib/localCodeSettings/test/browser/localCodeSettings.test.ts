@@ -10,7 +10,7 @@ import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/tes
 import { extensionIdsToImport, keybindingsToImport, settingsToImport, vscodeExtensionsFile, vscodeUserFolder } from '../../common/localCodeSettingsImport.js';
 import { searchSettings, settingsPages } from '../../browser/localCodeSettingsPages.js';
 
-suite('Kernivro Settings', () => {
+suite('LocalCode Settings', () => {
 
 	ensureNoDisposablesAreLeakedInTestSuite();
 
@@ -29,7 +29,7 @@ suite('Kernivro Settings', () => {
 		]);
 	});
 
-	test('imports only what Kernivro does not have', () => {
+	test('imports only what LocalCode does not have', () => {
 		assert.deepStrictEqual({
 			settings: settingsToImport({ 'editor.fontSize': 16 }, { 'editor.fontSize': 12, 'editor.tabSize': 2, 'github.copilot.enable': true }),
 			noSettings: settingsToImport(undefined, ['not', 'an', 'object']),

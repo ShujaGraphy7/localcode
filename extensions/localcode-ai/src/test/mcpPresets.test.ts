@@ -8,7 +8,7 @@ import { MCP_PRESETS, installQuery, missingRequirements, presetServer } from '..
 
 const preset = (id: string) => MCP_PRESETS.find(p => p.id === id)!;
 
-suite('Kernivro - reverse-engineering MCP presets', () => {
+suite('LocalCode - reverse-engineering MCP presets', () => {
 
 	test('requirements and server definitions from what is installed', () => {
 		assert.deepStrictEqual({

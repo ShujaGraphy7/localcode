@@ -1,6 +1,6 @@
 # Settings and commands
 
-The easiest way to change Kernivro's options is **Kernivro Settings**: click the gear at the top right of the window and choose **Kernivro Settings** (the first item), or press `Cmd/Ctrl+Shift+J`. It has a page for each area (General, Usage, Models, Auto, Online Models, Agents, Tab, Learn Mode, Privacy & Network, Power, Classroom) and a search box. See [Kernivro Settings](features.md#localcode-settings).
+The easiest way to change LocalCode's options is **LocalCode Settings**: click the gear at the top right of the window and choose **LocalCode Settings** (the first item), or press `Cmd/Ctrl+Shift+J`. It has a page for each area (General, Usage, Models, Auto, Online Models, Agents, Tab, Learn Mode, Privacy & Network, Power, Classroom) and a search box. See [LocalCode Settings](features.md#localcode-settings).
 
 You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localcode`.
 
@@ -8,10 +8,10 @@ You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localco
 
 | Setting | Default | Description |
 |---|---|---|
-| `localcode.ui.animations` | `auto` | How much Kernivro animates: `auto` (full, reduced to fades with reduced motion or in battery mode), `full`, `reduced` or `off`. See [Appearance](appearance.md) |
+| `localcode.ui.animations` | `auto` | How much LocalCode animates: `auto` (full, reduced to fades with reduced motion or in battery mode), `full`, `reduced` or `off`. See [Appearance](appearance.md) |
 | `localcode.ui.autoCollapse` | `true` | Hide the chat in narrow windows and the side bar in very narrow ones, and bring them back when the window is wider |
-| `workbench.modernUIFrostedGlass` | `false` | Blurred backgrounds for menus and pop-ups (VS Code setting; off by default in Kernivro because blur uses more graphics power) |
-| `update.mode` | `default` | Checking for new Kernivro versions: `default` (automatically), `start` (only at startup), `manual` (only when you check) or `none`. On Windows updates install on restart; on macOS Kernivro offers the download |
+| `workbench.modernUIFrostedGlass` | `false` | Blurred backgrounds for menus and pop-ups (VS Code setting; off by default in LocalCode because blur uses more graphics power) |
+| `update.mode` | `default` | Checking for new LocalCode versions: `default` (automatically), `start` (only at startup), `manual` (only when you check) or `none`. On Windows updates install on restart; on macOS LocalCode offers the download |
 | `localcode.autoDetect` | `true` | Find local model servers on their default ports (Ollama, LM Studio, llama.cpp, vLLM, Jan, KoboldCpp, GPT4All) |
 | `localcode.endpoints` | `[]` | Extra servers: `{ "kind": "ollama" \| "openai-compatible", "baseUrl", "label?", "apiKey?" }` |
 | `localcode.refreshIntervalSeconds` | `30` | How often to look for new servers and models |
@@ -90,44 +90,44 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 
 | Command | What it does |
 |---|---|
-| **Kernivro: Open Kernivro Settings** | Every Kernivro option on one page (also the first item of the gear menu at the top right, `Cmd/Ctrl+Shift+J`) |
-| **Kernivro: Set Up Kernivro** | Open the setup guide: language, theme, models, battery, low bandwidth, Learn mode, sharing |
-| **Kernivro: Install Local Model** | Recommend and install free local models for this computer |
-| **Kernivro: Delete Local Model** | Delete a model installed with Ollama to free disk space (asks first) |
-| **Kernivro: Install Model from Hugging Face** | Search Hugging Face for GGUF models (including uncensored/abliterated ones) or paste a link, and install one through Ollama |
-| **Kernivro: Manage Free AI Providers** | Turn online models or single providers on or off, get and paste free keys |
-| **Kernivro: Enable Free Online Models** / **Turn Off Free Online Models** | Switch online models on or off |
-| **Kernivro: Refresh Online Models** | Fetch the latest free model lists now |
-| **Kernivro: Show Detected Local Models** | All models, plus shortcuts (also: click the status bar entry) |
-| **Kernivro: Select Autocomplete Model** | Choose the Tab model |
-| **Kernivro: Toggle Tab Autocomplete** | Turn Tab on or off |
-| **Kernivro: Refresh Local Models** | Look for servers and models now |
-| **Kernivro: AI Accounts** | Claude Code, Codex and your own API keys in one menu |
-| **Kernivro: Connect Claude Code** / **Connect Codex** | Install and open Anthropic's / OpenAI's official extension |
-| **Kernivro: Choose Auto Models** | Pick the local and online models Auto may choose from |
-| **Kernivro: Switch Auto Mode** | Switch the chat between Auto, Auto (Local) and Auto (Online) |
-| **Kernivro: Toggle Learn Mode** | Turn Learn mode (AI tutor) on or off |
-| **Kernivro: Show Learning Progress** | Concepts practiced in Learn mode |
-| **Kernivro: Show Savings** | Requests, where they ran, and the estimated money saved |
-| **Kernivro: Share This Computer's Models** / **Stop Sharing** | Share local models with computers on the local network, with a join code |
-| **Kernivro: Join Shared Computer** / **Leave Shared Computer** | Use or stop using another computer's shared models |
-| **Kernivro: Inspect Binary** | Headers, imports, strings and more of an executable, library, app or wasm file (also in the Explorer's right-click menu) |
-| **Kernivro: Analyze Binary in Chat** | Open the chat with `/re` and the file attached |
-| **Kernivro: Show Binary as Hex** | A hex view of a file, in pages |
-| **Kernivro: Reverse Engineering Tools** | Install, update or remove the RE engines |
-| **Kernivro: Cancel Tool Download** | Stop an engine download |
-| **Kernivro: Add Reverse Engineering Tools (MCP)** | Connect radare2, Ghidra or IDA Pro to the agent |
-| **Kernivro: Set Up Codebase Search** | Install an embedding model and index the folder |
-| **Kernivro: Codebase Index** / **Rebuild Codebase Index** | Pause, resume or rebuild the index |
-| **Kernivro: Check This Project** | Scan the open folder for code that runs without asking, harmful code, risky dependencies, bundled programs and bugs |
-| **Kernivro: Show Project Report** | Open the last Project Check report |
-| **Kernivro: Scan for Security Problems** / **Clear Security Scan Results** | Scan the folder for security bugs and secrets; clear the findings |
+| **LocalCode: Open LocalCode Settings** | Every LocalCode option on one page (also the first item of the gear menu at the top right, `Cmd/Ctrl+Shift+J`) |
+| **LocalCode: Set Up LocalCode** | Open the setup guide: language, theme, models, battery, low bandwidth, Learn mode, sharing |
+| **LocalCode: Install Local Model** | Recommend and install free local models for this computer |
+| **LocalCode: Delete Local Model** | Delete a model installed with Ollama to free disk space (asks first) |
+| **LocalCode: Install Model from Hugging Face** | Search Hugging Face for GGUF models (including uncensored/abliterated ones) or paste a link, and install one through Ollama |
+| **LocalCode: Manage Free AI Providers** | Turn online models or single providers on or off, get and paste free keys |
+| **LocalCode: Enable Free Online Models** / **Turn Off Free Online Models** | Switch online models on or off |
+| **LocalCode: Refresh Online Models** | Fetch the latest free model lists now |
+| **LocalCode: Show Detected Local Models** | All models, plus shortcuts (also: click the status bar entry) |
+| **LocalCode: Select Autocomplete Model** | Choose the Tab model |
+| **LocalCode: Toggle Tab Autocomplete** | Turn Tab on or off |
+| **LocalCode: Refresh Local Models** | Look for servers and models now |
+| **LocalCode: AI Accounts** | Claude Code, Codex and your own API keys in one menu |
+| **LocalCode: Connect Claude Code** / **Connect Codex** | Install and open Anthropic's / OpenAI's official extension |
+| **LocalCode: Choose Auto Models** | Pick the local and online models Auto may choose from |
+| **LocalCode: Switch Auto Mode** | Switch the chat between Auto, Auto (Local) and Auto (Online) |
+| **LocalCode: Toggle Learn Mode** | Turn Learn mode (AI tutor) on or off |
+| **LocalCode: Show Learning Progress** | Concepts practiced in Learn mode |
+| **LocalCode: Show Savings** | Requests, where they ran, and the estimated money saved |
+| **LocalCode: Share This Computer's Models** / **Stop Sharing** | Share local models with computers on the local network, with a join code |
+| **LocalCode: Join Shared Computer** / **Leave Shared Computer** | Use or stop using another computer's shared models |
+| **LocalCode: Inspect Binary** | Headers, imports, strings and more of an executable, library, app or wasm file (also in the Explorer's right-click menu) |
+| **LocalCode: Analyze Binary in Chat** | Open the chat with `/re` and the file attached |
+| **LocalCode: Show Binary as Hex** | A hex view of a file, in pages |
+| **LocalCode: Reverse Engineering Tools** | Install, update or remove the RE engines |
+| **LocalCode: Cancel Tool Download** | Stop an engine download |
+| **LocalCode: Add Reverse Engineering Tools (MCP)** | Connect radare2, Ghidra or IDA Pro to the agent |
+| **LocalCode: Set Up Codebase Search** | Install an embedding model and index the folder |
+| **LocalCode: Codebase Index** / **Rebuild Codebase Index** | Pause, resume or rebuild the index |
+| **LocalCode: Check This Project** | Scan the open folder for code that runs without asking, harmful code, risky dependencies, bundled programs and bugs |
+| **LocalCode: Show Project Report** | Open the last Project Check report |
+| **LocalCode: Scan for Security Problems** / **Clear Security Scan Results** | Scan the folder for security bugs and secrets; clear the findings |
 
 ## Keyboard shortcuts
 
 | Shortcut (macOS / Windows, Linux) | Action |
 |---|---|
-| `Cmd+Shift+J` / `Ctrl+Shift+J` | Open Kernivro Settings |
+| `Cmd+Shift+J` / `Ctrl+Shift+J` | Open LocalCode Settings |
 | `Cmd+L` / `Ctrl+L` | Open chat |
 | `Cmd+I` / `Ctrl+I` (outside the editor) | Open chat in Agent mode |
 | `Cmd+K` / `Ctrl+K` (in the editor) | Inline edit |

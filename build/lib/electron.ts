@@ -157,7 +157,7 @@ const electronAssetResolver = electronFeed
 export const config = {
 	version: electronVersion,
 	productAppName: product.nameLong,
-	productDisplayName: product.nameLong, // Kernivro: Dock and Finder name
+	productDisplayName: product.nameLong, // LocalCode: Dock and Finder name
 	companyName: 'Microsoft Corporation',
 	copyright: 'Copyright (C) 2026 Microsoft. All rights reserved',
 	darwinExecutable: product.nameShort,

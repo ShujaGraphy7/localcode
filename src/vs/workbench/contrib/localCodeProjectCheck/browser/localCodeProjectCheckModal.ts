@@ -63,7 +63,7 @@ function findingLocation(finding: IProjectFinding): string | undefined {
 }
 
 /**
- * The Project Check popup, shown before a new folder is trusted. Modelled on the Kernivro
+ * The Project Check popup, shown before a new folder is trusted. Modelled on the LocalCode
  * onboarding modal and styled with its shell. It never trusts on its own: only the Trust buttons
  * call {@link ILocalCodeProjectCheckService.trust}.
  */
@@ -322,7 +322,7 @@ export class LocalCodeProjectCheckModal extends Disposable {
 			? localize('lcpc.task.started', "Started: {0}", task.label)
 			: result.message
 				? localize('lcpc.task.failedMessage', "Couldn't run {0}: {1}", task.label, result.message)
-				: localize('lcpc.task.failed', "Couldn't run {0}. Kernivro AI isn't responding.", task.label);
+				: localize('lcpc.task.failed', "Couldn't run {0}. LocalCode AI isn't responding.", task.label);
 		this.taskMessages.set(task.id, { text, error: !result.ok });
 		if (this.isShowing) {
 			this.accessibilityService.alert(text);
@@ -438,7 +438,7 @@ export class LocalCodeProjectCheckModal extends Disposable {
 	private renderIntro(content: HTMLElement): void {
 		this.setHeading(
 			localize('lcpc.intro.title', "Check This Project?"),
-			localize('lcpc.intro.subtitle', "Kernivro can scan this folder for code that could harm your computer before anything in it runs."),
+			localize('lcpc.intro.subtitle', "LocalCode can scan this folder for code that could harm your computer before anything in it runs."),
 		);
 		const panel = append(content, $('.lco-panel.lcpc-folder'));
 		const icon = append(panel, $('span.lco-panel-icon'));
@@ -797,8 +797,8 @@ export class LocalCodeProjectCheckModal extends Disposable {
 		icon.setAttribute('aria-hidden', 'true');
 		icon.appendChild(renderIcon(Codicon.warning));
 		const text = append(panel, $('.lco-panel-text'));
-		append(text, $('.lco-panel-title')).textContent = localize('lcpc.unavailable.panelTitle', "Kernivro AI Isn't Responding");
-		append(text, $('.lco-hint')).textContent = localize('lcpc.unavailable.description', "The scan needs the Kernivro AI extension. Check that it is enabled, then run Kernivro: Check This Project. Until you trust this folder, it stays in Restricted Mode.");
+		append(text, $('.lco-panel-title')).textContent = localize('lcpc.unavailable.panelTitle', "LocalCode AI Isn't Responding");
+		append(text, $('.lco-hint')).textContent = localize('lcpc.unavailable.description', "The scan needs the LocalCode AI extension. Check that it is enabled, then run LocalCode: Check This Project. Until you trust this folder, it stays in Restricted Mode.");
 
 		this.button(this.footerLeft!, 'retry', localize('lcpc.tryAgain', "Try Again"), 'ghost', () => {
 			this.startScan('command');

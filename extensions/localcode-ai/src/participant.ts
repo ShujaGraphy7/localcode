@@ -139,7 +139,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			const p = vscode.chat.createChatParticipant(id, (req, ctx, stream, token) => this.handle(mode, req, ctx, stream, token));
 			p.iconPath = new vscode.ThemeIcon('sparkle');
 			p.titleProvider = { provideChatTitle: ctx => titleFrom(ctx) };
-			p.helpTextPrefix = 'Kernivro runs entirely on models installed on this machine. Pick a model in the model picker below the input.';
+			p.helpTextPrefix = 'LocalCode runs entirely on models installed on this machine. Pick a model in the model picker below the input.';
 			if (mode === 'ask' || mode === 'edit' || mode === 'agent') {
 				p.followupProvider = { provideFollowups: result => followupsFor(id, result) };
 				p.additionalWelcomeMessage = starterPrompts();
@@ -166,7 +166,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			return {};
 		}
 		if (request.model.vendor !== 'localcode' && request.model.vendor !== 'localcode-online' && request.model.vendor !== 'localcode-shared') {
-			stream.warning(`Kernivro runs local models, models shared by computers on your network, and free online models. Select one in the model picker (currently: ${request.model.name}).`);
+			stream.warning(`LocalCode runs local models, models shared by computers on your network, and free online models. Select one in the model picker (currently: ${request.model.name}).`);
 			return {};
 		}
 
@@ -175,7 +175,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			if (mode === 'editor' && editorData instanceof vscode.ChatRequestEditorData) {
 				if (vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.enabled', false)) {
 					// Inline edit writes the code; in Learn mode the student writes it.
-					stream.markdown('Learn mode is on, so Kernivro doesn\'t write the code for you here. Ask in the chat panel (`Cmd/Ctrl+L`) for hints, or turn Learn mode off with **Kernivro: Toggle Learn Mode**.');
+					stream.markdown('Learn mode is on, so LocalCode doesn\'t write the code for you here. Ask in the chat panel (`Cmd/Ctrl+L`) for hints, or turn Learn mode off with **LocalCode: Toggle Learn Mode**.');
 					return {};
 				}
 				return await this.inlineEdit(request, editorData, stream, token);
@@ -214,7 +214,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 				return { metadata: { mode, command, learn } satisfies ChatResultInfo };
 			}
 			if (slash.untrusted) {
-				stream.markdown('This folder is not trusted, so Kernivro does not run git here (a repository can be set up to run programs). Trust the folder (**Workspaces: Manage Workspace Trust**), or select the code to review.');
+				stream.markdown('This folder is not trusted, so LocalCode does not run git here (a repository can be set up to run programs). Trust the folder (**Workspaces: Manage Workspace Trust**), or select the code to review.');
 				return { metadata: { mode, command, learn } satisfies ChatResultInfo };
 			}
 			if (slash.noChanges) {
@@ -324,7 +324,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 	/** `/commit`: one model call, then the cleaned message in a fenced block (it has a copy button). */
 	private async writeCommitMessage(mode: Mode, request: vscode.ChatRequest, messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken): Promise<vscode.ChatResult> {
 		stream.progress('Writing a commit message…');
-		const response = await request.model.sendRequest(messages, { justification: 'Kernivro chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
+		const response = await request.model.sendRequest(messages, { justification: 'LocalCode chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
 		let reply = '';
 		for await (const chunk of response.text) {
 			reply += chunk;
@@ -358,7 +358,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		};
 
 		for (let step = 0; step < maxSteps; step++) {
-			const sent = request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'Kernivro chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
+			const sent = request.model.sendRequest(messages, { tools: tools.length ? tools : undefined, justification: 'LocalCode chat', modelOptions: { localcodeRequestId: this.requestIdFor(request) } }, token);
 			// The codebase index pauses while the model answers (both models in memory at once is slow).
 			const response = await (codebaseIndexer()?.hold(sent) ?? sent);
 			const textParts: vscode.LanguageModelTextPart[] = [];
@@ -449,7 +449,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 	}
 
 	/**
-	 * Tools for a mode: Kernivro's own (Learn mode and answer-only commands keep only the read and
+	 * Tools for a mode: LocalCode's own (Learn mode and answer-only commands keep only the read and
 	 * search tools: the student writes the code), plus tools from MCP servers and other extensions
 	 * that the user enabled in the tool picker, limited for small models (`models/toolSelection.ts`).
 	 */
@@ -533,7 +533,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 			} else if (source instanceof vscode.LanguageModelToolExtensionSource && source.id.toLowerCase() !== 'vscode.localcode-ai') {
 				candidates.push({ name: info.name, description: info.description, inputSchema: info.inputSchema, origin: 'extension', server: source.label, readOnly: false, referenced: referenced.has(info.name) });
 			}
-			// Tools without a source are the editor's own; Kernivro keeps its fixed list of those.
+			// Tools without a source are the editor's own; LocalCode keeps its fixed list of those.
 		}
 		if (!candidates.length) {
 			return { offered: [], hidden: [] };
@@ -575,7 +575,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		if (!indexer?.ready) {
 			if (referenced) {
 				stream.markdown(indexer?.state === 'noModel' || !indexer
-					? '_Codebase search is not set up yet. Run **Kernivro: Set Up Codebase Search** to index this project._\n\n'
+					? '_Codebase search is not set up yet. Run **LocalCode: Set Up Codebase Search** to index this project._\n\n'
 					: `_The codebase index is still being built (${Math.round(indexer.stats().progress * 100)}%); answering without it._\n\n`);
 			}
 			return cleaned;
@@ -807,7 +807,7 @@ function systemPrompt(mode: Mode, toolNames: string[], learn: boolean, externalP
 	const folders = vscode.workspace.workspaceFolders?.map(f => f.uri.fsPath).join(', ') || '(no folder open)';
 	const active = vscode.window.activeTextEditor?.document;
 	const base = [
-		'You are Kernivro, an expert AI programming assistant running locally inside a code editor.',
+		'You are LocalCode, an expert AI programming assistant running locally inside a code editor.',
 		`OS: ${osName()} (${os.arch()}). Shell: ${shellName()}. Workspace: ${folders}.`,
 		active ? `The user is looking at ${displayPath(active.uri)} (${active.languageId}).` : '',
 		'Use Markdown. Put code in fenced blocks with a language tag. Be concise and accurate; don\'t invent APIs or file contents.',
@@ -1149,7 +1149,7 @@ function noModelsMessage(): string {
 	return [
 		'**No local models found.**',
 		'',
-		'Kernivro uses models running on this computer. To get started:',
+		'LocalCode uses models running on this computer. To get started:',
 		'1. Install [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) and start it.',
 		'2. Download a model, for example: `ollama pull qwen2.5-coder:7b`',
 		'3. Click **Retry** below. New models are also picked up automatically within 30 seconds.',
@@ -1161,13 +1161,13 @@ function friendlyError(message: string, model: string): string {
 		return `Couldn't reach the server for ${model}. Make sure Ollama / LM Studio is still running.`;
 	}
 	if (/model .* not found|no such model|404/i.test(message)) {
-		return `${model} isn't loaded on its server anymore. Pick another model or run "Kernivro: Refresh Local Models".`;
+		return `${model} isn't loaded on its server anymore. Pick another model or run "LocalCode: Refresh Local Models".`;
 	}
 	if (/out of memory|insufficient memory|requires more system memory/i.test(message)) {
-		return `${model} ran out of memory. Close other apps, choose a smaller model, or lower Context Length in Kernivro Settings (\`localcode.contextLength\`).`;
+		return `${model} ran out of memory. Close other apps, choose a smaller model, or lower Context Length in LocalCode Settings (\`localcode.contextLength\`).`;
 	}
 	if (/forcibly closed|wsarecv|connection reset|broken pipe|unexpected EOF|runner process|exit status|error was encountered while running the model/i.test(message)) {
-		return `Ollama's process for ${model} stopped while answering. This usually means the computer ran out of memory: close other apps, choose a smaller model, or lower Context Length in Kernivro Settings (\`localcode.contextLength\`). If it keeps happening, restart Ollama or update it.`;
+		return `Ollama's process for ${model} stopped while answering. This usually means the computer ran out of memory: close other apps, choose a smaller model, or lower Context Length in LocalCode Settings (\`localcode.contextLength\`). If it keeps happening, restart Ollama or update it.`;
 	}
 	return message;
 }

@@ -656,7 +656,7 @@ export function suggestTasks(info: IProjectInfo, findings: readonly IProjectFind
 		const top = serious.slice(0, 10);
 		tasks.push({
 			id: 'fixFindings', kind: 'fixFindings', label: 'Fix Top Findings', command: '/fix', requiresTrust: false,
-			detail: top.length === 1 ? 'Ask Kernivro to fix the most serious finding.' : `Ask Kernivro to fix the ${top.length} most serious findings, starting with the riskiest.`,
+			detail: top.length === 1 ? 'Ask LocalCode to fix the most serious finding.' : `Ask LocalCode to fix the ${top.length} most serious findings, starting with the riskiest.`,
 			relatedFindings: top.map(f => f.id),
 		});
 	}
@@ -671,7 +671,7 @@ export function suggestTasks(info: IProjectInfo, findings: readonly IProjectFind
 		});
 	}
 
-	tasks.push({ id: 'tour', kind: 'tour', label: 'Take a Project Tour', command: '/tour', requiresTrust: false, detail: 'Kernivro explains how the project is organized, where it starts and where to begin.' });
+	tasks.push({ id: 'tour', kind: 'tour', label: 'Take a Project Tour', command: '/tour', requiresTrust: false, detail: 'LocalCode explains how the project is organized, where it starts and where to begin.' });
 
 	const dev = devCommand(info, manager, scripts);
 	if (dev) {
@@ -689,8 +689,8 @@ export function suggestTasks(info: IProjectInfo, findings: readonly IProjectFind
 		tasks.push({ id: 'codebaseSearch', kind: 'codebaseSearch', label: 'Set Up Codebase Search', requiresTrust: false, detail: 'Builds a local search index so chat can find code by what it does.' });
 	}
 	if (info.codeFiles > 0) {
-		tasks.push({ id: 'writeTests', kind: 'writeTests', label: 'Write Tests', command: '/tests', requiresTrust: false, detail: info.testFramework ? `Ask Kernivro to write ${plainTool(info.testFramework)} tests for the current file.` : 'Ask Kernivro to write tests for the current file.' });
-		tasks.push({ id: 'review', kind: 'review', label: 'Review Changes', command: '/review', requiresTrust: true, detail: 'Ask Kernivro to review your uncommitted changes. This uses git, so the folder must be trusted.' });
+		tasks.push({ id: 'writeTests', kind: 'writeTests', label: 'Write Tests', command: '/tests', requiresTrust: false, detail: info.testFramework ? `Ask LocalCode to write ${plainTool(info.testFramework)} tests for the current file.` : 'Ask LocalCode to write tests for the current file.' });
+		tasks.push({ id: 'review', kind: 'review', label: 'Review Changes', command: '/review', requiresTrust: true, detail: 'Ask LocalCode to review your uncommitted changes. This uses git, so the folder must be trusted.' });
 	}
 
 	// Before trusting, tasks that can run now come first.

@@ -10,9 +10,9 @@ import { registerIcon } from '../../../../platform/theme/common/iconRegistry.js'
 import { EditorInputCapabilities, IUntypedEditorInput } from '../../../common/editor.js';
 import { EditorInput } from '../../../common/editor/editorInput.js';
 
-const localCodeSettingsIcon = registerIcon('localcode-settings-editor-label-icon', Codicon.settingsGear, localize('localCodeSettingsIcon', "Icon of the Kernivro Settings editor."));
+const localCodeSettingsIcon = registerIcon('localcode-settings-editor-label-icon', Codicon.settingsGear, localize('localCodeSettingsIcon', "Icon of the LocalCode Settings editor."));
 
-/** The Kernivro Settings editor. One instance at a time. */
+/** The LocalCode Settings editor. One instance at a time. */
 export class LocalCodeSettingsInput extends EditorInput {
 
 	static readonly ID = 'workbench.input.localCodeSettings';
@@ -32,7 +32,7 @@ export class LocalCodeSettingsInput extends EditorInput {
 	}
 
 	override getName(): string {
-		return localize('localCodeSettingsName', "Kernivro Settings");
+		return localize('localCodeSettingsName', "LocalCode Settings");
 	}
 
 	override getIcon(): ThemeIcon {

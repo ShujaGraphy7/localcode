@@ -12,7 +12,7 @@ import { FetchLike, LocalEndpoint } from '../models/localModels';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
-suite('Kernivro - codebase search', () => {
+suite('LocalCode - codebase search', () => {
 
 	test('chunks start at declarations and cover every line', () => {
 		const ts = ['import x from "x";', '', ...Array.from({ length: 40 }, (_, i) => `const a${i} = ${i};`), 'export function login(user: string) {', ...Array.from({ length: 40 }, () => '  check(user);'), '}', 'export class Session {', '  start() {}', '}'].join('\n');

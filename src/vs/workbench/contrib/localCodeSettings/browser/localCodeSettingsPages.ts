@@ -14,7 +14,7 @@ import { ISelectOption, renderBadge, renderButton, renderRow, renderSelect, rend
 
 /** What pages need from the settings editor. */
 export interface ISettingsPageContext {
-	/** Live state from the Kernivro AI extension; `undefined` until it answers. */
+	/** Live state from the LocalCode AI extension; `undefined` until it answers. */
 	readonly info: ISettingsInfo | undefined;
 	/** Disposed when the page renders again. */
 	readonly store: DisposableStore;
@@ -170,7 +170,7 @@ function renderReTools(card: HTMLElement, context: ISettingsPageContext): void {
 		return;
 	}
 	if (!info.reTools) {
-		renderNote(card, localize('lcs.re.old', "Restart Kernivro to manage reverse-engineering tools here."));
+		renderNote(card, localize('lcs.re.old', "Restart LocalCode to manage reverse-engineering tools here."));
 		return;
 	}
 	for (const tool of info.reTools) {
@@ -201,7 +201,7 @@ function renderCodebase(card: HTMLElement, context: ISettingsPageContext): void 
 	}
 	const codebase = info.codebase;
 	if (!codebase) {
-		renderNote(card, localize('lcs.codebase.old', "Restart Kernivro to see codebase search here."));
+		renderNote(card, localize('lcs.codebase.old', "Restart LocalCode to see codebase search here."));
 		return;
 	}
 	let status: { text: string; kind: 'ok' | 'muted' | 'warn' };
@@ -367,7 +367,7 @@ function renderLocalModels(card: HTMLElement, context: ISettingsPageContext): vo
 		renderLoading(card);
 	} else if (!info.localModels.length) {
 		renderNote(card, info.ollamaRunning
-			? localize('lcs.models.none', "No local models yet. Install a free model that suits this computer, so Kernivro also works offline.")
+			? localize('lcs.models.none', "No local models yet. Install a free model that suits this computer, so LocalCode also works offline.")
 			: localize('lcs.models.noServer', "No local model server found. Install Ollama (free) or start LM Studio, then install a model."));
 	} else {
 		for (const model of info.localModels) {
@@ -467,12 +467,12 @@ function renderUsage(card: HTMLElement, context: ISettingsPageContext): void {
 		return;
 	}
 	if (!usage.enabled) {
-		const { controls } = renderRow(card, localize('lcs.usage.off', "The Savings Meter Is Off"), localize('lcs.usage.off.description', "Kernivro is not counting AI requests. Turn it on to see where your requests run and how much you save."));
+		const { controls } = renderRow(card, localize('lcs.usage.off', "The Savings Meter Is Off"), localize('lcs.usage.off.description', "LocalCode is not counting AI requests. Turn it on to see where your requests run and how much you save."));
 		renderButton(controls, context.store, localize('lcs.usage.turnOn', "Turn On"), { kind: 'primary' }, () => context.setValue('localcode.savings.enabled', true));
 		return;
 	}
 	if (!usage.hasData || !usage.requests) {
-		renderNote(card, localize('lcs.usage.empty', "No AI requests counted yet. Ask Kernivro something in chat, then come back."));
+		renderNote(card, localize('lcs.usage.empty', "No AI requests counted yet. Ask LocalCode something in chat, then come back."));
 		return;
 	}
 	const headline = append(card, $('.lcs-usage-headline'));
@@ -523,12 +523,12 @@ const ANIMATIONS: readonly ISelectOption[] = [
 
 const UPDATE_MODES: readonly ISelectOption[] = [
 	{ value: 'default', label: localize('lcs.updates.default', "Automatically") },
-	{ value: 'start', label: localize('lcs.updates.start', "When Kernivro Starts") },
+	{ value: 'start', label: localize('lcs.updates.start', "When LocalCode Starts") },
 	{ value: 'manual', label: localize('lcs.updates.manual', "Only When I Check") },
 	{ value: 'none', label: localize('lcs.updates.none', "Never") },
 ];
 
-/** The pages of the Kernivro Settings editor, in sidebar order. */
+/** The pages of the LocalCode Settings editor, in sidebar order. */
 export function settingsPages(): readonly ISettingsPage[] {
 	return [
 		{
@@ -554,8 +554,8 @@ export function settingsPages(): readonly ISettingsPage[] {
 				{
 					title: localize('lcs.group.updates', "Updates"),
 					rows: [
-						{ kind: 'select', key: 'update.mode', label: localize('lcs.updates', "Check for Updates"), description: localize('lcs.updates.description', "New Kernivro versions: on Windows they download and install on restart; on macOS Kernivro offers the download"), keywords: 'update version upgrade new release', options: () => UPDATE_MODES },
-						{ kind: 'buttons', label: localize('lcs.updates.now', "Check Now"), description: localize('lcs.updates.now.description', "See if a newer version of Kernivro is available"), keywords: 'update version upgrade', buttons: () => [{ label: localize('lcs.updates.check', "Check"), run: context => context.runCommand('update.checkForUpdate') }] },
+						{ kind: 'select', key: 'update.mode', label: localize('lcs.updates', "Check for Updates"), description: localize('lcs.updates.description', "New LocalCode versions: on Windows they download and install on restart; on macOS LocalCode offers the download"), keywords: 'update version upgrade new release', options: () => UPDATE_MODES },
+						{ kind: 'buttons', label: localize('lcs.updates.now', "Check Now"), description: localize('lcs.updates.now.description', "See if a newer version of LocalCode is available"), keywords: 'update version upgrade', buttons: () => [{ label: localize('lcs.updates.check', "Check"), run: context => context.runCommand('update.checkForUpdate') }] },
 					],
 				},
 				{
@@ -576,7 +576,7 @@ export function settingsPages(): readonly ISettingsPage[] {
 					title: localize('lcs.group.theme', "Theme"),
 					rows: [
 						{ kind: 'custom', label: localize('lcs.theme', "Color Theme"), keywords: 'dark light colors appearance', render: renderTheme },
-						{ kind: 'switch', key: 'window.autoDetectColorScheme', label: localize('lcs.followSystem', "Match the System"), description: localize('lcs.followSystem.description', "Switch between Kernivro Dark and Kernivro Light when your computer switches between dark and light mode"), keywords: 'dark light mode automatic os system appearance' },
+						{ kind: 'switch', key: 'window.autoDetectColorScheme', label: localize('lcs.followSystem', "Match the System"), description: localize('lcs.followSystem.description', "Switch between LocalCode Dark and LocalCode Light when your computer switches between dark and light mode"), keywords: 'dark light mode automatic os system appearance' },
 					],
 				},
 				{
@@ -591,9 +591,9 @@ export function settingsPages(): readonly ISettingsPage[] {
 				},
 				{
 					title: localize('lcs.group.motion', "Motion and Effects"),
-					description: localize('lcs.group.motion.description', "Kernivro's animations are short and only fade or move things, so they stay light on older computers."),
+					description: localize('lcs.group.motion.description', "LocalCode's animations are short and only fade or move things, so they stay light on older computers."),
 					rows: [
-						{ kind: 'select', key: 'localcode.ui.animations', label: localize('lcs.animations', "Animations"), description: localize('lcs.animations.description', "Automatic turns animations down while reduced motion is on or while Kernivro saves battery, memory or heat"), keywords: 'motion animation reduce transitions performance slow battery', options: () => ANIMATIONS },
+						{ kind: 'select', key: 'localcode.ui.animations', label: localize('lcs.animations', "Animations"), description: localize('lcs.animations.description', "Automatic turns animations down while reduced motion is on or while LocalCode saves battery, memory or heat"), keywords: 'motion animation reduce transitions performance slow battery', options: () => ANIMATIONS },
 						{ kind: 'switch', key: 'workbench.modernUIFrostedGlass', label: localize('lcs.frostedGlass', "Frosted Glass"), description: localize('lcs.frostedGlass.description', "Blurred, see-through backgrounds for menus and pop-ups. Uses more graphics power; leave it off on older computers."), keywords: 'blur transparency glass effects performance' },
 					],
 				},
@@ -763,7 +763,7 @@ export function settingsPages(): readonly ISettingsPage[] {
 				},
 				{
 					title: localize('lcs.group.projectCheck', "Project Check"),
-					description: localize('lcs.group.projectCheck.description', "Before you trust a new folder, Kernivro can look for code that runs on its own, harmful code, risky dependencies and bundled programs. Nothing from the project is run."),
+					description: localize('lcs.group.projectCheck.description', "Before you trust a new folder, LocalCode can look for code that runs on its own, harmful code, risky dependencies and bundled programs. Nothing from the project is run."),
 					rows: [
 						{ kind: 'custom', label: localize('lcs.projectCheck', "Project Check"), keywords: 'scan trust malware harm new folder report', render: renderProjectCheck },
 						{ kind: 'switch', key: 'localcode.projectCheck.enabled', label: localize('lcs.projectCheck.enabled', "Check New Projects"), description: localize('lcs.projectCheck.enabled.description', "Offer a scan the first time you open a folder with code that you haven't trusted yet") },

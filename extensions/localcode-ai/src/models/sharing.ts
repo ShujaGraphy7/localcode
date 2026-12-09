@@ -112,7 +112,7 @@ export function encodeBeacon(beacon: Beacon): Buffer {
 const isInt = (value: unknown, min: number, max: number): value is number =>
 	typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
-/** Parses and validates a received beacon; undefined for anything that isn't a well-formed Kernivro beacon. */
+/** Parses and validates a received beacon; undefined for anything that isn't a well-formed LocalCode beacon. */
 export function parseBeacon(data: Buffer | string): Beacon | undefined {
 	if (data.length > MAX_BEACON_BYTES) {
 		return undefined;

@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * Project Check: the data exchanged between Kernivro's core UI and this extension.
+ * Project Check: the data exchanged between LocalCode's core UI and this extension.
  * Keep in sync with src/vs/workbench/contrib/localCodeProjectCheck/common/localCodeProjectCheck.ts.
  */
 

@@ -109,7 +109,7 @@ function errorMessage(e: unknown): string {
 	return e instanceof Error ? e.message : String(e);
 }
 
-/** Models Kernivro can delete: installed in an Ollama on this computer or network. */
+/** Models LocalCode can delete: installed in an Ollama on this computer or network. */
 function isDeletable(model: LocalModel): boolean {
 	return model.endpoint.kind === 'ollama' && !model.endpoint.shared && !model.endpoint.online;
 }
@@ -139,7 +139,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 	private progressPick: vscode.QuickPick<vscode.QuickPickItem & { cancel: boolean }> | undefined;
 
 	constructor(private readonly service: LocalModelService, private readonly log: vscode.LogOutputChannel) {
-		this.statusItem.name = 'Kernivro Model Download';
+		this.statusItem.name = 'LocalCode Model Download';
 	}
 
 	/** Whether Ollama runs; if not, explains how to get it. */
@@ -150,7 +150,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		const download = 'Download Ollama';
 		const retry = 'Retry';
 		const choice = await vscode.window.showWarningMessage(
-			'Kernivro installs local models with Ollama, which is not running.',
+			'LocalCode installs local models with Ollama, which is not running.',
 			{ detail: 'Install Ollama (free) and start it, then try again. Models you install run entirely on this computer.' },
 			download, retry);
 		if (choice === download) {
@@ -417,7 +417,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		if (!model) {
 			if (!deletable.length) {
 				vscode.window.showInformationMessage(this.service.models.length
-					? 'Only models installed with Ollama can be deleted from Kernivro. Delete other models in the app that downloaded them, such as LM Studio.'
+					? 'Only models installed with Ollama can be deleted from LocalCode. Delete other models in the app that downloaded them, such as LM Studio.'
 					: 'No local models are installed.');
 				return false;
 			}
@@ -445,7 +445,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		const lastModel = this.service.models.filter(m => !m.endpoint.shared && !m.endpoint.online).length === 1;
 		const notes = [
 			`This removes it from Ollama${model.sizeBytes ? ` and frees about ${sizeText(model)} of disk space` : ''}. You can install it again later.`,
-			usedForTab ? 'It is your Tab autocomplete model; Kernivro will pick another one.' : undefined,
+			usedForTab ? 'It is your Tab autocomplete model; LocalCode will pick another one.' : undefined,
 			inAutoPool ? 'It is removed from the models Auto may use.' : undefined,
 			lastModel ? 'It is your only local model: chat will need an online or shared model, or a new local model.' : undefined,
 		].filter(Boolean).join('\n\n');
@@ -483,7 +483,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 	async install(name: string, role: 'chat' | 'tab' | undefined): Promise<IInstallOutcome> {
 		if (this.download) {
 			if (this.download.cancelled) {
-				this.flash('$(info) Checking a cancelled download', `Wait a moment: Kernivro is checking that the download of **${this.download.name}** stopped.`, 4000);
+				this.flash('$(info) Checking a cancelled download', `Wait a moment: LocalCode is checking that the download of **${this.download.name}** stopped.`, 4000);
 			} else {
 				this.flash('$(info) A model is already downloading', `Wait for **${this.download.name}** to finish, or cancel it from the status bar.`, 4000);
 			}
@@ -678,7 +678,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		}
 		await context.globalState.update(INSTALL_SUGGESTED_KEY, true);
 		const install = 'Choose a Model…';
-		if (await vscode.window.showInformationMessage('No local models found. Install a free model that suits this computer, so Kernivro also works offline?', install) === install) {
+		if (await vscode.window.showInformationMessage('No local models found. Install a free model that suits this computer, so LocalCode also works offline?', install) === install) {
 			await this.pickAndInstall();
 		}
 	}

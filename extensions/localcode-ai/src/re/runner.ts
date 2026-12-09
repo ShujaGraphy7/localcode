@@ -34,7 +34,7 @@ export interface RunResult {
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
- * Runs a reverse-engineering tool. This is the only place Kernivro starts these programs: no
+ * Runs a reverse-engineering tool. This is the only place LocalCode starts these programs: no
  * shell, a clean environment, an empty temporary working folder, a timeout, an output limit, and
  * the whole process tree is killed on cancel or timeout.
  */
@@ -45,9 +45,9 @@ export function runTool(program: string, args: readonly string[], options: RunOp
 }
 
 /**
- * Runs a JavaScript tool Kernivro downloaded (a manifest entry with `runWith: 'node'`) with
- * Kernivro's own Node runtime: `process.execPath` with `ELECTRON_RUN_AS_NODE=1`, never a system
- * `node` or a shell. The script must be inside Kernivro's tools folder (see assertSafeNodeScript).
+ * Runs a JavaScript tool LocalCode downloaded (a manifest entry with `runWith: 'node'`) with
+ * LocalCode's own Node runtime: `process.execPath` with `ELECTRON_RUN_AS_NODE=1`, never a system
+ * `node` or a shell. The script must be inside LocalCode's tools folder (see assertSafeNodeScript).
  */
 export function runNodeScript(script: string, args: readonly string[], options: RunOptions & { readonly toolsFolder: string }): Promise<RunResult> {
 	const start = () => {

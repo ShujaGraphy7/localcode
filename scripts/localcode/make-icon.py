@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Renders the Kernivro app icon (original artwork) without third-party libraries.
+Renders the LocalCode app icon (original artwork) without third-party libraries.
 
     python3 scripts/localcode/make-icon.py out.png [size]   # one PNG
     python3 scripts/localcode/make-icon.py --all            # every platform asset, into resources/localcode/
@@ -109,7 +109,7 @@ def render(S, margin=0.09):
 
 INNO_SMALL = {100: (55, 55), 125: (64, 68), 150: (83, 80), 175: (92, 97), 200: (110, 106), 225: (119, 123), 250: (138, 140)}
 INNO_BIG = {100: (164, 314), 125: (192, 386), 150: (246, 459), 175: (273, 556), 200: (328, 604), 225: (355, 700), 250: (410, 797)}
-DARK = (0x11, 0x12, 0x17)     # Kernivro Dark chrome
+DARK = (0x11, 0x12, 0x17)     # LocalCode Dark chrome
 WHITE = (0xff, 0xff, 0xff)
 
 def render_all(root):

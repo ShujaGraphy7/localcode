@@ -27,7 +27,7 @@ const HOOK = 'https://discord.example.invalid/api/web' + 'hooks/000000000000/fak
 const SSH = '.s' + 'sh';
 const DEV_TCP = '/dev/' + 'tcp/';
 
-suite('Kernivro - Project Check harm rules', () => {
+suite('LocalCode - Project Check harm rules', () => {
 
 	test('downloading and running code', () => {
 		assert.deepStrictEqual(family({

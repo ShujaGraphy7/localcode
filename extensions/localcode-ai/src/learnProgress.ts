@@ -30,8 +30,8 @@ export async function showLearningProgress(stats: StatsStore): Promise<void> {
 	if (!concepts.length) {
 		const learnOn = vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.enabled', false);
 		const message = learnOn
-			? 'No concepts practiced yet. Ask Kernivro a question in chat while Learn mode is on, and the concepts you practice will show up here.'
-			: 'No concepts practiced yet. In Learn mode, Kernivro gives hints and guiding questions instead of finished answers, and keeps track of the programming concepts you practice. You can also start a single question with /learn in chat.';
+			? 'No concepts practiced yet. Ask LocalCode a question in chat while Learn mode is on, and the concepts you practice will show up here.'
+			: 'No concepts practiced yet. In Learn mode, LocalCode gives hints and guiding questions instead of finished answers, and keeps track of the programming concepts you practice. You can also start a single question with /learn in chat.';
 		const turnOn = 'Turn On Learn Mode';
 		const choice = learnOn ? await vscode.window.showInformationMessage(message) : await vscode.window.showInformationMessage(message, turnOn);
 		if (choice === turnOn) {

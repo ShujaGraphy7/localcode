@@ -67,9 +67,9 @@ Name: "hungarian"; MessagesFile: "{#RepoDir}\build\win32\i18n\Default.hu.isl,{#R
 Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl,{#RepoDir}\build\win32\i18n\messages.tr.isl" {#LocalizedLanguageFile("trk")}
 
 [InstallDelete]
-Type: files; Name: "{group}\LocalCode.lnk"
-Type: files; Name: "{autodesktop}\LocalCode.lnk"
-Type: files; Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\LocalCode.lnk"
+Type: files; Name: "{group}\Kernivro.lnk"
+Type: files; Name: "{autodesktop}\Kernivro.lnk"
+Type: files; Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\Kernivro.lnk"
 Type: filesandordirs; Name: "{app}\{#VersionedResourcesFolder}\resources\app\out"; Check: IsNotBackgroundUpdate
 Type: filesandordirs; Name: "{app}\{#VersionedResourcesFolder}\resources\app\plugins"; Check: IsNotBackgroundUpdate
 Type: filesandordirs; Name: "{app}\{#VersionedResourcesFolder}\resources\app\extensions"; Check: IsNotBackgroundUpdate

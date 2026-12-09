@@ -12,7 +12,7 @@ const ollama: LocalEndpoint = { id: 'ollama@x', kind: 'ollama', label: 'Ollama',
 const lmStudio: LocalEndpoint = { id: 'openai-compatible@y', kind: 'openai-compatible', label: 'LM Studio', baseUrl: 'http://127.0.0.1:1234', apiKey: 'k', chatPath: '/api/chat' };
 const model = (endpoint: LocalEndpoint, name: string, parameterSize?: string): LocalModel => ({ id: `${endpoint.id}/${name}`, name, endpoint, parameterSize });
 
-suite('Kernivro - classroom sharing', () => {
+suite('LocalCode - classroom sharing', () => {
 
 	test('join codes: generated from the unambiguous alphabet, normalized, compared', () => {
 		const codes = Array.from({ length: 50 }, () => generateJoinCode());

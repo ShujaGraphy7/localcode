@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Kernivro's window shell (not upstream VS Code): animation level, window-width classes and
+// LocalCode's window shell (not upstream VS Code): animation level, window-width classes and
 // responsive collapsing of the side bars, on top of VS Code's Modern UI layout.
 
 export const enum LocalCodeShellSettings {
@@ -22,7 +22,7 @@ export type MotionLevel = 'full' | 'reduced' | 'off';
 
 /**
  * Resolves the animation level. `auto` gives full animations unless reduced motion is on
- * (`workbench.reduceMotion` or the system setting) or Kernivro is saving power. Reduced motion always
+ * (`workbench.reduceMotion` or the system setting) or LocalCode is saving power. Reduced motion always
  * wins over a manual `full`, because it is an accessibility preference.
  */
 export function resolveMotion(setting: AnimationsSetting | undefined, reduceMotion: boolean, lowPower: boolean): MotionLevel {

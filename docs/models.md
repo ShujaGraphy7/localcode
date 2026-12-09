@@ -1,12 +1,12 @@
 # Models
 
-Kernivro runs on **local models** (on your computer, private, offline) and optionally on **free online models**. Everything here is free.
+LocalCode runs on **local models** (on your computer, private, offline) and optionally on **free online models**. Everything here is free.
 
 ## Local models
 
 ### Installing
 
-Run **Kernivro: Install Local Model** from the Command Palette. Kernivro needs [Ollama](https://ollama.com/download) running; if it isn't, it offers the download page.
+Run **LocalCode: Install Local Model** from the Command Palette. LocalCode needs [Ollama](https://ollama.com/download) running; if it isn't, it offers the download page.
 
 The list is tailored to your computer:
 
@@ -22,11 +22,11 @@ A model needs roughly 1.25× its download size in memory plus about 1 GB. Apple 
 
 ### Deleting models
 
-Run **Kernivro: Delete Local Model**, or click **Delete** next to a model in **Kernivro Settings → Models**. Kernivro asks first and says how much disk space the model frees; you can install it again later. Deleting your Tab autocomplete model makes Kernivro pick another one, and a deleted model is removed from the models Auto may use. Only models installed with Ollama can be deleted from Kernivro; delete LM Studio models in LM Studio.
+Run **LocalCode: Delete Local Model**, or click **Delete** next to a model in **LocalCode Settings → Models**. LocalCode asks first and says how much disk space the model frees; you can install it again later. Deleting your Tab autocomplete model makes LocalCode pick another one, and a deleted model is removed from the models Auto may use. Only models installed with Ollama can be deleted from LocalCode; delete LM Studio models in LM Studio.
 
 ### Models from Hugging Face
 
-Run **Kernivro: Install Model from Hugging Face**, or choose **Search Hugging Face…** in **Install Local Model** or in the setup guide's models step. Ollama downloads the model straight from Hugging Face.
+Run **LocalCode: Install Model from Hugging Face**, or choose **Search Hugging Face…** in **Install Local Model** or in the setup guide's models step. Ollama downloads the model straight from Hugging Face.
 
 1. **Search** with any words (`qwen coder`, `llama 3.2 3b`), or paste a link such as `https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF` or just `user/repo`. Results are repos with GGUF files, most downloaded first.
 2. **Choose a size.** Each quantization (`Q4_K_M`, `Q5_K_M`, `Q8_0`…) shows its download size and whether it runs well on this computer, rated as above. ★ marks the best fit, usually `Q4_K_M`. Smaller sizes use less memory; larger ones answer a little better.
@@ -61,7 +61,7 @@ Limits:
 
 ### Other local runtimes
 
-Kernivro finds these automatically on their default ports: Ollama `11434`, LM Studio `1234`, llama.cpp `8080`, vLLM `8000`, Jan `1337`, KoboldCpp `5001`, GPT4All `4891`. Add others, such as a GPU box on your network, with `localcode.endpoints`:
+LocalCode finds these automatically on their default ports: Ollama `11434`, LM Studio `1234`, llama.cpp `8080`, vLLM `8000`, Jan `1337`, KoboldCpp `5001`, GPT4All `4891`. Add others, such as a GPU box on your network, with `localcode.endpoints`:
 
 ```json
 "localcode.endpoints": [
@@ -73,15 +73,15 @@ New servers and new models appear within 30 seconds, or when the window regains 
 
 ### Embedding models (codebase search)
 
-Codebase search uses a small embedding model that turns code into numbers it can compare; it doesn't chat and isn't shown in the model picker. **Kernivro: Set Up Codebase Search** recommends one for your computer: `nomic-embed-text` (274 MB, recommended), `qwen3-embedding:0.6b` (best quality, 16 GB or more), `embeddinggemma` or `all-minilm` (46 MB, for slow connections). Any embedding model served by Ollama or an OpenAI-compatible server on this computer works; choose it with `localcode.codebase.embeddingModel`.
+Codebase search uses a small embedding model that turns code into numbers it can compare; it doesn't chat and isn't shown in the model picker. **LocalCode: Set Up Codebase Search** recommends one for your computer: `nomic-embed-text` (274 MB, recommended), `qwen3-embedding:0.6b` (best quality, 16 GB or more), `embeddinggemma` or `all-minilm` (46 MB, for slow connections). Any embedding model served by Ollama or an OpenAI-compatible server on this computer works; choose it with `localcode.codebase.embeddingModel`.
 
 ### Vision models (images in chat)
 
-To ask about screenshots and pictures, use a model that can see images: for example `qwen2.5vl`, `gemma3` (4B and larger), `llama3.2-vision`, `llava` or `minicpm-v`. Kernivro recognizes them from Ollama's model details and from their names.
+To ask about screenshots and pictures, use a model that can see images: for example `qwen2.5vl`, `gemma3` (4B and larger), `llama3.2-vision`, `llava` or `minicpm-v`. LocalCode recognizes them from Ollama's model details and from their names.
 
 ## Free online models
 
-Off until you turn them on (Kernivro asks once, or use **Kernivro: Manage Free AI Providers**). When on, your prompts and the code you share with chat are sent to the provider of the model that answers.
+Off until you turn them on (LocalCode asks once, or use **LocalCode: Manage Free AI Providers**). When on, your prompts and the code you share with chat are sent to the provider of the model that answers.
 
 | Provider | Account | What you get (free) |
 |---|---|---|
@@ -91,25 +91,25 @@ Off until you turn them on (Kernivro asks once, or use **Kernivro: Manage Free A
 | **Groq** | free key | Very fast open models, per-minute and daily limits |
 | **Google Gemini** | free key | Gemini Flash and Pro, per-minute and daily limits |
 
-Free services change their models and limits without notice. Kernivro handles that: model lists refresh in the background (at most once a day, a few hundred bytes when nothing changed), and busy or rate-limited models are skipped. To turn a provider off or back on, choose it in **Kernivro: Manage Free AI Providers**.
+Free services change their models and limits without notice. LocalCode handles that: model lists refresh in the background (at most once a day, a few hundred bytes when nothing changed), and busy or rate-limited models are skipped. To turn a provider off or back on, choose it in **LocalCode: Manage Free AI Providers**.
 
 ### Adding a free key
 
-1. Run **Kernivro: Manage Free AI Providers**.
+1. Run **LocalCode: Manage Free AI Providers**.
 2. Choose a provider and click **Get a free key** (opens the provider's page). Sign up and create a key.
-3. Back in Kernivro choose **Paste a key**. The key is checked with the provider and saved in your system keychain (never in settings files).
+3. Back in LocalCode choose **Paste a key**. The key is checked with the provider and saved in your system keychain (never in settings files).
 
 ![Free AI providers](images/providers.jpg)
 
 ## Auto, online and offline
 
-There are three Auto modes: **Auto** (local and shared models first, then free online models, then your paid API keys after you confirm), **Auto (Local)** (this computer and shared computers only) and **Auto (Online)** (free online models only). Choose the models each may use with **Kernivro: Choose Auto Models**; see [Auto models](features.md#auto-models).
+There are three Auto modes: **Auto** (local and shared models first, then free online models, then your paid API keys after you confirm), **Auto (Local)** (this computer and shared computers only) and **Auto (Online)** (free online models only). Choose the models each may use with **LocalCode: Choose Auto Models**; see [Auto models](features.md#auto-models).
 
 With **Auto** selected in the model picker:
 
 - **Online:** the strongest suitable free online model; agent and edit work avoids providers that allow only a request or two per minute.
-- **Offline:** local models only. Kernivro notices with a cheap DNS check (every minute, on window focus, and right after a network error), so there is no waiting for timeouts. The status bar shows `offline`.
+- **Offline:** local models only. LocalCode notices with a cheap DNS check (every minute, on window focus, and right after a network error), so there is no waiting for timeouts. The status bar shows `offline`.
 - **Back online:** online models return automatically.
 - **Busy:** the next model is tried; local models are always the last fallback.
 
-If you pick an online model directly while offline, Kernivro tells you to choose Auto or a local model.
+If you pick an online model directly while offline, LocalCode tells you to choose Auto or a local model.

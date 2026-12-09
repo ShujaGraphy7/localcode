@@ -123,7 +123,7 @@ class FakeTrustService extends TestWorkspaceTrustManagementService {
 	}
 }
 
-suite('Kernivro Project Check', () => {
+suite('LocalCode Project Check', () => {
 
 	const store = ensureNoDisposablesAreLeakedInTestSuite();
 

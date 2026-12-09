@@ -25,9 +25,9 @@ function connected(preset: McpPreset): boolean {
 }
 
 /**
- * "Kernivro: Add Reverse Engineering Tools (MCP)": checks what each preset needs, explains the
+ * "LocalCode: Add Reverse Engineering Tools (MCP)": checks what each preset needs, explains the
  * steps the user does once, and opens the editor's own MCP install page, which writes the user's
- * MCP configuration (Kernivro does not edit it itself).
+ * MCP configuration (LocalCode does not edit it itself).
  */
 export async function showMcpPresets(): Promise<void> {
 	const items = MCP_PRESETS.map(preset => {

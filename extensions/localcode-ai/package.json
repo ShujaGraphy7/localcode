@@ -93,8 +93,8 @@
 		"chatParticipants": [
 			{
 				"id": "localcode.ask",
-				"name": "Kernivro",
-				"fullName": "Kernivro",
+				"name": "LocalCode",
+				"fullName": "LocalCode",
 				"description": "%participant.ask%",
 				"isDefault": true,
 				"locations": [
@@ -152,8 +152,8 @@
 			},
 			{
 				"id": "localcode.edit",
-				"name": "Kernivro",
-				"fullName": "Kernivro",
+				"name": "LocalCode",
+				"fullName": "LocalCode",
 				"description": "%participant.edit%",
 				"isDefault": true,
 				"locations": [
@@ -212,7 +212,7 @@
 			{
 				"id": "localcode.agent",
 				"name": "agent",
-				"fullName": "Kernivro",
+				"fullName": "LocalCode",
 				"description": "%participant.agent%",
 				"isDefault": true,
 				"locations": [
@@ -270,8 +270,8 @@
 			},
 			{
 				"id": "localcode.editor",
-				"name": "Kernivro",
-				"fullName": "Kernivro",
+				"name": "LocalCode",
+				"fullName": "LocalCode",
 				"description": "%participant.editor%",
 				"isDefault": true,
 				"locations": [
@@ -281,7 +281,7 @@
 			{
 				"id": "localcode.terminal",
 				"name": "terminal",
-				"fullName": "Kernivro",
+				"fullName": "LocalCode",
 				"description": "%participant.terminal%",
 				"isDefault": true,
 				"locations": [
@@ -836,7 +836,7 @@
 			}
 		],
 		"configuration": {
-			"title": "Kernivro",
+			"title": "LocalCode",
 			"properties": {
 				"localcode.autoDetect": {
 					"type": "boolean",
@@ -1418,195 +1418,195 @@
 			{
 				"command": "localcode.refreshModels",
 				"title": "%command.refreshModels%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.selectAutocompleteModel",
 				"title": "%command.selectAutocompleteModel%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.toggleAutocomplete",
 				"title": "%command.toggleAutocomplete%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.showModels",
 				"title": "%command.showModels%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.online.enable",
 				"title": "%command.online.enable%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.online.disable",
 				"title": "%command.online.disable%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.online.manageProviders",
 				"title": "%command.online.manageProviders%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.online.refresh",
 				"title": "%command.online.refresh%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.installModel",
 				"title": "%command.installModel%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.deleteModel",
 				"title": "%command.deleteModel%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.installFromHuggingFace",
 				"title": "%command.installFromHuggingFace%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.re.openBinary",
 				"title": "%command.re.openBinary%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(file-binary)"
 			},
 			{
 				"command": "localcode.re.analyze",
 				"title": "%command.re.analyze%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(sparkle)"
 			},
 			{
 				"command": "localcode.re.showHex",
 				"title": "%command.re.showHex%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(output)"
 			},
 			{
 				"command": "localcode.re.tools",
 				"title": "%command.re.tools%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.re.install",
 				"title": "%command.re.install%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.re.cancelDownload",
 				"title": "%command.re.cancelDownload%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.setup",
 				"title": "%command.setup%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.toggleLearnMode",
 				"title": "%command.toggleLearnMode%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(mortar-board)"
 			},
 			{
 				"command": "localcode.showLearningProgress",
 				"title": "%command.showLearningProgress%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.showSavings",
 				"title": "%command.showSavings%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(graph)"
 			},
 			{
 				"command": "localcode.share.start",
 				"title": "%command.share.start%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.share.stop",
 				"title": "%command.share.stop%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.shared.join",
 				"title": "%command.shared.join%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.shared.leave",
 				"title": "%command.shared.leave%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.chooseAutoModels",
 				"title": "%command.chooseAutoModels%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(list-selection)"
 			},
 			{
 				"command": "localcode.switchAutoMode",
 				"title": "%command.switchAutoMode%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(sparkle)"
 			},
 			{
 				"command": "localcode.retryWithModel",
 				"title": "%command.retryWithModel%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.connectClaudeCode",
 				"title": "%command.connectClaudeCode%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.connectCodex",
 				"title": "%command.connectCodex%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.aiAccounts",
 				"title": "%command.aiAccounts%",
-				"category": "Kernivro",
+				"category": "LocalCode",
 				"icon": "$(account)"
 			},
 			{
 				"command": "localcode.codebase.setup",
 				"title": "%command.codebase.setup%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.codebase.rebuild",
 				"title": "%command.codebase.rebuild%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.codebase.menu",
 				"title": "%command.codebase.menu%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.mcp.presets",
 				"title": "%command.mcp.presets%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.security.scan",
 				"title": "%command.security.scan%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			},
 			{
 				"command": "localcode.security.clear",
 				"title": "%command.security.clear%",
-				"category": "Kernivro"
+				"category": "LocalCode"
 			}
 		],
 		"keybindings": [

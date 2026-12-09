@@ -19,8 +19,8 @@ const PARTS: Readonly<Record<CollapsiblePart, Parts>> = {
 };
 
 /**
- * Applies Kernivro's shell classes to the main workbench container:
- * - `lc-shell`, which scopes Kernivro's styles;
+ * Applies LocalCode's shell classes to the main workbench container:
+ * - `lc-shell`, which scopes LocalCode's styles;
  * - `lc-motion-full|reduced|off`, from `localcode.ui.animations`, reduced motion and power saving.
  *   `reduced` and `off` also set VS Code's `monaco-reduce-motion`, so its own animations stop too;
  * - `lc-width-wide|medium|narrow`, from the window width;

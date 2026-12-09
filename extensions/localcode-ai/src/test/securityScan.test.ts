@@ -8,7 +8,7 @@ import { filterFindings, parseSemgrepJson, secretFinding, summarizeFindings } fr
 import { findSecrets } from '../models/secrets';
 import { slashCommandPrompt } from '../models/slashCommands';
 
-suite('Kernivro - security scan', () => {
+suite('LocalCode - security scan', () => {
 
 	test('OpenGrep JSON becomes findings with severity, CWE and link', () => {
 		const json = 'warning: something\n' + JSON.stringify({ results: [

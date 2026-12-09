@@ -1,17 +1,17 @@
 # Appearance
 
-Kernivro's look is calm and quiet: a slightly darker window background, the side bar, editor, chat and bottom panel as rounded cards on top of it, and one indigo accent for focus, selection and main buttons. It is built on VS Code's Modern UI layout, so it stays fast: nothing is blurred or see-through by default, and animations only fade or move things for a fraction of a second.
+LocalCode's look is calm and quiet: a slightly darker window background, the side bar, editor, chat and bottom panel as rounded cards on top of it, and one indigo accent for focus, selection and main buttons. It is built on VS Code's Modern UI layout, so it stays fast: nothing is blurred or see-through by default, and animations only fade or move things for a fraction of a second.
 
-Change everything here in **Kernivro Settings → Appearance** (`Cmd/Ctrl+Shift+J`).
+Change everything here in **LocalCode Settings → Appearance** (`Cmd/Ctrl+Shift+J`).
 
 ## Themes
 
 | Theme | |
 |---|---|
-| **Kernivro Dark** | The default. Dark grey window, cards a step lighter, the editor brightest. |
-| **Kernivro Light** | The same layout in light greys with a white editor. |
+| **LocalCode Dark** | The default. Dark grey window, cards a step lighter, the editor brightest. |
+| **LocalCode Light** | The same layout in light greys with a white editor. |
 
-Turn on **Match the System** to switch between Kernivro Dark and Kernivro Light when your computer switches between dark and light mode (setting `window.autoDetectColorScheme`). Every other VS Code theme works too: **Browse** next to the theme list opens them all.
+Turn on **Match the System** to switch between LocalCode Dark and LocalCode Light when your computer switches between dark and light mode (setting `window.autoDetectColorScheme`). Every other VS Code theme works too: **Browse** next to the theme list opens them all.
 
 ## Layout
 
@@ -23,7 +23,7 @@ Turn on **Match the System** to switch between Kernivro Dark and Kernivro Light 
 | **Editor Tabs** | `workbench.experimental.modernUIEditorTabStyle` | Tabs connected to the editor, or separate pills. |
 | **Make Room in Small Windows** | `localcode.ui.autoCollapse` | When the window gets narrow (below about 900 pixels), the chat hides; when it gets very narrow (below about 640), the side bar too. They come back when the window is wider again. If you open one yourself in a narrow window, it stays open. |
 
-Kernivro's own screens adapt to small windows too: Kernivro Settings moves its page list into a strip above the options, and the setup guide and Project Check switch to one column.
+LocalCode's own screens adapt to small windows too: LocalCode Settings moves its page list into a strip above the options, and the setup guide and Project Check switch to one column.
 
 ## Motion and effects
 

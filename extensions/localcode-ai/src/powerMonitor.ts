@@ -17,7 +17,7 @@ type PowerApi = typeof vscode.env.power;
 
 /**
  * Watches battery, heat and memory (with `localcode.powerSaving`) and publishes the power policy
- * the rest of Kernivro follows.
+ * the rest of LocalCode follows.
  */
 export class PowerMonitor implements vscode.Disposable {
 	private readonly emitter = new vscode.EventEmitter<PowerPolicy>();

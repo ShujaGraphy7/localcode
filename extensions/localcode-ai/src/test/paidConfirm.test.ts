@@ -8,7 +8,7 @@ import { FreeSetupHints, PaidApprovals, paidDeclinedMessage, paidPromptDetail } 
 
 const noHints: FreeSetupHints = { freeOnlineOff: false, providersWithoutKey: [], noLocalModel: false };
 
-suite('Kernivro - paid model confirmation', () => {
+suite('LocalCode - paid model confirmation', () => {
 
 	test('the prompt lists free models that can do the task, with their wait, and how to get more', () => {
 		const busy = [{ name: 'llama-3.3-70b', where: 'Groq', waitMs: 40_000 }, { name: 'openai-fast', where: 'Pollinations', waitMs: 0 }];
@@ -32,7 +32,7 @@ suite('Kernivro - paid model confirmation', () => {
 				'No free model can do this request right now.',
 				'',
 				'Get more free models:',
-				'• Install a local model that runs on this computer for free ("Kernivro: Install Local Model").',
+				'• Install a local model that runs on this computer for free ("LocalCode: Install Local Model").',
 				'• Turn on free online models (Pollinations works without an account).',
 			].join('\n'),
 		]);
@@ -43,8 +43,8 @@ suite('Kernivro - paid model confirmation', () => {
 			paidDeclinedMessage('gpt-5-mini', 'OpenAI', [{ name: 'qwen3:8b', where: 'this computer', waitMs: 0 }], noHints),
 			paidDeclinedMessage('gpt-5-mini', 'OpenAI', [{ name: 'llama-3.3-70b', where: 'Groq', waitMs: 30_000 }], { ...noHints, freeOnlineOff: true }),
 		], [
-			'Kernivro didn\'t use gpt-5-mini (OpenAI, your paid API key). Choose qwen3:8b (this computer) in the model picker to do this for free.',
-			'Kernivro didn\'t use gpt-5-mini (OpenAI, your paid API key). llama-3.3-70b (Groq) is free again in 30 s; try again then. Turn on free online models with "Kernivro: Enable Free Online Models".',
+			'LocalCode didn\'t use gpt-5-mini (OpenAI, your paid API key). Choose qwen3:8b (this computer) in the model picker to do this for free.',
+			'LocalCode didn\'t use gpt-5-mini (OpenAI, your paid API key). llama-3.3-70b (Groq) is free again in 30 s; try again then. Turn on free online models with "LocalCode: Enable Free Online Models".',
 		]);
 	});
 

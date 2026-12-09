@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// The Kernivro onboarding modal (core, `src/vs/workbench/contrib/localCodeOnboarding/`) talks to
+// The LocalCode onboarding modal (core, `src/vs/workbench/contrib/localCodeOnboarding/`) talks to
 // this extension through `localcode.onboarding.*` commands. The contract types below are a copy of
 // `src/vs/workbench/contrib/localCodeOnboarding/common/localCodeOnboarding.ts`; keep them in sync.
 
@@ -28,7 +28,7 @@ export interface IOnboardingState {
 	accounts: IOnboardingAccounts;
 }
 
-/** Which Kernivro connections exist: the official extensions installed, and paid API keys saved. */
+/** Which LocalCode connections exist: the official extensions installed, and paid API keys saved. */
 export interface IOnboardingAccounts { claudeCode: boolean; codex: boolean; anthropicKey: boolean; openaiKey: boolean }
 
 /** The official extension to connect: Anthropic's Claude Code or OpenAI's Codex. */
@@ -268,9 +268,9 @@ export function joinFailureResult(failure: JoinFetchFailure, target: JoinTargetI
 		case 'wrongCode':
 			return { kind: 'wrongCode' };
 		case 'unreachable':
-			return { kind: 'unreachable', message: `Can't reach ${target.address}:${target.port}. Check that ${target.name} is sharing its models, that both computers are on the same network, and that its firewall allows Kernivro.` };
+			return { kind: 'unreachable', message: `Can't reach ${target.address}:${target.port}. Check that ${target.name} is sharing its models, that both computers are on the same network, and that its firewall allows LocalCode.` };
 		case 'error':
-			return { kind: 'error', message: `${target.name} answered with an error (${failure.status}). Make sure it runs Kernivro and is sharing its models.` };
+			return { kind: 'error', message: `${target.name} answered with an error (${failure.status}). Make sure it runs LocalCode and is sharing its models.` };
 	}
 }
 

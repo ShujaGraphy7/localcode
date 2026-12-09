@@ -14,7 +14,7 @@ const localModel = (name: string, parameterSize: string): LocalModel => ({ id: `
 const onlineModels = (id: string, names: string[], toolCalling?: boolean) =>
 	toOnlineModels(onlineEndpoint(spec(id), id === 'openrouter' ? 'key' : undefined), names.map(name => ({ name, toolCalling })));
 
-suite('Kernivro - free online models', () => {
+suite('LocalCode - free online models', () => {
 
 	test('rate limit answers: 402 free limit, 503 with Retry-After, other errors ignored', () => {
 		const pollinations = toRateLimitedError(402, '{"error":{"message":"Free limit reached: 1 image every 45 seconds per IP. Retry after 16s, or get unlimited images"}}');

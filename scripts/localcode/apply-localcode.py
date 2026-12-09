@@ -34,11 +34,11 @@ def edit(rel, fn):
 def product(text):
 	data = json.loads(text, object_pairs_hook=OrderedDict)
 	data.update({
-		# The product is called Kernivro (renamed from LocalCode in v0.5.0). nameShort stays
+		# The product is called LocalCode (v0.5.0 briefly showed the name Kernivro). nameShort stays
 		# "LocalCode": it is the Electron app name, which names the user-data folder, the Keychain item
 		# ("LocalCode Safe Storage") and the executable, so updates keep settings, API keys and installs.
 		'nameShort': 'LocalCode',
-		'nameLong': 'Kernivro',
+		'nameLong': 'LocalCode',
 		'applicationName': 'localcode',
 		'dataFolderName': '.localcode',
 		'sharedDataFolderName': '.localcode-shared',
@@ -46,10 +46,10 @@ def product(text):
 		'serverDataFolderName': '.localcode-server',
 		'tunnelApplicationName': 'localcode-tunnel',
 		'win32DirName': 'LocalCode',
-		'win32NameVersion': 'Kernivro',
+		'win32NameVersion': 'LocalCode',
 		'win32RegValueName': 'LocalCode',
 		'win32AppUserModelId': 'LocalCode.LocalCode',
-		'win32ShellNameShort': '&Kernivro',
+		'win32ShellNameShort': 'L&ocalCode',
 		'win32MutexName': 'localcode',
 		'darwinBundleIdentifier': 'app.localcode.editor',
 		# LocalCode's own installer ids, so it never upgrades or replaces an installed Code - OSS.
@@ -177,11 +177,11 @@ def getting_started_content(text):
 """
 	setup_step = """const LocalCodeSetupStep: BuiltinGettingStartedStep = {
 	id: 'localcodeSetup',
-	title: localize('gettingStarted.localcodeSetup.title', "Personalize Kernivro"),
+	title: localize('gettingStarted.localcodeSetup.title', "Personalize LocalCode"),
 	description: localize('gettingStarted.localcodeSetup.description.interpolated', "Open the setup guide to choose the language for AI explanations, a theme, online or local-only models, a free local model to install, the battery mode, Learn mode and classroom sharing.\\n{0}", Button(localize('gettingStarted.localcodeSetup.button', "Open the Setup Guide"), 'command:localcode.setup')),
 	completionEvents: ['onCommand:localcode.setup'],
 	media: {
-		type: 'svg', altText: 'Kernivro settings', path: 'settings.svg'
+		type: 'svg', altText: 'LocalCode settings', path: 'settings.svg'
 	},
 };
 
@@ -193,11 +193,11 @@ def getting_started_content(text):
 		start = text.index("const CopilotStepTitle = ")
 		end = text.index("export const walkthroughs: GettingStartedWalkthroughContent = [")
 		text = text[:start] + step + text[end:]
-		text = text.replace('"Get started with VS Code")', '"Get started with Kernivro")', 1)
-		text = text.replace("'Setup VS Code')", "'Set Up Kernivro')", 1)
+		text = text.replace('"Get started with VS Code")', '"Get started with LocalCode")', 1)
+		text = text.replace("'Setup VS Code')", "'Set Up LocalCode')", 1)
 		text = re.sub(r"(\t\t\t\tcreateCopilotSetupStep\([^\n]*\n)+", "\t\t\t\tLocalCodeAIStep,\n", text, count=1)
 	# Renamed from LocalCode (v0.5.0).
-	text = text.replace('"Get started with LocalCode")', '"Get started with Kernivro")', 1).replace("'Set Up LocalCode')", "'Set Up Kernivro')", 1)
+	text = text.replace('"Get started with LocalCode")', '"Get started with LocalCode")', 1).replace("'Set Up LocalCode')", "'Set Up LocalCode')", 1)
 	# Second Setup step: the Set Up LocalCode wizard (language, online models, battery, Learn mode).
 	if 'LocalCodeSetupStep' in text:
 		return re.sub(r"const LocalCodeSetupStep: BuiltinGettingStartedStep = \{.*?\n\};\n\n", lambda _: setup_step, text, count=1, flags=re.S)
@@ -370,7 +370,7 @@ edit('build/gulpfile.vscode.ts', packaging_without_copilot)
 # Windows setup: the update progress text names the product ("Updating Visual Studio Code...").
 
 def setup_update_message(text):
-	return re.sub(r'^(UpdatingVisualStudioCode=.*)$', lambda m: m.group(1).replace('Visual Studio Code', 'Kernivro').replace('LocalCode', 'Kernivro'), text, flags=re.M)
+	return re.sub(r'^(UpdatingVisualStudioCode=.*)$', lambda m: m.group(1).replace('Visual Studio Code', 'LocalCode').replace('LocalCode', 'LocalCode'), text, flags=re.M)
 
 
 # Windows background updates: VS Code's update helper (inno_updater v0.26) only applies versioned
@@ -505,11 +505,11 @@ def product_localcode_version(text):
 def about_localcode_version(details_fn):
 	def patch(text):
 		if 'localCodeVersion' in text:
-			return text.replace('"LocalCode: {0}"', '"Kernivro: {0}"', 1)  # renamed in v0.5.0
+			return text.replace('"LocalCode: {0}"', '"LocalCode: {0}"', 1)  # renamed in v0.5.0
 		return text.replace(
 			f'\tconst details = {details_fn}(true);\n\tconst detailsToCopy = {details_fn}(false);\n',
 			'\t// LocalCode: its own version above VS Code\'s.\n'
-			'\tconst localCodeVersion = localize(\'localCodeVersion\', "Kernivro: {0}", productService.localCodeVersion ?? localize(\'localCodeDevelopmentBuild\', "Development Build"));\n'
+			'\tconst localCodeVersion = localize(\'localCodeVersion\', "LocalCode: {0}", productService.localCodeVersion ?? localize(\'localCodeDevelopmentBuild\', "Development Build"));\n'
 			f'\tconst details = `${{localCodeVersion}}\\n${{{details_fn}(true)}}`;\n'
 			f'\tconst detailsToCopy = `${{localCodeVersion}}\\n${{{details_fn}(false)}}`;\n', 1)
 	return patch
@@ -519,7 +519,7 @@ edit('src/vs/base/common/product.ts', product_localcode_version)
 edit('src/vs/platform/dialogs/electron-browser/dialog.ts', about_localcode_version('getDetails'))
 edit('src/vs/workbench/browser/parts/dialogs/dialog.ts', about_localcode_version('detailString'))
 
-# ---- Kernivro window shell: contrib/localCodeShell/ is Kernivro's own folder (animation level,
+# ---- LocalCode window shell: contrib/localCodeShell/ is LocalCode's own folder (animation level,
 # window-width classes, responsive side bars, and the styles of the calm redesign on top of VS
 # Code's Modern UI); register it. Its few custom CSS properties are declared for stylelint.
 def localcode_shell_import(text):
@@ -552,17 +552,17 @@ edit('build/lib/stylelint/vscode-known-variables.json', known_css_variables)
 def mac_display_name(text):
 	if 'productDisplayName' in text:
 		return text
-	return text.replace("\tproductAppName: product.nameLong,\n", "\tproductAppName: product.nameLong,\n\tproductDisplayName: product.nameLong, // Kernivro: Dock and Finder name\n", 1)
+	return text.replace("\tproductAppName: product.nameLong,\n", "\tproductAppName: product.nameLong,\n\tproductDisplayName: product.nameLong, // LocalCode: Dock and Finder name\n", 1)
 
 
 edit('build/lib/electron.ts', mac_display_name)
 
 
-# ---- Settings editor labels: Kernivro's settings keep their `localcode.` keys (so existing
+# ---- Settings editor labels: LocalCode's settings keep their `localcode.` keys (so existing
 # settings.json files keep working), but the Settings editor shows the product name in their
-# labels ("Kernivro › Ui: Animations" instead of "Localcode › Ui: Animations").
+# labels ("LocalCode › Ui: Animations" instead of "Localcode › Ui: Animations").
 def settings_label_product_name(text):
-	line = "knownTermMappings.set('localcode', 'Kernivro'); // Kernivro: settings keys keep the localcode prefix\n"
+	line = "knownTermMappings.set('localcode', 'LocalCode'); // LocalCode: settings keys keep the localcode prefix\n"
 	if line in text:
 		return text
 	text = re.sub(r"knownTermMappings\.set\('localcode', '[^']*'\); // [^\n]*\n", '', text)  # an earlier product name
@@ -574,27 +574,27 @@ edit('src/vs/workbench/contrib/preferences/common/preferences.ts', settings_labe
 
 
 # ---- Frosted glass (blurred menus, Command Palette and pop-ups) is off by default: blur costs GPU
-# time on ordinary computers. It can still be turned on in Kernivro Settings → Appearance.
+# time on ordinary computers. It can still be turned on in LocalCode Settings → Appearance.
 def frosted_glass_off(text):
 	return re.sub(
 		r"(\t\t\t\[LayoutSettings\.MODERN_UI_FROSTED_GLASS\]: \{\n\t\t\t\ttype: 'boolean',\n\t\t\t\tdefault: )true,",
-		r"\1false, // Kernivro: blur costs GPU time", text, count=1)
+		r"\1false, // LocalCode: blur costs GPU time", text, count=1)
 
 
 edit('src/vs/workbench/browser/workbench.contribution.ts', frosted_glass_off)
 
 
-# ---- Windows setup: v0.5.0 renamed the app's shortcuts from "LocalCode" to "Kernivro" (nameLong).
-# Remove the old shortcuts when updating, so Start menu and desktop don't show both.
+# ---- Windows setup: v0.5.0 named the app's shortcuts "Kernivro"; from v0.5.1 they are "LocalCode"
+# again. Remove the Kernivro shortcuts when updating, so Start menu and desktop don't show both.
 OLD_SHORTCUTS = (
-	'Type: files; Name: "{group}\\LocalCode.lnk"\n'
-	'Type: files; Name: "{autodesktop}\\LocalCode.lnk"\n'
-	'Type: files; Name: "{userappdata}\\Microsoft\\Internet Explorer\\Quick Launch\\LocalCode.lnk"\n'
+	'Type: files; Name: "{group}\\Kernivro.lnk"\n'
+	'Type: files; Name: "{autodesktop}\\Kernivro.lnk"\n'
+	'Type: files; Name: "{userappdata}\\Microsoft\\Internet Explorer\\Quick Launch\\Kernivro.lnk"\n'
 )
 
 
 def setup_remove_old_shortcuts(text):
-	if '\\LocalCode.lnk"' in text:
+	if '\\Kernivro.lnk"' in text:
 		return text
 	return text.replace('[InstallDelete]\n', '[InstallDelete]\n' + OLD_SHORTCUTS, 1)
 
@@ -603,7 +603,7 @@ edit('build/win32/code.iss', setup_remove_old_shortcuts)
 
 
 # ---- Product name in messages: nameShort stays "LocalCode" (see product.json above), so messages
-# that show it use nameLong ("Kernivro") instead. Only lines that build a localized message change.
+# that show it use nameLong ("LocalCode") instead. Only lines that build a localized message change.
 
 def messages_use_long_name(text):
 	return ''.join(line.replace('productService.nameShort', 'productService.nameLong') if 'localize(' in line else line for line in text.splitlines(keepends=True))

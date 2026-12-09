@@ -1,6 +1,11 @@
 # Changelog
 
-Kernivro's versions (called LocalCode before v0.5.0) follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. Kernivro is based on VS Code 1.149.
+LocalCode's versions (v0.5.0 was released as Kernivro) follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
+
+## v0.5.1 — Back to the LocalCode name
+
+- **The name stays LocalCode.** v0.5.0 was released as Kernivro; this update brings back the LocalCode name everywhere (app, menus, settings, themes, setup guide and installers). Everything else from v0.5.0 stays: the calm design, the light theme, and local-first models with a question before paid use.
+- Updating keeps your settings, API keys, models and chat history. On a Mac the update installs as **LocalCode.app**; you can delete **Kernivro.app**. On Windows the update removes the Kernivro shortcuts.
 
 ## v0.5.0 — Kernivro: a new name, a calm design and local-first models
 

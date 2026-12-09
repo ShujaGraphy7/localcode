@@ -26,7 +26,7 @@ export interface UsageRecord {
 	readonly newTurn: boolean;
 }
 
-/** Totals since Kernivro was first used. */
+/** Totals since LocalCode was first used. */
 export interface UsageTotals {
 	/** Epoch milliseconds of the first recorded request. */
 	readonly firstUse: number;

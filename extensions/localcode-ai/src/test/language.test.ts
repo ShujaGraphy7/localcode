@@ -6,7 +6,7 @@
 import assert from 'assert';
 import { languageInstruction } from '../models/language';
 
-suite('Kernivro - explanation language', () => {
+suite('LocalCode - explanation language', () => {
 
 	test('auto follows the display language and skips English', () => {
 		assert.deepStrictEqual(

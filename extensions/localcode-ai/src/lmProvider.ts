@@ -110,7 +110,7 @@ export interface ProviderDeps {
 /**
  * Exposes models to the editor's chat model picker. One instance serves vendor `localcode`
  * (models on this machine, plus "Auto"), one vendor `localcode-online` (free online models,
- * only after the user enables them) and one vendor `localcode-shared` (models other Kernivro
+ * only after the user enables them) and one vendor `localcode-shared` (models other LocalCode
  * computers on the local network share).
  */
 /** Smallest context window a failed local request is retried with. */
@@ -239,13 +239,13 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			const count = new Set(filterPool(localAndShared, pools.localPool).map(m => m.name)).size;
 			autoEntries.push(autoInfo(AUTO_LOCAL_ID, 'Auto (Local)',
 				pools.localPool.length ? `best of ${count} chosen local models` : 'best of your local models',
-				'Picks the best model on this computer or shared on your local network for each request. Nothing is sent to the internet. Choose which models it uses with "Kernivro: Choose Auto Models".'));
+				'Picks the best model on this computer or shared on your local network for each request. Nothing is sent to the internet. Choose which models it uses with "LocalCode: Choose Auto Models".'));
 		}
 		if (autoOnline.length) {
 			const count = new Set(filterPool(this.online.models, pools.onlinePool).map(poolKey)).size;
 			autoEntries.push(autoInfo(AUTO_ONLINE_ID, 'Auto (Online)',
 				pools.onlinePool.length ? `best of ${count} chosen online models` : 'best free online model',
-				'Picks the best free online model for each request and moves on when one is busy; your paid API keys come last, and only after you confirm. Needs the internet; it never falls back to local models. Choose which models it uses with "Kernivro: Choose Auto Models".'));
+				'Picks the best free online model for each request and moves on when one is busy; your paid API keys come last, and only after you confirm. Needs the internet; it never falls back to local models. Choose which models it uses with "LocalCode: Choose Auto Models".'));
 		}
 		infos.unshift(...autoEntries);
 		if (locals.length || onlineOn) {
@@ -257,8 +257,8 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				version: 'auto',
 				detail: onlineOn ? 'local first, then free online' : 'best local model',
 				tooltip: onlineOn
-					? 'Uses your local and shared models first, free online models only when no local one can answer, and your paid API keys last, after you confirm each request. Choose which models it uses with "Kernivro: Choose Auto Models".'
-					: 'Picks the best local model for each request. Turn on free online models with the "Kernivro: Enable Free Online Models" command, and choose which models Auto uses with "Kernivro: Choose Auto Models".',
+					? 'Uses your local and shared models first, free online models only when no local one can answer, and your paid API keys last, after you confirm each request. Choose which models it uses with "LocalCode: Choose Auto Models".'
+					: 'Picks the best local model for each request. Turn on free online models with the "LocalCode: Enable Free Online Models" command, and choose which models Auto uses with "LocalCode: Choose Auto Models".',
 				maxInputTokens: contextLength,
 				maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
 				capabilities: { toolCalling: true, imageInput: false },
@@ -307,7 +307,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		const pools = readAutoPools();
 		if (mode === 'online') {
 			if (!filterPool(this.online.models, pools.onlinePool).length && !paidPool(this.online.models, pools.onlinePool).length) {
-				throw new Error('Auto (Online) needs free online models. Turn them on with "Kernivro: Enable Free Online Models", or choose Auto or Auto (Local).');
+				throw new Error('Auto (Online) needs free online models. Turn them on with "LocalCode: Enable Free Online Models", or choose Auto or Auto (Local).');
 			}
 			if (!this.connectivity.online && !(await this.connectivity.check())) {
 				throw new Error('Auto (Online) needs the internet, and you\'re offline. Choose Auto or Auto (Local) in the model picker to use local models.');
@@ -408,7 +408,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		}
 		if (this.staleWarned.get(pool) !== key) {
 			this.staleWarned.set(pool, key);
-			this.log.warn(`Auto: none of the chosen ${pool} models (${names.join(', ')}) is available; using all ${pool} models. Run "Kernivro: Choose Auto Models" to update the list.`);
+			this.log.warn(`Auto: none of the chosen ${pool} models (${names.join(', ')}) is available; using all ${pool} models. Run "LocalCode: Choose Auto Models" to update the list.`);
 		}
 	}
 
@@ -423,7 +423,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			}
 			return hadCandidates
 				? 'Every free online model is busy (free limits). Try again in a moment, or choose Auto or Auto (Local).'
-				: 'No free online model can handle this request. Choose Auto or Auto (Local), or change your Auto models with "Kernivro: Choose Auto Models".';
+				: 'No free online model can handle this request. Choose Auto or Auto (Local), or change your Auto models with "LocalCode: Choose Auto Models".';
 		}
 		if (mode === 'local') {
 			return 'No local or shared model is available. Start Ollama or LM Studio, or choose Auto (Online) or Auto.';

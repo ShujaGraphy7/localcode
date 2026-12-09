@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Contract of the `localcode.settings.*` commands the Kernivro Settings editor (core) calls. The
+// Contract of the `localcode.settings.*` commands the LocalCode Settings editor (core) calls. The
 // same types are in `src/vs/workbench/contrib/localCodeSettings/common/localCodeSettings.ts`; keep
 // both in sync.
 
@@ -16,7 +16,7 @@ export interface ISettingsModel {
 	readonly parameterSize?: string;
 	/** Model id, for actions on it. */
 	readonly id?: string;
-	/** Whether Kernivro can delete it (installed with Ollama). */
+	/** Whether LocalCode can delete it (installed with Ollama). */
 	readonly deletable?: boolean;
 }
 
