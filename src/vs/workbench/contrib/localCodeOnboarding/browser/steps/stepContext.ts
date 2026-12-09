@@ -10,7 +10,7 @@ import { IOpenerService } from '../../../../../platform/opener/common/opener.js'
 import { IWorkbenchThemeService } from '../../../../services/themes/common/workbenchThemeService.js';
 import { IApiKeyProvider, IConnectExtensionKind, IHuggingFaceRepo, IInstallStatus, ILocalCodeOnboardingBackend, IOnboardingModel, IOnboardingSettings, IOnboardingState, ISettingsPatch } from '../../common/localCodeOnboarding.js';
 
-/** Steps of the LocalCode onboarding, in order. */
+/** Steps of the Kernivro onboarding, in order. */
 export const enum LocalCodeOnboardingStepId {
 	Welcome = 'welcome',
 	Theme = 'theme',

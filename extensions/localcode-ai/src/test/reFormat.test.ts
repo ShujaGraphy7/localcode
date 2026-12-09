@@ -6,7 +6,7 @@
 import assert from 'assert';
 import { extractCFunction, formatCapa, formatDie, formatFloss, formatPythonRecovery, formatRizinFunctions, formatRizinXrefs, formatYara, isSafeRizinTarget, parseJsonOutput, pycdcOutcome } from '../models/reTools/format';
 
-suite('LocalCode - reverse-engineering engine output', () => {
+suite('Kernivro - reverse-engineering engine output', () => {
 
 	test('rizin targets: names and addresses only, no command injection', () => {
 		assert.deepStrictEqual(['main', 'sym.imp.getenv', 'fcn.00401000', '0x100000960', 'entry0', 'main; !rm -rf ~', 'main|cat', 'x @ y', '`id`', '', 'a'.repeat(300)].map(isSafeRizinTarget),

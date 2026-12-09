@@ -1490,7 +1490,14 @@
 		"--menu-activity-bar-hover-outline",
 		"--menu-activity-bar-active-foreground",
 		"--menu-activity-bar-active-background",
-		"--menu-activity-bar-separator-color"
+		"--menu-activity-bar-separator-color",
+		"--lc-duration-fast",
+		"--lc-duration",
+		"--lc-duration-slow",
+		"--lc-ease",
+		"--lc-rise",
+		"--lc-radius",
+		"--lc-radius-small"
 	],
 	"sizes": [
 		"--segmented-icon-toggle-cell-radius",

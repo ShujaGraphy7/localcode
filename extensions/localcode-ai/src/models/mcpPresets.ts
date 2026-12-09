@@ -52,7 +52,7 @@ export const MCP_PRESETS: readonly McpPreset[] = [
 			'Install Java 21 and Ghidra (ghidra-sre.org).',
 			'Download GhidraMCP from its releases page; in Ghidra choose File → Install Extensions, add the zip, restart, and enable it under File → Configure → Developer.',
 			'Install the Python packages: pip install mcp requests',
-			'Choose bridge_mcp_ghidra.py from the GhidraMCP download when LocalCode asks for it.',
+			'Choose bridge_mcp_ghidra.py from the GhidraMCP download when Kernivro asks for it.',
 			'Keep Ghidra open with a program loaded while you chat.',
 		],
 	},

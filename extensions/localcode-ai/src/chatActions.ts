@@ -17,13 +17,13 @@ interface ModelPickItem extends vscode.QuickPickItem {
 }
 
 /**
- * Retry with Another Model: pick a LocalCode chat model, then send `prompt` again with it.
+ * Retry with Another Model: pick a Kernivro chat model, then send `prompt` again with it.
  * Without a prompt, the chat opens with only the model switched.
  */
 export async function retryWithModel(prompt?: string): Promise<void> {
 	const models = (await vscode.lm.selectChatModels()).filter(m => m.vendor in VENDOR_LABELS);
 	if (!models.length) {
-		vscode.window.showInformationMessage(vscode.l10n.t('No LocalCode models are available. Start Ollama or LM Studio, or turn on free online models.'));
+		vscode.window.showInformationMessage(vscode.l10n.t('No Kernivro models are available. Start Ollama or LM Studio, or turn on free online models.'));
 		return;
 	}
 	const vendorOrder = Object.keys(VENDOR_LABELS);

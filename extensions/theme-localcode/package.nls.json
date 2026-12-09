@@ -1,5 +1,6 @@
 {
-	"displayName": "LocalCode Theme",
-	"description": "The default dark theme for LocalCode",
-	"themeLabel": "LocalCode Dark"
+	"displayName": "Kernivro Theme",
+	"description": "The default dark and light themes for Kernivro",
+	"themeLabel": "Kernivro Dark",
+	"themeLabelLight": "Kernivro Light"
 }

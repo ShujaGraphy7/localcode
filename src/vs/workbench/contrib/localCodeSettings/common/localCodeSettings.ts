@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// LocalCode's own settings editor (not upstream VS Code). It reads and writes `localcode.*`
-// settings directly and asks the LocalCode AI extension for live state through the
+// Kernivro's own settings editor (not upstream VS Code). It reads and writes `localcode.*`
+// settings directly and asks the Kernivro AI extension for live state through the
 // `localcode.settings.*` commands below. The contract types are copied in
 // `extensions/localcode-ai/src/models/settingsInfo.ts`; keep both in sync.
 
@@ -17,7 +17,7 @@ export interface ISettingsModel {
 	readonly parameterSize?: string;
 	/** Model id, for actions on it. */
 	readonly id?: string;
-	/** Whether LocalCode can delete it (installed with Ollama). */
+	/** Whether Kernivro can delete it (installed with Ollama). */
 	readonly deletable?: boolean;
 }
 
@@ -112,7 +112,7 @@ export interface ISettingsCodebase {
 /** What the settings editor can do with an online provider's key. */
 export type SettingsProviderAction = 'getKey' | 'pasteKey' | 'removeKey';
 
-/** Command ids. `Open` is registered by core; the others by the LocalCode AI extension. */
+/** Command ids. `Open` is registered by core; the others by the Kernivro AI extension. */
 export const enum LocalCodeSettingsCommands {
 	Open = 'localcode.settings.open',
 	GetInfo = 'localcode.settings.getInfo',
@@ -120,5 +120,5 @@ export const enum LocalCodeSettingsCommands {
 	ShowInstallOffer = 'localcode.settings.showInstallOffer',
 }
 
-/** Where the user's LocalCode documentation lives. */
+/** Where the user's Kernivro documentation lives. */
 export const LOCAL_CODE_DOCS_URL = 'https://github.com/ShujaGraphy7/localcode/tree/main/docs';

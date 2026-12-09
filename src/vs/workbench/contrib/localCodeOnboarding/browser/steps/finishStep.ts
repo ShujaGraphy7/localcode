@@ -39,7 +39,7 @@ export const finishStep: ILocalCodeOnboardingStep = {
 		});
 		renderRow(list, localize('lco.shortcut.tab', "Accept an Autocomplete Suggestion"), [createKbd(localize('lco.shortcut.tabKey', "Tab"))]);
 		renderRow(list, localize('lco.shortcut.slash', "Slash Commands in Chat"), [createKbd('/explain'), ' ', createKbd('/fix'), ' ', createKbd('/tests')]);
-		append(container, $('.lco-hint')).textContent = localize('lco.finish.more', "Reverse engineering, codebase search, MCP tools, web search and security scans are in LocalCode Settings. Nothing extra is downloaded until you choose it.");
-		append(container, $('.lco-hint.lco-finish-hint')).textContent = localize('lco.finish.hint', "Open this guide again any time with LocalCode: Set Up LocalCode from the Command Palette.");
+		append(container, $('.lco-hint')).textContent = localize('lco.finish.more', "Reverse engineering, codebase search, MCP tools, web search and security scans are in Kernivro Settings. Nothing extra is downloaded until you choose it.");
+		append(container, $('.lco-hint.lco-finish-hint')).textContent = localize('lco.finish.hint', "Open this guide again any time with Kernivro: Set Up Kernivro from the Command Palette.");
 	},
 };

@@ -6,7 +6,7 @@
 import { FetchLike, LocalModelError } from './localModels';
 import { readNdjson } from './streaming';
 
-/** A free model LocalCode can install through Ollama. Sizes are the download sizes in the Ollama library. */
+/** A free model Kernivro can install through Ollama. Sizes are the download sizes in the Ollama library. */
 export interface CatalogModel {
 	readonly name: string;
 	/** `chat` models handle chat and agent mode (they call tools); `tab` models do Tab autocomplete. */

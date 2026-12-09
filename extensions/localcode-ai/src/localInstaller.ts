@@ -109,7 +109,7 @@ function errorMessage(e: unknown): string {
 	return e instanceof Error ? e.message : String(e);
 }
 
-/** Models LocalCode can delete: installed in an Ollama on this computer or network. */
+/** Models Kernivro can delete: installed in an Ollama on this computer or network. */
 function isDeletable(model: LocalModel): boolean {
 	return model.endpoint.kind === 'ollama' && !model.endpoint.shared && !model.endpoint.online;
 }
@@ -133,9 +133,13 @@ export class LocalModelInstaller implements vscode.Disposable {
 	private readonly statusItem = vscode.window.createStatusBarItem('localcode.install', vscode.StatusBarAlignment.Right, 99);
 	private hideTimer: ReturnType<typeof setTimeout> | undefined;
 	private current: IInstallStatus = { state: 'idle' };
+	/** What the status bar tooltip shows now, so it is only replaced when that changes. */
+	private tooltipKey: string | undefined;
+	/** The status bar menu while it is open; its title shows the live progress. */
+	private progressPick: vscode.QuickPick<vscode.QuickPickItem & { cancel: boolean }> | undefined;
 
 	constructor(private readonly service: LocalModelService, private readonly log: vscode.LogOutputChannel) {
-		this.statusItem.name = 'LocalCode Model Download';
+		this.statusItem.name = 'Kernivro Model Download';
 	}
 
 	/** Whether Ollama runs; if not, explains how to get it. */
@@ -146,7 +150,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		const download = 'Download Ollama';
 		const retry = 'Retry';
 		const choice = await vscode.window.showWarningMessage(
-			'LocalCode installs local models with Ollama, which is not running.',
+			'Kernivro installs local models with Ollama, which is not running.',
 			{ detail: 'Install Ollama (free) and start it, then try again. Models you install run entirely on this computer.' },
 			download, retry);
 		if (choice === download) {
@@ -413,7 +417,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		if (!model) {
 			if (!deletable.length) {
 				vscode.window.showInformationMessage(this.service.models.length
-					? 'Only models installed with Ollama can be deleted from LocalCode. Delete other models in the app that downloaded them, such as LM Studio.'
+					? 'Only models installed with Ollama can be deleted from Kernivro. Delete other models in the app that downloaded them, such as LM Studio.'
 					: 'No local models are installed.');
 				return false;
 			}
@@ -441,7 +445,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		const lastModel = this.service.models.filter(m => !m.endpoint.shared && !m.endpoint.online).length === 1;
 		const notes = [
 			`This removes it from Ollama${model.sizeBytes ? ` and frees about ${sizeText(model)} of disk space` : ''}. You can install it again later.`,
-			usedForTab ? 'It is your Tab autocomplete model; LocalCode will pick another one.' : undefined,
+			usedForTab ? 'It is your Tab autocomplete model; Kernivro will pick another one.' : undefined,
 			inAutoPool ? 'It is removed from the models Auto may use.' : undefined,
 			lastModel ? 'It is your only local model: chat will need an online or shared model, or a new local model.' : undefined,
 		].filter(Boolean).join('\n\n');
@@ -479,7 +483,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 	async install(name: string, role: 'chat' | 'tab' | undefined): Promise<IInstallOutcome> {
 		if (this.download) {
 			if (this.download.cancelled) {
-				this.flash('$(info) Checking a cancelled download', `Wait a moment: LocalCode is checking that the download of **${this.download.name}** stopped.`, 4000);
+				this.flash('$(info) Checking a cancelled download', `Wait a moment: Kernivro is checking that the download of **${this.download.name}** stopped.`, 4000);
 			} else {
 				this.flash('$(info) A model is already downloading', `Wait for **${this.download.name}** to finish, or cancel it from the status bar.`, 4000);
 			}
@@ -539,19 +543,42 @@ export class LocalModelInstaller implements vscode.Disposable {
 		return { kind: 'installed' };
 	}
 
-	/** Asks (without a dialog) whether to cancel the running download. */
+	/**
+	 * Clicking the status bar entry: the live size and speed (updated while open), with Cancel and
+	 * Keep downloading. Asks without a dialog.
+	 */
 	async cancelWithConfirmation(): Promise<void> {
 		const download = this.download;
 		if (!download) {
 			return;
 		}
-		const picked = await vscode.window.showQuickPick([
+		const pick = vscode.window.createQuickPick<vscode.QuickPickItem & { cancel: boolean }>();
+		pick.items = [
 			{ label: '$(circle-slash) Cancel download', cancel: true },
 			{ label: '$(cloud-download) Keep downloading', cancel: false },
-		], { title: `Downloading ${download.name}` });
-		if (picked?.cancel) {
+		];
+		this.progressPick = pick;
+		this.updateProgressPick();
+		const cancel = await new Promise<boolean>(resolve => {
+			pick.onDidAccept(() => resolve(!!pick.selectedItems[0]?.cancel));
+			pick.onDidHide(() => resolve(false));
+			pick.show();
+		});
+		this.progressPick = undefined;
+		pick.dispose();
+		if (cancel && this.download === download) {
 			this.cancel();
 		}
+	}
+
+	/** Shows the current download's percentage, size and speed in the open status bar menu. */
+	private updateProgressPick(): void {
+		if (!this.progressPick || !this.current.name) {
+			return;
+		}
+		const percent = this.current.fraction !== undefined ? ` — ${Math.floor(this.current.fraction * 100)}%` : '';
+		this.progressPick.title = `Downloading ${this.current.name}${percent}`;
+		this.progressPick.placeholder = this.current.detail;
 	}
 
 	cancel(): void {
@@ -563,23 +590,38 @@ export class LocalModelInstaller implements vscode.Disposable {
 		}
 	}
 
-	/** The minimal status bar entry: icon, small bar and percentage; details and Cancel on hover. */
+	/**
+	 * The minimal status bar entry: icon, small bar and percentage. Its hover has Cancel and stays the
+	 * same for each phase (starting, downloading, cancelling): changing a tooltip redraws an open
+	 * hover, so live numbers there made it blink. Size and speed are in the click menu instead.
+	 */
 	private showProgress(name: string, fraction: number | undefined, detail: string): void {
 		const percent = fraction !== undefined ? Math.floor(fraction * 100) : undefined;
 		const cells = 8;
 		const filled = percent !== undefined ? Math.round((percent / 100) * cells) : 0;
-		this.statusItem.text = percent !== undefined ? `$(cloud-download) ${'▰'.repeat(filled)}${'▱'.repeat(cells - filled)} ${percent}%` : `$(loading~spin) ${detail}`;
-		const tooltip = new vscode.MarkdownString(`**Installing ${name}**${percent !== undefined ? ` — ${percent}%` : ''}\n\n${detail}\n\n[Cancel download](command:localcode.cancelInstall)`, true);
-		tooltip.isTrusted = { enabledCommands: ['localcode.cancelInstall'] };
-		this.statusItem.tooltip = tooltip;
-		this.statusItem.command = 'localcode.cancelInstallWithConfirmation';
+		const text = percent !== undefined ? `$(cloud-download) ${'▰'.repeat(filled)}${'▱'.repeat(cells - filled)} ${percent}%` : `$(loading~spin) ${detail}`;
+		if (this.statusItem.text !== text) {
+			this.statusItem.text = text;
+		}
+		const phase = this.download?.cancelled ? 'Cancelling…' : percent !== undefined ? 'Click for size and speed.' : detail;
+		const tooltipKey = `${name}\n${phase}`;
+		if (this.tooltipKey !== tooltipKey) {
+			this.tooltipKey = tooltipKey;
+			const tooltip = new vscode.MarkdownString(`**Installing ${name}**\n\n${phase}\n\n[Cancel download](command:localcode.cancelInstall)`, true);
+			tooltip.isTrusted = { enabledCommands: ['localcode.cancelInstall'] };
+			this.statusItem.tooltip = tooltip;
+			this.statusItem.command = 'localcode.cancelInstallWithConfirmation';
+		}
 		this.statusItem.show();
+		this.updateProgressPick();
 	}
 
 	/** Shows a result in the same status bar entry for a few seconds, then hides it. */
 	private flash(text: string, tooltip: string, ms: number): void {
 		const md = new vscode.MarkdownString(tooltip, true);
 		md.isTrusted = { enabledCommands: ['localcode.useForTab', 'localcode.installModel'] };
+		this.tooltipKey = undefined;
+		this.progressPick?.hide();
 		this.statusItem.text = text;
 		this.statusItem.tooltip = md;
 		this.statusItem.command = undefined;
@@ -636,7 +678,7 @@ export class LocalModelInstaller implements vscode.Disposable {
 		}
 		await context.globalState.update(INSTALL_SUGGESTED_KEY, true);
 		const install = 'Choose a Model…';
-		if (await vscode.window.showInformationMessage('No local models found. Install a free model that suits this computer, so LocalCode also works offline?', install) === install) {
+		if (await vscode.window.showInformationMessage('No local models found. Install a free model that suits this computer, so Kernivro also works offline?', install) === install) {
 			await this.pickAndInstall();
 		}
 	}

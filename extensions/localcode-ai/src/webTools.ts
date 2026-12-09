@@ -11,7 +11,7 @@ import { SearchResult, checkQuery, checkUrl, htmlToText, parseDuckDuckGoHtml, pa
 export const WEB_TOOL_NAMES = ['localcode_webSearch', 'localcode_readPage'];
 
 const CONSENT_KEY = 'localcode.webSearch.consented';
-const USER_AGENT = 'LocalCode';
+const USER_AGENT = 'Kernivro';
 
 function cfg(): vscode.WorkspaceConfiguration {
 	return vscode.workspace.getConfiguration('localcode');
@@ -52,7 +52,7 @@ export class WebTools {
 			return true;
 		}
 		const allow = 'Allow Web Search';
-		const ok = await vscode.window.showInformationMessage('Let the agent search the web?', { modal: true, detail: 'Your search words — never your code — are sent to DuckDuckGo (or Wikipedia, MDN and Stack Exchange), and pages the agent reads are downloaded from their sites. Queries that look like secrets are never sent. You can turn this off any time in LocalCode Settings.' }, allow) === allow;
+		const ok = await vscode.window.showInformationMessage('Let the agent search the web?', { modal: true, detail: 'Your search words — never your code — are sent to DuckDuckGo (or Wikipedia, MDN and Stack Exchange), and pages the agent reads are downloaded from their sites. Queries that look like secrets are never sent. You can turn this off any time in Kernivro Settings.' }, allow) === allow;
 		if (ok) {
 			await this.context.globalState.update(CONSENT_KEY, true);
 		} else {
@@ -74,10 +74,10 @@ export class WebTools {
 	/** Why web access isn't possible right now, or undefined. */
 	private blocked(): string | undefined {
 		if (!webSearchEnabled()) {
-			return 'Web search is turned off. The user can turn it on in LocalCode Settings → Tools & MCP.';
+			return 'Web search is turned off. The user can turn it on in Kernivro Settings → Tools & MCP.';
 		}
 		if (!this.context.globalState.get<boolean>(CONSENT_KEY)) {
-			return 'Web search needs the user\'s permission first (LocalCode Settings → Tools & MCP).';
+			return 'Web search needs the user\'s permission first (Kernivro Settings → Tools & MCP).';
 		}
 		if (!this.connectivity.online) {
 			return 'This computer is offline, so the web can\'t be searched.';
@@ -206,7 +206,7 @@ class WebSearchTool implements vscode.LanguageModelTool<{ query: string; site?: 
 		const confirm = cfg().get<boolean>('webSearch.confirm', true) || !vscode.workspace.isTrusted;
 		return {
 			invocationMessage: `Searching the web for "${options.input.query}"`,
-			...(confirm ? { confirmationMessages: { title: 'Search the web?', message: new vscode.MarkdownString(`LocalCode will send this search to ${options.input.site && options.input.site !== 'any' ? options.input.site : 'DuckDuckGo'}:\n\n> ${options.input.query}`) } } : {}),
+			...(confirm ? { confirmationMessages: { title: 'Search the web?', message: new vscode.MarkdownString(`Kernivro will send this search to ${options.input.site && options.input.site !== 'any' ? options.input.site : 'DuckDuckGo'}:\n\n> ${options.input.query}`) } } : {}),
 		};
 	}
 
@@ -224,7 +224,7 @@ class ReadPageTool implements vscode.LanguageModelTool<{ url: string; start?: nu
 		const confirm = cfg().get<boolean>('webSearch.confirm', true) || !this.web.isKnown(url) || !vscode.workspace.isTrusted;
 		return {
 			invocationMessage: `Reading ${url}`,
-			...(confirm ? { confirmationMessages: { title: 'Open this web page?', message: new vscode.MarkdownString(`LocalCode will download:\n\n${url}`) } } : {}),
+			...(confirm ? { confirmationMessages: { title: 'Open this web page?', message: new vscode.MarkdownString(`Kernivro will download:\n\n${url}`) } } : {}),
 		};
 	}
 

@@ -1,0 +1,39 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*
+ * Kernivro's shared motion and shape values, used by the shell and by Kernivro's own screens
+ * (onboarding, settings, Project Check). Motion follows `lc-motion-*` on the workbench, set by
+ * LocalCodeShellController: full animates opacity and a short rise; reduced only fades; off is
+ * instant. Only `opacity` and `transform` are ever animated, so nothing triggers layout.
+ */
+
+.monaco-workbench {
+	--lc-duration-fast: 100ms;
+	--lc-duration: 160ms;
+	--lc-duration-slow: 200ms;
+	--lc-ease: cubic-bezier(0.2, 0, 0, 1);
+	--lc-rise: 4px;
+	--lc-radius: var(--vscode-cornerRadius-large);
+	--lc-radius-small: var(--vscode-cornerRadius-medium);
+}
+
+.monaco-workbench.lc-motion-reduced {
+	--lc-rise: 0px;
+}
+
+.monaco-workbench.lc-motion-off {
+	--lc-duration-fast: 0ms;
+	--lc-duration: 0ms;
+	--lc-duration-slow: 0ms;
+	--lc-rise: 0px;
+}
+
+/* Standalone surfaces and system settings: the media query always wins. */
+@media (prefers-reduced-motion: reduce) {
+	.monaco-workbench {
+		--lc-rise: 0px;
+	}
+}

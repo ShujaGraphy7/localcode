@@ -74,7 +74,8 @@ export async function chooseAutoModels(deps: AutoDeps): Promise<void> {
 	const chosenOnline = new Set(filterPool(online, pools.onlinePool).map(poolKey));
 	const localItems = itemsFor('local', locals, new Set(filterPool(locals, pools.localPool).map(poolKey)));
 	const onlineItems = itemsFor('online', online.filter(m => !isPaid(m)), chosenOnline);
-	// Paid models stay unticked until the user ticks them, even when the pool is empty.
+	// Paid models are unticked until the user ticks them; with none ticked, Auto may use all of
+	// them as its last resort (after asking each time).
 	const paidItems = itemsFor('paid', online.filter(isPaid), chosenOnline);
 	if (!localItems.length && !onlineItems.length && !paidItems.length) {
 		vscode.window.showInformationMessage(vscode.l10n.t('No models found yet. Start Ollama or LM Studio, or enable free online models, then choose the models Auto uses.'));
@@ -97,7 +98,7 @@ export async function chooseAutoModels(deps: AutoDeps): Promise<void> {
 		title: vscode.l10n.t('Choose Auto Models'),
 		placeHolder: usesAll
 			? paidItems.length
-				? vscode.l10n.t('Select the models Auto may use. All free models are used until you narrow them down; paid models only when ticked.')
+				? vscode.l10n.t('Select the models Auto may use. All free models are used until you narrow them down. Paid models come last and Auto asks first; tick some to use only those.')
 				: vscode.l10n.t('Select the models Auto may use. All models are used until you narrow them down.')
 			: vscode.l10n.t('Select the models Auto may use'),
 		canPickMany: true,
@@ -156,7 +157,7 @@ export async function switchAutoMode(deps: AutoDeps): Promise<void> {
 		items.push({
 			label: vscode.l10n.t('Auto'),
 			description: onlineCount ? vscode.l10n.t('{0} local and {1} online models', localCount, onlineCount) : vscode.l10n.t('{0} local models', localCount),
-			detail: vscode.l10n.t('Best quality: local, shared and online models, with fallback when one is busy or offline.'),
+			detail: vscode.l10n.t('Local and shared models first, then free online models, then your paid API keys after you confirm.'),
 			autoId: AUTO_MODEL_ID,
 		});
 	}
@@ -172,7 +173,7 @@ export async function switchAutoMode(deps: AutoDeps): Promise<void> {
 		items.push({
 			label: vscode.l10n.t('Auto (Online)'),
 			description: vscode.l10n.t('{0} online models', onlineCount),
-			detail: vscode.l10n.t('Only online models: the free ones, and paid ones you chose. Needs the internet.'),
+			detail: vscode.l10n.t('Only online models: free ones first, then your paid API keys after you confirm. Needs the internet.'),
 			autoId: AUTO_ONLINE_ID,
 		});
 	}

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/* LocalCode onboarding modal. Adapted from welcomeOnboarding/browser/media/variationA.css. */
+/* Kernivro onboarding modal. Adapted from welcomeOnboarding/browser/media/variationA.css. */
 
 .lco-overlay {
 	position: fixed;
@@ -12,9 +12,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.4);
-	backdrop-filter: blur(8px);
-	-webkit-backdrop-filter: blur(8px);
+	/* No backdrop blur: it costs GPU time on every frame behind the modal. */
+	background: rgba(0, 0, 0, 0.55);
 	opacity: 0;
 	transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -99,7 +98,7 @@
 	width: 24px;
 	height: 24px;
 	border-radius: var(--vscode-cornerRadius-medium);
-	/* LocalCode brand colors (logo mark) */
+	/* Kernivro brand colors (logo mark) */
 	background: linear-gradient(135deg, #6f7bf7, #67c3dd);
 	color: #ffffff;
 	outline: var(--vscode-strokeThickness) solid var(--vscode-contrastBorder, transparent);
@@ -890,6 +889,35 @@
 	}
 }
 
+/* ---- Step change: the body fades in, rising slightly with full animations ---- */
+
+.monaco-enable-motion .lco-body.lco-step-enter {
+	animation: lco-step-in var(--lc-duration-slow, 200ms) var(--lc-ease, ease-out) both;
+}
+
+@keyframes lco-step-in {
+	from {
+		opacity: 0;
+		transform: translateY(var(--lc-rise, 4px));
+	}
+}
+
+/* ---- Small windows: one column, compact header ---- */
+
+@media (max-width: 520px) {
+	.lco-choice-grid,
+	.lco-choice-grid.lco-three-up,
+	.lco-theme-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.lco-card {
+		width: 100vw;
+		height: 100vh;
+		border-radius: 0;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.lco-overlay,
 	.lco-card,
@@ -901,7 +929,8 @@
 		transition: none !important;
 	}
 
-	.lco-skeleton {
+	.lco-skeleton,
+	.lco-body.lco-step-enter {
 		animation: none;
 	}
 }

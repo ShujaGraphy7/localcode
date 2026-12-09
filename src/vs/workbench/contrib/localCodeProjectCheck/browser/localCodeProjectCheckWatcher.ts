@@ -155,7 +155,7 @@ export class LocalCodeProjectCheckWatcher extends Disposable implements IWorkben
 		try {
 			findings = await this.service.recheck(resources);
 		} catch (error) {
-			this.logService.warn(`[LocalCode project check] re-check failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro project check] re-check failed: ${toErrorMessage(error)}`);
 			return;
 		}
 		if (!findings) {

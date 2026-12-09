@@ -8,10 +8,10 @@ import { OperatingSystem } from '../../../../base/common/platform.js';
 import { joinPath } from '../../../../base/common/resources.js';
 import { URI } from '../../../../base/common/uri.js';
 
-/** Settings never copied from VS Code: GitHub Copilot is not part of LocalCode. */
+/** Settings never copied from VS Code: GitHub Copilot is not part of Kernivro. */
 const EXCLUDED_SETTING_PREFIXES = ['github.copilot'];
 
-/** Extensions never installed from a VS Code import (LocalCode has its own AI). */
+/** Extensions never installed from a VS Code import (Kernivro has its own AI). */
 const EXCLUDED_EXTENSIONS = ['github.copilot', 'github.copilot-chat'];
 
 /** The `User` folder of a VS Code install (settings.json, keybindings.json). */
@@ -32,7 +32,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** VS Code settings that LocalCode does not have yet. Settings already set in LocalCode win. */
+/** VS Code settings that Kernivro does not have yet. Settings already set in Kernivro win. */
 export function settingsToImport(current: unknown, imported: unknown): [string, unknown][] {
 	if (!isRecord(imported)) {
 		return [];
@@ -41,7 +41,7 @@ export function settingsToImport(current: unknown, imported: unknown): [string, 
 	return Object.entries(imported).filter(([key]) => !Object.hasOwn(existing, key) && !EXCLUDED_SETTING_PREFIXES.some(prefix => key.startsWith(prefix)));
 }
 
-/** VS Code keybindings that LocalCode does not have yet. */
+/** VS Code keybindings that Kernivro does not have yet. */
 export function keybindingsToImport(current: unknown, imported: unknown): unknown[] {
 	if (!Array.isArray(imported)) {
 		return [];
@@ -50,7 +50,7 @@ export function keybindingsToImport(current: unknown, imported: unknown): unknow
 	return imported.filter(binding => isRecord(binding) && !existing.some(other => equals(other, binding)));
 }
 
-/** Ids of VS Code's installed extensions that are not installed in LocalCode. */
+/** Ids of VS Code's installed extensions that are not installed in Kernivro. */
 export function extensionIdsToImport(extensionsJson: unknown, installed: readonly string[]): string[] {
 	if (!Array.isArray(extensionsJson)) {
 		return [];

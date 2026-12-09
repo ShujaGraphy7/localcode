@@ -13,7 +13,7 @@ function run(chunks: string[]): { shown: string[]; text: string; concepts: strin
 	return { shown, ...filter.finish() };
 }
 
-suite('LocalCode - Learn mode', () => {
+suite('Kernivro - Learn mode', () => {
 
 	test('tutor rules ask for a concepts trailer and follow the allow-solutions setting', () => {
 		const allowed = tutorInstructions(true);

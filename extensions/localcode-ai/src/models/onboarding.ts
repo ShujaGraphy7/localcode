@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// The LocalCode onboarding modal (core, `src/vs/workbench/contrib/localCodeOnboarding/`) talks to
+// The Kernivro onboarding modal (core, `src/vs/workbench/contrib/localCodeOnboarding/`) talks to
 // this extension through `localcode.onboarding.*` commands. The contract types below are a copy of
 // `src/vs/workbench/contrib/localCodeOnboarding/common/localCodeOnboarding.ts`; keep them in sync.
 
@@ -21,14 +21,14 @@ export interface IOnboardingState {
 	system: { totalRamGB: number; freeDiskGB?: number; appleSilicon: boolean; platform: 'darwin' | 'win32' | 'linux' };
 	ollamaRunning: boolean; installedModels: string[]; models: IOnboardingModel[];
 	onlineConsent: string;
-	settings: { explanationLanguage: string; onlineEnabled: boolean; powerSaving: 'auto' | 'on' | 'off'; lowBandwidthEnabled: boolean; dailyLimitMB: number; learnMode: boolean };
+	settings: { explanationLanguage: string; onlineEnabled: boolean; powerSaving: 'auto' | 'on' | 'off'; lowBandwidthEnabled: boolean; dailyLimitMB: number; learnMode: boolean; askBeforePaid: boolean };
 	sharing: { sharing: boolean; joinCode?: string; joinedHosts: { id: string; name: string }[] };
 	nearbyHosts: { id: string; name: string; address: string; port: number; models: number; busy: number; max: number }[];
 	install: IInstallStatus;
 	accounts: IOnboardingAccounts;
 }
 
-/** Which LocalCode connections exist: the official extensions installed, and paid API keys saved. */
+/** Which Kernivro connections exist: the official extensions installed, and paid API keys saved. */
 export interface IOnboardingAccounts { claudeCode: boolean; codex: boolean; anthropicKey: boolean; openaiKey: boolean }
 
 /** The official extension to connect: Anthropic's Claude Code or OpenAI's Codex. */
@@ -96,6 +96,7 @@ export const ONBOARDING_SETTING_KEYS: Readonly<Record<SettingsKey, string>> = {
 	lowBandwidthEnabled: 'lowBandwidth.enabled',
 	dailyLimitMB: 'lowBandwidth.dailyLimitMB',
 	learnMode: 'learnMode.enabled',
+	askBeforePaid: 'paidModels.confirm',
 };
 
 /** Defaults of the settings, as in package.json. */
@@ -106,6 +107,7 @@ export const DEFAULT_ONBOARDING_SETTINGS: Readonly<IOnboardingState['settings']>
 	lowBandwidthEnabled: false,
 	dailyLimitMB: 0,
 	learnMode: false,
+	askBeforePaid: true,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,7 +124,7 @@ export function validateSettingsPatch(patch: unknown): ISettingsPatch {
 	if (!isRecord(patch)) {
 		return out;
 	}
-	const { explanationLanguage, onlineEnabled, powerSaving, lowBandwidthEnabled, dailyLimitMB, learnMode } = patch;
+	const { explanationLanguage, onlineEnabled, powerSaving, lowBandwidthEnabled, dailyLimitMB, learnMode, askBeforePaid } = patch;
 	if (typeof explanationLanguage === 'string' && EXPLANATION_LANGUAGES.includes(explanationLanguage)) {
 		out.explanationLanguage = explanationLanguage;
 	}
@@ -141,6 +143,9 @@ export function validateSettingsPatch(patch: unknown): ISettingsPatch {
 	}
 	if (typeof learnMode === 'boolean') {
 		out.learnMode = learnMode;
+	}
+	if (typeof askBeforePaid === 'boolean') {
+		out.askBeforePaid = askBeforePaid;
 	}
 	return out;
 }
@@ -263,9 +268,9 @@ export function joinFailureResult(failure: JoinFetchFailure, target: JoinTargetI
 		case 'wrongCode':
 			return { kind: 'wrongCode' };
 		case 'unreachable':
-			return { kind: 'unreachable', message: `Can't reach ${target.address}:${target.port}. Check that ${target.name} is sharing its models, that both computers are on the same network, and that its firewall allows LocalCode.` };
+			return { kind: 'unreachable', message: `Can't reach ${target.address}:${target.port}. Check that ${target.name} is sharing its models, that both computers are on the same network, and that its firewall allows Kernivro.` };
 		case 'error':
-			return { kind: 'error', message: `${target.name} answered with an error (${failure.status}). Make sure it runs LocalCode and is sharing its models.` };
+			return { kind: 'error', message: `${target.name} answered with an error (${failure.status}). Make sure it runs Kernivro and is sharing its models.` };
 	}
 }
 

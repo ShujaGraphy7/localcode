@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/** How LocalCode should behave right now to spare battery, memory and heat. */
+/** How Kernivro should behave right now to spare battery, memory and heat. */
 export interface PowerPolicy {
 	/** True while saving power. */
 	readonly lowPower: boolean;
@@ -63,7 +63,7 @@ function isHot(signals: PowerSignals): boolean {
 }
 
 /**
- * Decides how LocalCode should behave for the power setting and current signals.
+ * Decides how Kernivro should behave for the power setting and current signals.
  * In `auto`, low power is kept until conditions have been normal for {@link POWER_HYSTERESIS_MS}.
  */
 export function decidePowerPolicy(setting: PowerSavingSetting, signals: PowerSignals, previous: PowerDecision | undefined, now: number): PowerDecision {
@@ -96,7 +96,7 @@ export function decidePowerPolicy(setting: PowerSavingSetting, signals: PowerSig
 	return { policy: NORMAL_POLICY };
 }
 
-/** True when two policies would make LocalCode behave differently. */
+/** True when two policies would make Kernivro behave differently. */
 export function samePowerPolicy(a: PowerPolicy, b: PowerPolicy): boolean {
 	return a.lowPower === b.lowPower && a.reason === b.reason && a.contextLength === b.contextLength && a.maxLocalB === b.maxLocalB
 		&& a.maxTabB === b.maxTabB && a.keepAlive === b.keepAlive && a.debounceMs === b.debounceMs && a.maxTokens === b.maxTokens && a.pauseTab === b.pauseTab;

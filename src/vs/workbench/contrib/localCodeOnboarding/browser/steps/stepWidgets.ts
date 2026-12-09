@@ -216,8 +216,8 @@ export function renderBackendState(container: HTMLElement, context: IOnboardingS
 			icon.setAttribute('aria-hidden', 'true');
 			icon.appendChild(renderIcon(Codicon.warning));
 			const text = append(panel, $('.lco-panel-text'));
-			append(text, $('.lco-panel-title')).textContent = localize('lco.unavailable.title', "LocalCode AI Isn't Responding");
-			append(text, $('.lco-hint')).textContent = localize('lco.unavailable.description', "These options need the LocalCode AI extension. Check that it is enabled, then check again. You can also skip this step and set it up later with LocalCode: Set Up LocalCode.");
+			append(text, $('.lco-panel-title')).textContent = localize('lco.unavailable.title', "Kernivro AI Isn't Responding");
+			append(text, $('.lco-hint')).textContent = localize('lco.unavailable.description', "These options need the Kernivro AI extension. Check that it is enabled, then check again. You can also skip this step and set it up later with Kernivro: Set Up Kernivro.");
 			renderButton(panel, context, localize('lco.checkAgain', "Check Again"), 'secondary', () => context.refreshState());
 			return false;
 		}

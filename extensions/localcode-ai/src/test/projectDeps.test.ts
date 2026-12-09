@@ -19,7 +19,7 @@ function parse(rel: string, lines: string[]): string[] {
 	return brief(parseDependencyFile(rel, lines.join('\n')));
 }
 
-suite('LocalCode - project dependencies', () => {
+suite('Kernivro - project dependencies', () => {
 
 	test('package.json: dependency kinds and private sources', () => {
 		assert.deepStrictEqual(parse('web/package.json', [
@@ -504,7 +504,7 @@ suite('LocalCode - project dependencies', () => {
 	});
 });
 
-suite('LocalCode - typosquat check', () => {
+suite('Kernivro - typosquat check', () => {
 
 	const popular: IPopularPackages = {
 		version: 1,
@@ -635,7 +635,7 @@ suite('LocalCode - typosquat check', () => {
 	});
 });
 
-suite('LocalCode - OSV dependency check', () => {
+suite('Kernivro - OSV dependency check', () => {
 
 	const lodash: Dependency = { ecosystem: 'npm', name: 'lodash', version: '4.17.10', direct: true, privateSource: false, file: 'package-lock.json', line: 6 };
 

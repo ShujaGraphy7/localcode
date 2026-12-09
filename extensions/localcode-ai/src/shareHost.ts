@@ -22,7 +22,7 @@ const BEACON_INTERVAL_MS = 3000;
 const ACTIVE_CLIENT_MS = 5 * 60_000;
 
 /**
- * Shares this computer's local models with other LocalCode computers on the local network:
+ * Shares this computer's local models with other Kernivro computers on the local network:
  * an authenticated proxy in front of the local model servers, plus a UDP beacon.
  */
 export class ShareHost implements vscode.Disposable {
@@ -104,7 +104,7 @@ export class ShareHost implements vscode.Disposable {
 		const models = count ? `${count} model${count === 1 ? '' : 's'}` : 'No models yet (start Ollama or LM Studio)';
 		const copy = 'Copy Code';
 		const pick = await vscode.window.showInformationMessage(
-			`Sharing this computer's models. Join code: ${this.joinCode}. ${models}. On the other computers, run LocalCode: Join Shared Computer.`,
+			`Sharing this computer's models. Join code: ${this.joinCode}. ${models}. On the other computers, run Kernivro: Join Shared Computer.`,
 			copy);
 		if (pick === copy && this.joinCode) {
 			await vscode.env.clipboard.writeText(this.joinCode);
@@ -145,7 +145,7 @@ export class ShareHost implements vscode.Disposable {
 		vscode.window.showInformationMessage('Stopped sharing this computer\'s models.');
 	}
 
-	/** On startup: start sharing again if it was on when LocalCode closed (no consent prompt). */
+	/** On startup: start sharing again if it was on when Kernivro closed (no consent prompt). */
 	async restore(): Promise<void> {
 		if (this.context.globalState.get<boolean>(ENABLED_KEY)) {
 			await this.startSharing(false);
@@ -161,7 +161,7 @@ export class ShareHost implements vscode.Disposable {
 	}
 
 	private hostName(): string {
-		return cleanHostName(os.hostname()) || 'LocalCode computer';
+		return cleanHostName(os.hostname()) || 'Kernivro computer';
 	}
 
 	/** Starts the server; resolves to an error message, or `undefined` once sharing. */
@@ -204,7 +204,7 @@ export class ShareHost implements vscode.Disposable {
 		} catch (e) {
 			const inUse = (e as NodeJS.ErrnoException).code === 'EADDRINUSE';
 			const message = inUse
-				? `Can't share this computer's models: port ${port} is already in use (another LocalCode window may already be sharing). Close that program or choose another port in the localcode.share.port setting.`
+				? `Can't share this computer's models: port ${port} is already in use (another Kernivro window may already be sharing). Close that program or choose another port in the localcode.share.port setting.`
 				: `Can't share this computer's models: ${e instanceof Error ? e.message : String(e)}`;
 			this.log.warn(`Sharing: ${message}`);
 			return message;

@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { LocalInlineCompletionProvider } from './autocomplete';
 import { LocalLanguageModelProvider, RouteNotifier } from './lmProvider';
+import { PaidModelGuard } from './paidGuard';
 import { LocalModelService, LocalModelStatus } from './modelService';
 import { OnlineModelService } from './onlineModels';
 import { LocalChatParticipants } from './participant';
@@ -44,8 +45,9 @@ import { ProjectScanner } from './project/projectScanner';
 import { ProjectStore } from './project/projectStore';
 
 export function activate(context: vscode.ExtensionContext): void {
-	const log = vscode.window.createOutputChannel('LocalCode', { log: true });
+	const log = vscode.window.createOutputChannel('Kernivro', { log: true });
 	const power = new PowerMonitor(log);
+	void vscode.commands.executeCommand('setContext', 'localcode.lowPower', power.policy.lowPower);
 	const service = new LocalModelService(log, power);
 	const online = new OnlineModelService(context, log);
 	const shared = new SharedModelService(context, log);
@@ -71,7 +73,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		log,
 	});
 	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
-	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
+	const paid = new PaidModelGuard(online, log);
+	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes, paid };
 	const setupDeps = { context, service, online, installer };
 	service.whenReady().then(() => autocomplete.warmUp());
 
@@ -91,6 +94,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.lm.registerLanguageModelChatProvider('localcode-shared', new LocalLanguageModelProvider('shared', providerDeps, log)),
 		// Power policy changed: load the (possibly different) Tab model.
 		power.onDidChange(() => autocomplete.warmUp()),
+		// The workbench turns animations down while saving power (localcode.ui.animations: auto).
+		power.onDidChange(policy => vscode.commands.executeCommand('setContext', 'localcode.lowPower', policy.lowPower)),
 		// Back online: refresh model lists that could not be fetched while offline.
 		connectivity.onDidChange(isOnline => isOnline && online.refresh(false)),
 		installer,
@@ -131,7 +136,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.commands.registerCommand('localcode.refreshModels', async () => {
 			await service.refresh();
 			const n = service.models.length;
-			vscode.window.setStatusBarMessage(n ? `LocalCode: ${n} local model${n === 1 ? '' : 's'} available` : 'LocalCode: no local models found', 4000);
+			vscode.window.setStatusBarMessage(n ? `Kernivro: ${n} local model${n === 1 ? '' : 's'} available` : 'Kernivro: no local models found', 4000);
 		}),
 
 		vscode.commands.registerCommand('localcode.showModels', async () => {
@@ -159,7 +164,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			const learn = vscode.workspace.getConfiguration('localcode').get<boolean>('learnMode.enabled', false);
 			items.push(
 				{ label: '', kind: vscode.QuickPickItemKind.Separator },
-				{ label: '$(settings-gear) Set up LocalCode…', description: 'language, online models, battery, Learn mode', action: () => vscode.commands.executeCommand('localcode.setup') },
+				{ label: '$(settings-gear) Set up Kernivro…', description: 'language, online models, battery, Learn mode', action: () => vscode.commands.executeCommand('localcode.setup') },
 				{ label: learn ? '$(mortar-board) Turn off Learn mode' : '$(mortar-board) Turn on Learn mode', action: () => vscode.commands.executeCommand('localcode.toggleLearnMode') },
 				shareHost.sharing
 					? { label: '$(broadcast) Stop sharing this computer\'s models', description: `join code ${shareHost.joinCode ?? ''}`, action: () => vscode.commands.executeCommand('localcode.share.stop') }
@@ -214,12 +219,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
 		vscode.commands.registerCommand('localcode.online.disable', async () => {
 			await vscode.workspace.getConfiguration('localcode').update('online.enabled', false, vscode.ConfigurationTarget.Global);
-			vscode.window.setStatusBarMessage('LocalCode: free online models turned off', 3000);
+			vscode.window.setStatusBarMessage('Kernivro: free online models turned off', 3000);
 		}),
 
 		vscode.commands.registerCommand('localcode.online.refresh', async () => {
 			await online.refresh(true);
-			vscode.window.setStatusBarMessage(`LocalCode: ${online.models.length} free online model${online.models.length === 1 ? '' : 's'}`, 4000);
+			vscode.window.setStatusBarMessage(`Kernivro: ${online.models.length} free online model${online.models.length === 1 ? '' : 's'}`, 4000);
 		}),
 
 		vscode.commands.registerCommand('localcode.online.manageProviders', () => showProviderManager(online)),
@@ -245,7 +250,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			const cfg = vscode.workspace.getConfiguration('localcode');
 			const next = !cfg.get<boolean>('learnMode.enabled', false);
 			await cfg.update('learnMode.enabled', next, vscode.ConfigurationTarget.Global);
-			vscode.window.setStatusBarMessage(next ? 'LocalCode Learn mode on: hints and guiding questions instead of finished answers' : 'LocalCode Learn mode off', 4000);
+			vscode.window.setStatusBarMessage(next ? 'Kernivro Learn mode on: hints and guiding questions instead of finished answers' : 'Kernivro Learn mode off', 4000);
 		}),
 		vscode.commands.registerCommand('localcode.showLearningProgress', () => showLearningProgress(stats)),
 		vscode.commands.registerCommand('localcode.showSavings', () => showSavings(stats)),
@@ -258,7 +263,7 @@ export function activate(context: vscode.ExtensionContext): void {
 			const cfg = vscode.workspace.getConfiguration('localcode');
 			const next = !cfg.get<boolean>('autocomplete.enabled', true);
 			await cfg.update('autocomplete.enabled', next, vscode.ConfigurationTarget.Global);
-			vscode.window.setStatusBarMessage(`LocalCode Tab autocomplete ${next ? 'enabled' : 'disabled'}`, 3000);
+			vscode.window.setStatusBarMessage(`Kernivro Tab autocomplete ${next ? 'enabled' : 'disabled'}`, 3000);
 		}),
 	);
 

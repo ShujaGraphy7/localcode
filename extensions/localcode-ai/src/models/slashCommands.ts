@@ -297,7 +297,7 @@ export function selectFollowups(info: ChatResultInfo, allowSolutions: boolean): 
 export type AnswerLocation =
 	| { readonly kind: 'local' }
 	| { readonly kind: 'shared'; readonly host: string }
-	| { readonly kind: 'online'; readonly provider: string };
+	| { readonly kind: 'online'; readonly provider: string; /** On the user's own API key, billed to them. */ readonly paid?: boolean };
 
 /** One answered model call. */
 export interface AnswerSample {
@@ -340,7 +340,7 @@ function locationLabel(location: AnswerLocation): string {
 	switch (location.kind) {
 		case 'local': return 'this computer';
 		case 'shared': return `shared from ${location.host}`;
-		case 'online': return `${location.provider} (online)`;
+		case 'online': return location.paid ? `${location.provider} (your API key, paid)` : `${location.provider} (online)`;
 	}
 }
 

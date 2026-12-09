@@ -419,6 +419,7 @@ import './contrib/welcomeOnboarding/browser/welcomeOnboarding.contribution.js';
 import './contrib/localCodeOnboarding/browser/localCodeOnboarding.contribution.js';
 import './contrib/localCodeSettings/browser/localCodeSettings.contribution.js';
 import './contrib/localCodeProjectCheck/browser/localCodeProjectCheck.contribution.js';
+import './contrib/localCodeShell/browser/localCodeShell.contribution.js';
 
 // Onboarding (scenario engine)
 import './contrib/onboarding/browser/onboarding.contribution.js';

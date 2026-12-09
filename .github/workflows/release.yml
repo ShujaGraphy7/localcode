@@ -1,4 +1,4 @@
-# Builds LocalCode installers for macOS and Windows on GitHub's runners and publishes them as a
+# Builds Kernivro installers for macOS and Windows on GitHub's runners and publishes them as a
 # GitHub Release. Run it by pushing a tag (`git tag v0.1.0 && git push github v0.1.0`) or from the
 # Actions tab ("Run workflow", with the tag to create or update). A manual run can build only some
 # platforms and also publish the installers an earlier run built (`reuse_run`), so a platform that
@@ -94,10 +94,10 @@ jobs:
           Write-Output "Using $($signtool.FullName)"
           Add-Content -Path $env:GITHUB_PATH -Value $signtool.DirectoryName
 
-      - name: Apply LocalCode patches
+      - name: Apply Kernivro patches
         run: python3 scripts/localcode/apply-localcode.py
 
-      - name: Set the LocalCode version
+      - name: Set the Kernivro version
         # Shown in the About box (product.json `localCodeVersion`), from the release tag.
         run: |
           python3 - <<'PY'
@@ -107,7 +107,7 @@ jobs:
           product['localCodeVersion'] = os.environ['TAG'].lstrip('v')
           with open('product.json', 'w', encoding='utf-8') as f:
               f.write(json.dumps(product, indent='\t', ensure_ascii=False) + '\n')
-          print('LocalCode', product['localCodeVersion'])
+          print('Kernivro', product['localCodeVersion'])
           PY
 
       - name: Install dependencies
@@ -120,13 +120,13 @@ jobs:
       - name: Make the macOS DMG
         if: matrix.platform == 'darwin'
         run: |
-          app="../VSCode-darwin-${{ matrix.arch }}/LocalCode.app"
+          app="../VSCode-darwin-${{ matrix.arch }}/Kernivro.app"
           # No Apple Developer ID: sign ad hoc, which Apple silicon needs to launch the app at all.
           codesign --force --deep --sign - "$app"
           mkdir -p dist
           VSCODE_QUALITY=stable node build/darwin/create-dmg.ts .. dist
-          mv "dist/VSCode-darwin-${{ matrix.arch }}.dmg" "dist/LocalCode-${TAG}-mac-${{ matrix.arch }}.dmg"
-          ditto -c -k --keepParent "$app" "dist/LocalCode-${TAG}-mac-${{ matrix.arch }}.zip"
+          mv "dist/VSCode-darwin-${{ matrix.arch }}.dmg" "dist/Kernivro-${TAG}-mac-${{ matrix.arch }}.dmg"
+          ditto -c -k --keepParent "$app" "dist/Kernivro-${TAG}-mac-${{ matrix.arch }}.zip"
 
       - name: Make the Windows installer and portable zip
         if: matrix.platform == 'win32'
@@ -134,11 +134,11 @@ jobs:
           pnpm exec gulp vscode-win32-${{ matrix.arch }}-inno-updater
           pnpm exec gulp vscode-win32-${{ matrix.arch }}-user-setup
           mkdir -p dist
-          cp ".build/win32-${{ matrix.arch }}/user-setup/VSCodeSetup.exe" "dist/LocalCode-${TAG}-windows-${{ matrix.arch }}-setup.exe"
-          (cd "../VSCode-win32-${{ matrix.arch }}" && 7z a -tzip "$GITHUB_WORKSPACE/dist/LocalCode-${TAG}-windows-${{ matrix.arch }}.zip" . > /dev/null)
+          cp ".build/win32-${{ matrix.arch }}/user-setup/VSCodeSetup.exe" "dist/Kernivro-${TAG}-windows-${{ matrix.arch }}-setup.exe"
+          (cd "../VSCode-win32-${{ matrix.arch }}" && 7z a -tzip "$GITHUB_WORKSPACE/dist/Kernivro-${TAG}-windows-${{ matrix.arch }}.zip" . > /dev/null)
 
       - name: Write the update feed
-        # LocalCode reads update-<platform>.json from the latest release to offer updates (see
+        # Kernivro reads update-<platform>.json from the latest release to offer updates (see
         # "Updates" in apply-localcode.py): the build's commit, the version and the download.
         env:
           PLATFORM: ${{ matrix.platform }}
@@ -150,9 +150,9 @@ jobs:
           tag, arch = os.environ['TAG'], os.environ['ARCH']
           commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
           if os.environ['PLATFORM'] == 'darwin':
-              feeds = {f'darwin-{arch}': f'LocalCode-{tag}-mac-{arch}.dmg'}
+              feeds = {f'darwin-{arch}': f'Kernivro-{tag}-mac-{arch}.dmg'}
           else:
-              feeds = {f'win32-{arch}-user': f'LocalCode-{tag}-windows-{arch}-setup.exe', f'win32-{arch}-archive': f'LocalCode-{tag}-windows-{arch}.zip'}
+              feeds = {f'win32-{arch}-user': f'Kernivro-{tag}-windows-{arch}-setup.exe', f'win32-{arch}-archive': f'Kernivro-{tag}-windows-{arch}.zip'}
           for platform, name in feeds.items():
               digest = hashlib.sha256()
               with open(os.path.join('dist', name), 'rb') as f:
@@ -200,11 +200,11 @@ jobs:
         run: |
           section=$(awk -v tag="$TAG" '/^## / { if (found) exit; if ($2 == tag) found = 1 } found { print }' CHANGELOG.md)
           if [ -n "$section" ]; then
-            title="LocalCode $(printf '%s\n' "$section" | head -n 1 | sed 's/^## //')"
+            title="Kernivro $(printf '%s\n' "$section" | head -n 1 | sed 's/^## //')"
             printf '%s\n\n' "$(printf '%s\n' "$section" | tail -n +2)" > notes.md
           else
             echo "::warning::CHANGELOG.md has no section for $TAG"
-            title="LocalCode $TAG"
+            title="Kernivro $TAG"
             : > notes.md
           fi
           cat .github/release-notes.md >> notes.md

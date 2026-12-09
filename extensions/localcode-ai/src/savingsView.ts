@@ -12,7 +12,7 @@ export async function showSavings(stats: StatsStore): Promise<void> {
 	if (!stats.enabled) {
 		const turnOn = vscode.l10n.t('Turn On');
 		const choice = await vscode.window.showInformationMessage(
-			vscode.l10n.t('The savings meter is off, so LocalCode is not counting AI requests. Turn it on to see how much you save.'),
+			vscode.l10n.t('The savings meter is off, so Kernivro is not counting AI requests. Turn it on to see how much you save.'),
 			turnOn);
 		if (choice === turnOn) {
 			await vscode.workspace.getConfiguration('localcode').update('savings.enabled', true, vscode.ConfigurationTarget.Global);
@@ -20,7 +20,7 @@ export async function showSavings(stats: StatsStore): Promise<void> {
 		return;
 	}
 	if (!stats.hasData) {
-		await vscode.window.showInformationMessage(vscode.l10n.t('No AI requests counted yet. Ask LocalCode something in chat, then check again.'));
+		await vscode.window.showInformationMessage(vscode.l10n.t('No AI requests counted yet. Ask Kernivro something in chat, then check again.'));
 		return;
 	}
 

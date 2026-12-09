@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/* LocalCode working indicator: the chevron draws, the spark twinkles, a glint runs, then it rests. */
+/* Kernivro working indicator: the chevron draws, the spark twinkles, a glint runs, then it rests. */
 
 .localcode-working-logo > svg {
 	display: block;
@@ -103,5 +103,25 @@
 	.localcode-working-logo-track,
 	.localcode-working-logo-glint {
 		opacity: 0;
+	}
+}
+
+/* The system setting too, for surfaces outside the workbench container. */
+@media (prefers-reduced-motion: reduce) {
+	.localcode-working-logo {
+		.localcode-working-logo-chevron,
+		.localcode-working-logo-glint,
+		.localcode-working-logo-spark {
+			animation: none;
+		}
+
+		.localcode-working-logo-chevron {
+			stroke-dasharray: none;
+		}
+
+		.localcode-working-logo-track,
+		.localcode-working-logo-glint {
+			opacity: 0;
+		}
 	}
 }

@@ -71,19 +71,44 @@ export function isStalePool(models: readonly PoolModel[], names: readonly string
 	return names.length > 0 && models.length > 0 && !models.some(m => names.includes(poolKey(m)));
 }
 
-/** The unranked candidates for one Auto mode. Online comes first, then shared, then local. */
-export function candidatesFor(mode: AutoMode, input: AutoCandidateInput): LocalModel[] {
+/**
+ * The paid models (the user's own API keys) Auto may use as its last resort: the ones ticked in
+ * the pool (`providerId:name`), or every paid model when none is ticked. Auto asks before each use.
+ */
+export function paidPool<T extends PoolModel>(models: readonly T[], names: readonly string[]): T[] {
+	const paid = models.filter(isPaid);
+	const wanted = new Set(names);
+	const chosen = paid.filter(m => wanted.has(poolKey(m)));
+	return chosen.length ? chosen : paid;
+}
+
+/** Auto's model groups, tried in this order: local and shared, then free online, then paid. */
+export interface AutoTiers {
+	readonly local: readonly LocalModel[];
+	readonly free: readonly LocalModel[];
+	readonly paid: readonly LocalModel[];
+}
+
+/**
+ * The unranked candidates of one Auto mode, by group. Local (and shared) models always come first,
+ * free online models only when no local one can answer, and paid models last. Auto (Local) never
+ * uses online models; Auto (Online) uses free ones first, then paid ones.
+ */
+export function tiersFor(mode: AutoMode, input: AutoCandidateInput): AutoTiers {
 	// Capability first, then the pool: a pool of models that can't call tools must not leave a
 	// tool request (agent, edit) without candidates.
 	const capable = (models: readonly LocalModel[]) => input.needsTools ? models.filter(m => m.toolCalling !== false) : models;
-	const locals = filterPool(capable([...input.shared, ...input.local]), input.localPool);
-	const online = input.onlineAvailable ? filterPool(capable(input.online), input.onlinePool) : [];
-	switch (mode) {
-		case 'local':
-			return locals;
-		case 'online':
-			return online;
-		default:
-			return [...online, ...locals];
-	}
+	const local = mode === 'online' ? [] : filterPool(capable([...input.shared, ...input.local]), input.localPool);
+	const online = mode !== 'local' && input.onlineAvailable ? capable(input.online) : [];
+	return {
+		local,
+		free: filterPool(online.filter(m => !isPaid(m)), input.onlinePool),
+		paid: paidPool(online, input.onlinePool),
+	};
+}
+
+/** The unranked candidates for one Auto mode, in the order of {@link tiersFor}. */
+export function candidatesFor(mode: AutoMode, input: AutoCandidateInput): LocalModel[] {
+	const tiers = tiersFor(mode, input);
+	return [...tiers.local, ...tiers.free, ...tiers.paid];
 }

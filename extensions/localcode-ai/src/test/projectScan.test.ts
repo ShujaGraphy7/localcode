@@ -53,7 +53,7 @@ function session(clock: FakeClock, ignored: string[] = []): ScanSession {
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 
-suite('LocalCode - Project Check scan session', () => {
+suite('Kernivro - Project Check scan session', () => {
 
 	test('revisions go up at most every 250 ms; changes in between are batched', () => {
 		const clock = new FakeClock();
@@ -141,7 +141,7 @@ suite('LocalCode - Project Check scan session', () => {
 	});
 });
 
-suite('LocalCode - Project Check bundled binaries', () => {
+suite('Kernivro - Project Check bundled binaries', () => {
 
 	const inspect = (bytes: Uint8Array, name: string) => inspectBinary(ByteSource.fromBytes(bytes), name);
 	const describe = (f: IProjectFinding | undefined) => f ? `${f.ruleId} ${f.severity}` : 'none';

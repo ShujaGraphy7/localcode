@@ -945,7 +945,7 @@ export class WorkspaceTrustEditor extends EditorPane {
 		const headerDescriptionText = append(this.headerDescription, $('div'));
 		headerDescriptionText.innerText = isWorkspaceTrusted ?
 			localize('trustedDescription', "All features are enabled because trust has been granted to the workspace.") :
-			localize('untrustedDescription', "{0} is in a restricted mode intended for safe code browsing.", this.productService.nameShort);
+			localize('untrustedDescription', "{0} is in a restricted mode intended for safe code browsing.", this.productService.nameLong);
 
 		const headerDescriptionActions = append(this.headerDescription, $('div'));
 		const headerDescriptionActionsText = localize({ key: 'workspaceTrustEditorHeaderActions', comment: ['Please ensure the markdown link syntax is not broken up with whitespace [text block](link block)'] }, "[Configure your settings]({0}) or [learn more](https://aka.ms/vscode-workspace-trust).", `command:workbench.trust.configure`);

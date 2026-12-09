@@ -66,7 +66,7 @@ function brief(tasks: ReturnType<typeof suggestTasks>): string[] {
 	return tasks.map(t => `${t.kind}: ${t.command ?? '-'}${t.noScriptsCommand ? ` | ${t.noScriptsCommand}` : ''}${t.requiresTrust ? ' (trust)' : ''}`);
 }
 
-suite('LocalCode - Project Check detection', () => {
+suite('Kernivro - Project Check detection', () => {
 
 	test('Next.js with pnpm and Vitest', () => {
 		assert.deepStrictEqual(project(NEXT_APP), {
@@ -164,7 +164,7 @@ suite('LocalCode - Project Check detection', () => {
 	});
 });
 
-suite('LocalCode - Project Check suggested tasks', () => {
+suite('Kernivro - Project Check suggested tasks', () => {
 
 	const opts = { trusted: true, hasLifecycleScripts: false, codebaseIndexReady: true };
 
@@ -175,7 +175,7 @@ suite('LocalCode - Project Check suggested tasks', () => {
 		assert.deepStrictEqual([brief(tasks), tasks[0].relatedFindings, tasks[0].detail, tasks.find(t => t.kind === 'install')?.detail], [
 			['fixFindings: /fix', 'install: pnpm install --frozen-lockfile (trust)', 'tour: /tour', 'dev: pnpm run dev (trust)', 'test: pnpm test (trust)', 'build: pnpm run build (trust)', 'writeTests: /tests', 'review: /review (trust)'],
 			['c1', 'm1'],
-			'Ask LocalCode to fix the 2 most serious findings, starting with the riskiest.',
+			'Ask Kernivro to fix the 2 most serious findings, starting with the riskiest.',
 			'Downloads the packages this project needs with pnpm.',
 		]);
 	});
@@ -235,7 +235,7 @@ suite('LocalCode - Project Check suggested tasks', () => {
 	});
 });
 
-suite('LocalCode - Project Check tour', () => {
+suite('Kernivro - Project Check tour', () => {
 
 	test('fileTree shows folders first, collapses big folders and stops at the depth', () => {
 		const paths = ['README.md', 'src/index.ts', 'src/a/b/c/deep.ts', 'src/a/b/c/deeper.ts', ...Array.from({ length: 14 }, (_, i) => `assets/img${String(i).padStart(2, '0')}.png`)];
@@ -325,7 +325,7 @@ suite('LocalCode - Project Check tour', () => {
 	});
 });
 
-suite('LocalCode - Project Check AI review', () => {
+suite('Kernivro - Project Check AI review', () => {
 
 	const FILE = ['const fs = require("fs");', '', 'function clean(dir) {', '\tfs.rmSync(dir, { recursive: true });', '}', 'const key = "sk-abcdefghijklmnopqrstuvwxyz0123456789ABCD";'].join('\n');
 

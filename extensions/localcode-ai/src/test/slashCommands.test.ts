@@ -9,7 +9,7 @@ import { AnswerSample, SlashCommandContext, capDiff, detectTestFramework, format
 const ctx = (overrides: Partial<SlashCommandContext> = {}): SlashCommandContext => ({ userText: '', canEdit: false, learn: false, hasSelection: false, ...overrides });
 const local = (model: string, durationMs: number, tokens?: [number, number]): AnswerSample => ({ model, location: { kind: 'local' }, durationMs, promptTokens: tokens?.[0], completionTokens: tokens?.[1] });
 
-suite('LocalCode - slash commands', () => {
+suite('Kernivro - slash commands', () => {
 
 	test('commands are recognized; explain, review and commit only answer', () => {
 		assert.deepStrictEqual(
@@ -110,7 +110,7 @@ suite('LocalCode - slash commands', () => {
 	});
 });
 
-suite('LocalCode - chat follow-ups', () => {
+suite('Kernivro - chat follow-ups', () => {
 
 	const labels = (...args: Parameters<typeof selectFollowups>) => selectFollowups(...args).map(f => f.label);
 
@@ -143,7 +143,7 @@ suite('LocalCode - chat follow-ups', () => {
 	});
 });
 
-suite('LocalCode - answer info line', () => {
+suite('Kernivro - answer info line', () => {
 
 	test('one local model: name, place, time and tokens', () => {
 		assert.deepStrictEqual(formatAnswerInfo([local('qwen2.5-coder:14b', 12_300, [1000, 200])]), 'qwen2.5-coder:14b · this computer · 12 s · 1.2k tokens');
@@ -155,11 +155,13 @@ suite('LocalCode - answer info line', () => {
 			formatAnswerInfo([local('a', 2_000, [300, 100]), local('a', 1_000), online]),
 			formatAnswerInfo([{ model: 'b', location: { kind: 'shared', host: 'lab-pc' }, durationMs: 75_000 }]),
 			formatAnswerInfo([local('c', 400)]),
+			formatAnswerInfo([{ model: 'gpt-5-mini', location: { kind: 'online', provider: 'OpenAI', paid: true }, durationMs: 3_000 }]),
 			formatAnswerInfo([]),
 		], [
 			'llama-3.3-70b +1 more · Pollinations (online) · 7 s · 450 tokens · 38 KB',
 			'b · shared from lab-pc · 1 min 15 s',
 			'c · this computer · 0.4 s',
+			'gpt-5-mini · OpenAI (your API key, paid) · 3 s',
 			undefined,
 		]);
 	});

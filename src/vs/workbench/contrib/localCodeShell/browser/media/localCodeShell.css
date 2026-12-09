@@ -1,0 +1,81 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*
+ * Kernivro's calm redesign on top of VS Code's Modern UI (floating cards, refreshed tabs and pop-up
+ * animations). Every rule is scoped to `.lc-shell`, which LocalCodeShellController sets on the
+ * main workbench. Selectors here target upstream VS Code DOM: when updating VS Code, check this
+ * file first. Each block names the part it styles.
+ *
+ * Performance: no blur, no animated shadows, no layout-affecting transitions; only `opacity` and
+ * `transform` move, and only under `.monaco-enable-motion` (cleared for reduced and off motion).
+ */
+
+/* ---- Empty editor: a smaller, quieter watermark ------------------------------------------------ */
+
+.monaco-workbench.lc-shell .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper .editor-group-watermark .letterpress {
+	max-width: 128px;
+	opacity: 0.55;
+}
+
+.monaco-workbench.lc-shell .part.editor > .content .editor-group-container > .editor-group-watermark-wrapper > .editor-group-watermark > .watermark-container {
+	gap: var(--vscode-spacing-size200);
+}
+
+/* ---- Status bar: items hover as soft pills instead of full-height blocks ------------------------ */
+
+.monaco-workbench.lc-shell .part.statusbar > .items-container > .statusbar-item > .statusbar-item-label {
+	border-radius: var(--lc-radius-small);
+}
+
+.monaco-workbench.lc-shell .part.statusbar > .items-container > .statusbar-item.has-background-color > .statusbar-item-label {
+	border-radius: var(--lc-radius-small);
+}
+
+/* ---- Chat: the details line (model, where it ran, time, tokens) shows on every finished answer;
+ * people switch between local, shared and online models and should always see which one answered. */
+
+.monaco-workbench.lc-shell .interactive-item-container.interactive-response:not(.chat-response-loading) .chat-footer-toolbar .chat-footer-details {
+	opacity: 1;
+}
+
+/* ---- Responsive: in narrow windows, the command center gives up width first ------------------ */
+
+.monaco-workbench.lc-shell.lc-width-narrow .part.titlebar .command-center .action-item.command-center-center {
+	max-width: 40vw;
+}
+
+/* ---- Chat: suggested follow-ups as wrapping chips instead of a column of links ---------------- */
+
+.monaco-workbench.lc-shell .interactive-session .interactive-input-part .interactive-input-followups .interactive-session-followups {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size60);
+	margin-bottom: var(--vscode-spacing-size60);
+}
+
+.monaco-workbench.lc-shell .interactive-session .interactive-input-part .interactive-input-followups .interactive-session-followups .monaco-button.interactive-followup-reply {
+	display: block;
+	padding: var(--vscode-spacing-size20) var(--vscode-spacing-size100);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border);
+	border-radius: var(--vscode-cornerRadius-circle);
+	color: var(--vscode-foreground);
+	background-color: transparent;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	max-width: 100%;
+	transition: background-color var(--lc-duration-fast) linear, border-color var(--lc-duration-fast) linear;
+}
+
+.monaco-workbench.lc-shell .interactive-session .interactive-input-part .interactive-input-followups .interactive-session-followups .monaco-button.interactive-followup-reply:hover {
+	background-color: var(--vscode-toolbar-hoverBackground);
+	border-color: var(--vscode-focusBorder);
+}
+
+/* ---- Chat: code blocks and the input share the card radius ------------------------------------ */
+
+.monaco-workbench.lc-shell .interactive-item-container .interactive-result-code-block {
+	border-radius: var(--lc-radius-small);
+}

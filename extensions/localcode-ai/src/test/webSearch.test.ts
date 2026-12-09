@@ -6,7 +6,7 @@
 import assert from 'assert';
 import { checkQuery, checkUrl, htmlToText, isPrivateHost, parseDuckDuckGoHtml, parseMdnSearch, parseStackExchange, parseWikipediaSearch } from '../models/webSearch';
 
-suite('LocalCode - web search', () => {
+suite('Kernivro - web search', () => {
 
 	test('DuckDuckGo HTML results: redirect links decoded, ads skipped, captcha detected', () => {
 		const html = `<div class="result results_links"><h2><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fnodejs.org%2Fapi%2Ffs.html&amp;rut=x">File system | Node.js</a></h2><a class="result__snippet" href="#">The <b>fs</b> module enables interacting with the file system.</a></div>

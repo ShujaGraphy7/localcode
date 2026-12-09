@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * Pure helpers for the Anthropic (Claude) provider: mapping LocalCode chat messages to Messages API
+ * Pure helpers for the Anthropic (Claude) provider: mapping Kernivro chat messages to Messages API
  * params, choosing the effort level, validating streamed tool input, and keeping the original
  * assistant content blocks so thinking can be replayed unchanged within an agent loop.
  */
@@ -157,7 +157,7 @@ function withAnsweredToolUses(blocks: readonly BetaContentBlockParam[], keepIds:
 /** Looks up the original content blocks of an earlier response by its first tool call id. */
 export type ReplayLookup = (firstToolCallId: string) => readonly BetaContentBlockParam[] | undefined;
 
-/** Messages API params built from LocalCode chat messages. */
+/** Messages API params built from Kernivro chat messages. */
 export interface AnthropicConversation {
 	readonly system?: string;
 	readonly messages: BetaMessageParam[];
@@ -168,7 +168,7 @@ function parseArguments(args: string): Record<string, unknown> {
 }
 
 /**
- * Maps LocalCode chat messages to the Messages API: system messages go to the top-level `system`,
+ * Maps Kernivro chat messages to the Messages API: system messages go to the top-level `system`,
  * assistant tool calls become `tool_use` blocks (or the stored original blocks, when known), tool
  * results become `tool_result` blocks in a user message, consecutive messages of one role are
  * merged into one, and the conversation always starts with a user message.

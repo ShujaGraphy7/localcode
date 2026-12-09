@@ -14,7 +14,7 @@ function apply(content: string, oldText: string, newText: string): string {
 	return content.slice(0, r.start) + r.newText + content.slice(r.end);
 }
 
-suite('LocalCode - search/replace edits', () => {
+suite('Kernivro - search/replace edits', () => {
 
 	test('exact match', () => {
 		assert.strictEqual(apply('a\nb\nc\n', 'b', 'B'), 'a\nB\nc\n');

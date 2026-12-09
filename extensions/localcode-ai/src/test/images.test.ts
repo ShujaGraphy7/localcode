@@ -29,7 +29,7 @@ async function drain(it: AsyncIterable<unknown>): Promise<void> {
 	}
 }
 
-suite('LocalCode - images in chat', () => {
+suite('Kernivro - images in chat', () => {
 
 	test('vision models are recognized by name and Ollama families', () => {
 		assert.deepStrictEqual(

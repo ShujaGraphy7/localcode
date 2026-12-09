@@ -27,7 +27,7 @@ const policy = (extra: Partial<ExternalToolPolicy> = {}): ExternalToolPolicy => 
 });
 const names = (tools: readonly ExternalTool[]) => tools.map(t => t.name);
 
-suite('LocalCode - MCP and extension tools in the agent', () => {
+suite('Kernivro - MCP and extension tools in the agent', () => {
 
 	test('budget grows with the model; a setting overrides it', () => {
 		assert.deepStrictEqual(

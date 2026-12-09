@@ -669,7 +669,7 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 	private async installShellCommandWithPrivileges(windowId: number | undefined, source: string, target: string): Promise<void> {
 		const { response } = await this.showMessageBox(windowId, {
 			type: 'info',
-			message: localize('warnEscalation', "{0} will now prompt with 'osascript' for Administrator privileges to install the shell command.", this.productService.nameShort),
+			message: localize('warnEscalation', "{0} will now prompt with 'osascript' for Administrator privileges to install the shell command.", this.productService.nameLong),
 			buttons: [
 				localize({ key: 'ok', comment: ['&& denotes a mnemonic'] }, "&&OK"),
 				localize('cancel', "Cancel")
@@ -698,7 +698,7 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
 				case 'EACCES': {
 					const { response } = await this.showMessageBox(windowId, {
 						type: 'info',
-						message: localize('warnEscalationUninstall', "{0} will now prompt with 'osascript' for Administrator privileges to uninstall the shell command.", this.productService.nameShort),
+						message: localize('warnEscalationUninstall', "{0} will now prompt with 'osascript' for Administrator privileges to uninstall the shell command.", this.productService.nameLong),
 						buttons: [
 							localize({ key: 'ok', comment: ['&& denotes a mnemonic'] }, "&&OK"),
 							localize('cancel', "Cancel")

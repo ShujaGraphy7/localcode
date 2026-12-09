@@ -21,7 +21,7 @@ export interface ToolStatus {
 	readonly state: ToolState;
 	/** Installed or detected version. */
 	readonly version?: string;
-	/** Version LocalCode would install. */
+	/** Version Kernivro would install. */
 	readonly latest: string;
 	/** Download size of the tool and the dependencies it still needs. */
 	readonly downloadBytes?: number;
@@ -36,7 +36,7 @@ export interface ResolvedTool {
 	readonly env: Readonly<Record<string, string>>;
 	readonly dir?: string;
 	readonly fromSystem: boolean;
-	/** `node`: run the programs with runNodeScript (LocalCode's own Node runtime), not runTool. */
+	/** `node`: run the programs with runNodeScript (Kernivro's own Node runtime), not runTool. */
 	readonly runWith?: 'node';
 }
 
@@ -45,7 +45,7 @@ interface Receipt { version: string; url: string; installedAt: number; bytes: nu
 /** Thrown by engines when a tool is not installed; the chat shows an Install button. */
 export class ToolMissingError extends Error {
 	constructor(readonly toolId: string, readonly label: string, readonly size: string | undefined) {
-		super(`${label} is not installed. Install it from LocalCode Settings → Reverse Engineering${size ? ` (${size})` : ''}, then ask again.`);
+		super(`${label} is not installed. Install it from Kernivro Settings → Reverse Engineering${size ? ` (${size})` : ''}, then ask again.`);
 		this.name = 'ToolMissingError';
 	}
 }
@@ -72,7 +72,7 @@ export class ReToolManager implements vscode.Disposable {
 			log.error(`re-tools.json: ${problems.join('; ')}`);
 		}
 		this.root = path.join(context.globalStorageUri.fsPath, 'tools');
-		this.status.name = 'LocalCode Tool Download';
+		this.status.name = 'Kernivro Tool Download';
 	}
 
 	/** The folder downloaded tools are installed in (the only place runNodeScript runs scripts from). */
@@ -245,7 +245,7 @@ export class ReToolManager implements vscode.Disposable {
 			const items = steps.map(t => this.manifest.tools[t].label).join(', ');
 			const choice = selectAsset(tool, this.key, this.hasRosetta());
 			const from = new URL(choice.kind === 'asset' ? choice.asset.url : tool.homepage).host;
-			const answer = await vscode.window.showInformationMessage(`Download ${items} (${formatDownloadSize(total)})?`, { modal: true, detail: `${tool.description}\n\nFrom: ${from}. License: ${tool.license}. Installed only for LocalCode, in its own folder.` }, 'Download');
+			const answer = await vscode.window.showInformationMessage(`Download ${items} (${formatDownloadSize(total)})?`, { modal: true, detail: `${tool.description}\n\nFrom: ${from}. License: ${tool.license}. Installed only for Kernivro, in its own folder.` }, 'Download');
 			if (answer !== 'Download') {
 				return false;
 			}
@@ -300,7 +300,7 @@ export class ReToolManager implements vscode.Disposable {
 			for (const bin of bins) {
 				if (!fs.existsSync(path.join(staging, bin))) {
 					throw new Error(process.platform === 'win32'
-						? `${bin} is missing after unpacking. Windows Defender or another antivirus may have quarantined it (security tools often flag reverse-engineering tools). See Troubleshooting in the LocalCode docs.`
+						? `${bin} is missing after unpacking. Windows Defender or another antivirus may have quarantined it (security tools often flag reverse-engineering tools). See Troubleshooting in the Kernivro docs.`
 						: `${bin} is missing after unpacking.`);
 				}
 			}
@@ -340,7 +340,7 @@ export class ReToolManager implements vscode.Disposable {
 		this.job?.abort.abort();
 	}
 
-	/** "LocalCode: Reverse Engineering Tools": status of every tool, with Install/Update/Remove. */
+	/** "Kernivro: Reverse Engineering Tools": status of every tool, with Install/Update/Remove. */
 	async showPicker(): Promise<void> {
 		const statuses = await this.allStatuses();
 		const icon: Record<ToolState, string> = { installed: '$(pass-filled)', system: '$(check)', update: '$(arrow-circle-up)', missing: '$(cloud-download)', unavailable: '$(circle-slash)' };
@@ -368,7 +368,7 @@ export class ReToolManager implements vscode.Disposable {
 			await this.remove(s.id);
 		} else if (s.state === 'unavailable' || s.state === 'system') {
 			const open = 'Open Homepage';
-			if (await vscode.window.showInformationMessage(s.state === 'system' ? `${s.label} ${s.version} is installed on this computer; LocalCode uses it.` : `${s.label}: ${s.reason}`, open) === open) {
+			if (await vscode.window.showInformationMessage(s.state === 'system' ? `${s.label} ${s.version} is installed on this computer; Kernivro uses it.` : `${s.label}: ${s.reason}`, open) === open) {
 				await vscode.env.openExternal(vscode.Uri.parse(s.homepage));
 			}
 		}

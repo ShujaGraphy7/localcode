@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-/* LocalCode Settings editor: sidebar of pages, cards of rows. */
+/* Kernivro Settings editor: sidebar of pages, cards of rows. */
 
 .lcs-editor {
 	display: flex;
@@ -491,4 +491,75 @@
 	height: 100%;
 	border-radius: var(--vscode-cornerRadius-circle);
 	background: var(--vscode-progressBar-background);
+}
+
+/* ---- Page change: the content fades in (and rises slightly with full animations) ---- */
+
+.monaco-enable-motion .lcs-content-inner.lcs-page-enter {
+	animation: lcs-page-in var(--lc-duration-slow, 200ms) var(--lc-ease, ease-out) both;
+}
+
+@keyframes lcs-page-in {
+	from {
+		opacity: 0;
+		transform: translateY(var(--lc-rise, 4px));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lcs-content-inner {
+		animation: none;
+	}
+
+	.lcs-switch-thumb {
+		transition: none;
+	}
+}
+
+/* ---- Narrow editors: pages in a scrolling strip above the content, rows stack ---- */
+
+.lcs-editor.lcs-narrow {
+	flex-direction: column;
+}
+
+.lcs-editor.lcs-narrow .lcs-sidebar {
+	flex: 0 0 auto;
+	gap: var(--vscode-spacing-size80);
+	padding: var(--vscode-spacing-size120) var(--vscode-spacing-size120) var(--vscode-spacing-size80);
+	overflow: visible;
+	border-bottom: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+}
+
+.lcs-editor.lcs-narrow .lcs-nav {
+	flex-direction: row;
+	gap: var(--vscode-spacing-size40);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.lcs-editor.lcs-narrow .lcs-nav-item {
+	width: auto;
+	flex: 0 0 auto;
+	white-space: nowrap;
+	border-radius: var(--vscode-cornerRadius-circle);
+}
+
+.lcs-editor.lcs-narrow .lcs-nav-separator {
+	width: var(--vscode-strokeThickness);
+	height: auto;
+	margin: var(--vscode-spacing-size40) var(--vscode-spacing-size40);
+}
+
+.lcs-editor.lcs-narrow .lcs-content-inner {
+	padding: var(--vscode-spacing-size160) var(--vscode-spacing-size120) var(--vscode-spacing-size280);
+}
+
+.lcs-editor.lcs-narrow .lcs-row {
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lcs-editor.lcs-narrow .lcs-row-controls {
+	max-width: 100%;
+	justify-content: flex-start;
 }

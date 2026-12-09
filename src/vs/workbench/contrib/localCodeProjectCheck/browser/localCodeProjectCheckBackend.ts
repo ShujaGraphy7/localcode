@@ -22,7 +22,7 @@ export interface IRunTaskResult {
 export const ILocalCodeProjectCheckBackend = createDecorator<ILocalCodeProjectCheckBackend>('localCodeProjectCheckBackend');
 
 /**
- * The LocalCode AI extension's `localcode.project.*` commands. Every call has a time limit and
+ * The Kernivro AI extension's `localcode.project.*` commands. Every call has a time limit and
  * failures become safe results, so Project Check's UI works (with "Scan unavailable") without it.
  */
 export interface ILocalCodeProjectCheckBackend {
@@ -70,11 +70,11 @@ export class LocalCodeProjectCheckBackend implements ILocalCodeProjectCheckBacke
 		try {
 			const result = await raceTimeout(this.commandService.executeCommand<T>(id, ...args), timeoutMs, () => {
 				timedOut = true;
-				this.logService.warn(`[LocalCode project check] ${id} timed out after ${timeoutMs} ms`);
+				this.logService.warn(`[Kernivro project check] ${id} timed out after ${timeoutMs} ms`);
 			});
 			return timedOut ? TIMED_OUT : result;
 		} catch (error) {
-			this.logService.warn(`[LocalCode project check] ${id} failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro project check] ${id} failed: ${toErrorMessage(error)}`);
 			throw error;
 		}
 	}
@@ -96,7 +96,7 @@ export class LocalCodeProjectCheckBackend implements ILocalCodeProjectCheckBacke
 			}
 			const answer = parseReportAnswer(result);
 			if (!answer) {
-				this.logService.warn(`[LocalCode project check] ${LocalCodeProjectCheckCommands.GetReport} returned no usable answer`);
+				this.logService.warn(`[Kernivro project check] ${LocalCodeProjectCheckCommands.GetReport} returned no usable answer`);
 				return { kind: 'unavailable' };
 			}
 			return answer;

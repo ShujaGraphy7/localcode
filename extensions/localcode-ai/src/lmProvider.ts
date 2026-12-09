@@ -16,7 +16,8 @@ import { ConnectivityMonitor, isNetworkError } from './connectivity';
 import { SharedModelService } from './sharedModels';
 import { PowerMonitor } from './powerMonitor';
 import { DataLimitError, RequestPipeline } from './requestPipeline';
-import { AutoMode, candidatesFor, filterPool, isStalePool, poolKey } from './models/autoPools';
+import { AutoMode, filterPool, isStalePool, paidPool, poolKey, tiersFor } from './models/autoPools';
+import { PaidModelDeclinedError, PaidModelGuard, isPaidModel } from './paidGuard';
 
 interface LocalModelInfo extends vscode.LanguageModelChatInformation {
 	readonly localModelId: string;
@@ -103,12 +104,13 @@ export interface ProviderDeps {
 	readonly power: PowerMonitor;
 	readonly pipeline: RequestPipeline;
 	readonly routes: RouteNotifier;
+	readonly paid: PaidModelGuard;
 }
 
 /**
  * Exposes models to the editor's chat model picker. One instance serves vendor `localcode`
  * (models on this machine, plus "Auto"), one vendor `localcode-online` (free online models,
- * only after the user enables them) and one vendor `localcode-shared` (models other LocalCode
+ * only after the user enables them) and one vendor `localcode-shared` (models other Kernivro
  * computers on the local network share).
  */
 /** Smallest context window a failed local request is retried with. */
@@ -134,13 +136,14 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	private readonly power: PowerMonitor;
 	private readonly pipeline: RequestPipeline;
 	private readonly routes: RouteNotifier;
+	private readonly paid: PaidModelGuard;
 
 	constructor(
 		private readonly source: 'local' | 'online' | 'shared',
 		deps: ProviderDeps,
 		private readonly log: vscode.LogOutputChannel,
 	) {
-		({ service: this.service, online: this.online, shared: this.shared, connectivity: this.connectivity, power: this.power, pipeline: this.pipeline, routes: this.routes } = deps);
+		({ service: this.service, online: this.online, shared: this.shared, connectivity: this.connectivity, power: this.power, pipeline: this.pipeline, routes: this.routes, paid: this.paid } = deps);
 		this.service.onDidChangeModels(() => this._onDidChange.fire());
 		this.online.onDidChangeModels(() => this._onDidChange.fire());
 		this.shared.onDidChangeModels(() => this._onDidChange.fire());
@@ -198,7 +201,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		await this.service.whenReady();
 		const contextLength = this.contextSize();
 		const locals = this.localChatModels();
-		// Online models Auto may use: free ones, plus paid ones only when chosen in the Auto pool.
+		// Online models in the Auto pool (paid ones, the last resort, are not counted unless ticked).
 		const autoOnline = filterPool(this.online.models, readAutoPools().onlinePool);
 		const onlineOn = autoOnline.length > 0 || this.shared.models.length > 0;
 		const defaultModel = this.service.defaultChatModel();
@@ -236,13 +239,13 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			const count = new Set(filterPool(localAndShared, pools.localPool).map(m => m.name)).size;
 			autoEntries.push(autoInfo(AUTO_LOCAL_ID, 'Auto (Local)',
 				pools.localPool.length ? `best of ${count} chosen local models` : 'best of your local models',
-				'Picks the best model on this computer or shared on your local network for each request. Nothing is sent to the internet. Choose which models it uses with "LocalCode: Choose Auto Models".'));
+				'Picks the best model on this computer or shared on your local network for each request. Nothing is sent to the internet. Choose which models it uses with "Kernivro: Choose Auto Models".'));
 		}
 		if (autoOnline.length) {
 			const count = new Set(filterPool(this.online.models, pools.onlinePool).map(poolKey)).size;
 			autoEntries.push(autoInfo(AUTO_ONLINE_ID, 'Auto (Online)',
 				pools.onlinePool.length ? `best of ${count} chosen online models` : 'best free online model',
-				'Picks the best free online model for each request and moves on when one is busy. Needs the internet; it never falls back to local models. Choose which models it uses with "LocalCode: Choose Auto Models".'));
+				'Picks the best free online model for each request and moves on when one is busy; your paid API keys come last, and only after you confirm. Needs the internet; it never falls back to local models. Choose which models it uses with "Kernivro: Choose Auto Models".'));
 		}
 		infos.unshift(...autoEntries);
 		if (locals.length || onlineOn) {
@@ -252,10 +255,10 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				name: 'Auto',
 				family: 'auto',
 				version: 'auto',
-				detail: onlineOn ? 'best available, local or online' : 'best local model',
+				detail: onlineOn ? 'local first, then free online' : 'best local model',
 				tooltip: onlineOn
-					? 'Picks the best available model for each request, including free online models, and falls back when one is busy. Choose which models it uses with "LocalCode: Choose Auto Models".'
-					: 'Picks the best local model for each request. Turn on free online models with the "LocalCode: Enable Free Online Models" command, and choose which models Auto uses with "LocalCode: Choose Auto Models".',
+					? 'Uses your local and shared models first, free online models only when no local one can answer, and your paid API keys last, after you confirm each request. Choose which models it uses with "Kernivro: Choose Auto Models".'
+					: 'Picks the best local model for each request. Turn on free online models with the "Kernivro: Enable Free Online Models" command, and choose which models Auto uses with "Kernivro: Choose Auto Models".',
 				maxInputTokens: contextLength,
 				maxOutputTokens: Math.min(8192, Math.floor(contextLength / 2)),
 				capabilities: { toolCalling: true, imageInput: false },
@@ -295,14 +298,16 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 
 	/**
 	 * Tries models from best to worst; moves on when one is rate limited or fails before answering.
-	 * Hybrid Auto uses online models when the machine is online and local models when it is
-	 * offline; Auto (Local) uses only local and shared models; Auto (Online) only online models and
-	 * never falls back to local ones. Each mode chooses only from the user's Auto pools.
+	 * Models are tried by group: local and shared ones first, free online ones only when no local
+	 * one can answer, and paid ones (the user's own API keys) last, each after the user confirms.
+	 * Auto (Local) uses only local and shared models; Auto (Online) only online models and never
+	 * falls back to local ones. Each mode chooses only from the user's Auto pools.
 	 */
 	private async runAuto(mode: AutoMode, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
+		const pools = readAutoPools();
 		if (mode === 'online') {
-			if (!filterPool(this.online.models, readAutoPools().onlinePool).length) {
-				throw new Error('Auto (Online) needs free online models. Turn them on with "LocalCode: Enable Free Online Models", or choose Auto or Auto (Local).');
+			if (!filterPool(this.online.models, pools.onlinePool).length && !paidPool(this.online.models, pools.onlinePool).length) {
+				throw new Error('Auto (Online) needs free online models. Turn them on with "Kernivro: Enable Free Online Models", or choose Auto or Auto (Local).');
 			}
 			if (!this.connectivity.online && !(await this.connectivity.check())) {
 				throw new Error('Auto (Online) needs the internet, and you\'re offline. Choose Auto or Auto (Local) in the model picker to use local models.');
@@ -313,24 +318,38 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		}
 		const manySteps = tools.some(t => /editFile|createFile|run_in_terminal|generateImage/.test(t.name));
 		const onlineAvailable = this.connectivity.online && !this.pipeline.overDataLimit();
-		const pools = readAutoPools();
 		const local = this.localChatModels();
 		const shared = this.shared.models;
 		this.warnIfStale('local', [...shared, ...local], pools.localPool, mode !== 'online');
 		this.warnIfStale('online', this.online.models, pools.onlinePool, mode !== 'local');
-		const unranked = candidatesFor(mode, { local, shared, online: this.online.models, ...pools, onlineAvailable, needsTools: tools.length > 0 });
+		const tiers = tiersFor(mode, { local, shared, online: this.online.models, ...pools, onlineAvailable, needsTools: tools.length > 0 });
 		const policy = this.power.policy;
 		const cooldownUntil = new Map([...this.online.cooldowns, ...this.shared.cooldowns()]);
-		const candidates = rankModelsForTask(unranked, {
-			needsTools: tools.length > 0,
-			manySteps,
-			maxLocalB: policy.maxLocalB,
-			offloadCompute: policy.lowPower && unranked.some(m => m.endpoint.online || m.endpoint.shared),
-		}, { cooldownUntil, load: this.shared.load() });
+		const offloadCompute = policy.lowPower && tiers.local.some(m => m.endpoint.shared);
+		// Ranked within each group, so a bigger online model never jumps ahead of a local one.
+		const rank = (models: readonly LocalModel[]) => rankModelsForTask(models, { needsTools: tools.length > 0, manySteps, maxLocalB: policy.maxLocalB, offloadCompute }, { cooldownUntil, load: this.shared.load() });
+		const free = [...rank(tiers.local), ...rank(tiers.free)];
+		const candidates = [...free, ...rank(tiers.paid)];
+		/** Models that failed in this request; never suggested instead of a paid one. */
+		const failed = new Set<string>();
 		let lastError: unknown;
 		for (const model of candidates) {
 			if (model.endpoint.online && (!this.connectivity.online || this.pipeline.overDataLimit())) {
 				continue; // went offline or reached the data limit during this request
+			}
+			if (isPaidModel(model)) {
+				const decision = await this.paid.confirm({ model, requestId, reason: 'auto', alternatives: free.filter(m => !failed.has(m.id)), noLocalModel: !local.length && !shared.length, token });
+				if (token.isCancellationRequested) {
+					return;
+				}
+				if (decision.kind === 'declined') {
+					throw new PaidModelDeclinedError(decision.message);
+				}
+				if (decision.kind === 'free') {
+					this.routes.fire({ model: decision.model, requestId });
+					await this.runExplicit(decision.model, messages, tools, progress, token, signal, requestId);
+					return;
+				}
 			}
 			if (model.endpoint.online && !(await this.online.acquire(model, AUTO_MAX_WAIT_MS, token))) {
 				continue;
@@ -349,10 +368,12 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 				if (token.isCancellationRequested || answered || e instanceof vscode.CancellationError) {
 					throw e;
 				}
+				failed.add(model.id);
 				if (model.endpoint.shared) {
 					this.shared.reportFailure(model, e);
 				} else if (e instanceof RateLimitedError) {
 					this.online.markRateLimited(model, e.retryAfterMs);
+					failed.delete(model.id); // only busy: still a free option once its limit resets
 				}
 				if (model.endpoint.online && isNetworkError(e)) {
 					this.connectivity.reportNetworkFailure();
@@ -362,6 +383,19 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			}
 		}
 		throw lastError ?? new Error(this.noAutoModelMessage(mode, candidates.length > 0));
+	}
+
+	/**
+	 * Free models that can do a request instead of a paid one: local and shared models first, then
+	 * free online ones, best first. Ignores the Auto pools, so the user sees every free option.
+	 */
+	private freeAlternatives(tools: readonly ToolDefinition[]): LocalModel[] {
+		const policy = this.power.policy;
+		const onlineAvailable = this.connectivity.online && !this.pipeline.overDataLimit();
+		const tiers = tiersFor('hybrid', { local: this.localChatModels(), shared: this.shared.models, online: this.online.models, localPool: [], onlinePool: [], onlineAvailable, needsTools: tools.length > 0 });
+		const manySteps = tools.some(t => /editFile|createFile|run_in_terminal|generateImage/.test(t.name));
+		const rank = (models: readonly LocalModel[]) => rankModelsForTask(models, { needsTools: tools.length > 0, manySteps, maxLocalB: policy.maxLocalB }, { cooldownUntil: new Map([...this.online.cooldowns, ...this.shared.cooldowns()]), load: this.shared.load() });
+		return [...rank(tiers.local), ...rank(tiers.free)];
 	}
 
 	/** Last stale pool warned about, per pool, so the log is not flooded on every request. */
@@ -374,7 +408,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		}
 		if (this.staleWarned.get(pool) !== key) {
 			this.staleWarned.set(pool, key);
-			this.log.warn(`Auto: none of the chosen ${pool} models (${names.join(', ')}) is available; using all ${pool} models. Run "LocalCode: Choose Auto Models" to update the list.`);
+			this.log.warn(`Auto: none of the chosen ${pool} models (${names.join(', ')}) is available; using all ${pool} models. Run "Kernivro: Choose Auto Models" to update the list.`);
 		}
 	}
 
@@ -389,7 +423,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 			}
 			return hadCandidates
 				? 'Every free online model is busy (free limits). Try again in a moment, or choose Auto or Auto (Local).'
-				: 'No free online model can handle this request. Choose Auto or Auto (Local), or change your Auto models with "LocalCode: Choose Auto Models".';
+				: 'No free online model can handle this request. Choose Auto or Auto (Local), or change your Auto models with "Kernivro: Choose Auto Models".';
 		}
 		if (mode === 'local') {
 			return 'No local or shared model is available. Start Ollama or LM Studio, or choose Auto (Online) or Auto.';
@@ -400,6 +434,20 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	}
 
 	private async runExplicit(model: LocalModel, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
+		if (isPaidModel(model)) {
+			const decision = await this.paid.confirm({ model, requestId, reason: 'explicit', alternatives: this.freeAlternatives(tools), noLocalModel: !this.localChatModels().length && !this.shared.models.length, token });
+			if (token.isCancellationRequested) {
+				return;
+			}
+			if (decision.kind === 'declined') {
+				throw new PaidModelDeclinedError(decision.message);
+			}
+			if (decision.kind === 'free') {
+				this.log.info(`Using ${decision.model.name} (${decision.model.endpoint.label}) instead of the paid ${model.name}`);
+				await this.runExplicit(decision.model, messages, tools, progress, token, signal, requestId);
+				return;
+			}
+		}
 		if (model.endpoint.online && !this.connectivity.online && !(await this.connectivity.check())) {
 			throw new Error(`You're offline, so ${model.name} (${model.endpoint.label}) can't be reached. Choose Auto or a local model in the model picker.`);
 		}

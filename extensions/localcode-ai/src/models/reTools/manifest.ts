@@ -6,7 +6,7 @@
 import { isNodeScriptPath } from './spawnPolicy';
 
 /**
- * The manifest of reverse-engineering tools LocalCode can download (`re-tools.json`): pinned
+ * The manifest of reverse-engineering tools Kernivro can download (`re-tools.json`): pinned
  * versions, per-platform download URLs with hashes, and where the programs are inside each archive.
  */
 
@@ -47,7 +47,7 @@ export interface ToolEntry {
 	/** Program (or file) names to their path inside the installed folder, per OS. */
 	readonly bins: Readonly<Record<string, Readonly<Partial<Record<'darwin' | 'win32', string>>>>>;
 	/**
-	 * `node`: the programs are JavaScript files run with LocalCode's own Node runtime
+	 * `node`: the programs are JavaScript files run with Kernivro's own Node runtime
 	 * (`ELECTRON_RUN_AS_NODE`), never a system `node` or a shell. Only for the downloaded copy; a copy
 	 * found on the PATH runs as a normal program.
 	 */

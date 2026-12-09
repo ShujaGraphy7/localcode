@@ -37,7 +37,7 @@ function config(): vscode.WorkspaceConfiguration {
 }
 
 /**
- * Registers the internal `localcode.onboarding.*` commands the LocalCode onboarding modal (core)
+ * Registers the internal `localcode.onboarding.*` commands the Kernivro onboarding modal (core)
  * calls. They show no UI of their own; the modal shows every choice and result.
  */
 export function registerOnboardingCommands(deps: OnboardingDeps): vscode.Disposable {

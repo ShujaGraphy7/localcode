@@ -53,12 +53,12 @@ function displayLanguageName(): string {
 export const welcomeStep: ILocalCodeOnboardingStep = {
 	id: LocalCodeOnboardingStepId.Welcome,
 	needsBackend: false,
-	title: () => localize('lco.welcome.title', "Welcome to LocalCode"),
+	title: () => localize('lco.welcome.title', "Welcome to Kernivro"),
 	subtitle: backendState => backendState.kind === 'unavailable'
 		? localize('lco.welcome.subtitleUnavailable', "Free AI coding that runs on your own computer. You can change these choices later in Settings.")
 		: localize('lco.welcome.subtitle', "Free AI coding that runs on your own computer. Every choice applies right away, and you can change it later in Settings."),
 	render(container: HTMLElement, context: IOnboardingStepContext): void {
-		renderSection(container, localize('lco.language.label', "Explanation Language"), localize('lco.language.hint', "The language LocalCode AI uses to explain code and answer your questions."));
+		renderSection(container, localize('lco.language.label', "Explanation Language"), localize('lco.language.hint', "The language Kernivro AI uses to explain code and answer your questions."));
 		const choices: IOnboardingChoice<string>[] = LOCAL_CODE_EXPLANATION_LANGUAGES.map(value => value === 'auto'
 			? { value, label: localize('lco.language.auto', "Auto"), description: localize('lco.language.autoDescription', "Display language: {0}", displayLanguageName()) }
 			: { value, label: languageLabel(value), description: AUTONYMS[value], descriptionLang: AUTONYM_LANGS[value] });
@@ -85,7 +85,8 @@ interface ILocalCodeThemeOption {
 
 function themeOptions(): ILocalCodeThemeOption[] {
 	return [
-		{ id: 'localcode-dark', label: localize('lco.theme.localcodeDark', "LocalCode Dark"), themeId: 'LocalCode Dark', preview: 'vs/workbench/contrib/localCodeOnboarding/browser/media/theme-preview-localcode-dark.svg' },
+		{ id: 'localcode-dark', label: localize('lco.theme.localcodeDark', "Kernivro Dark"), themeId: 'LocalCode Dark', preview: 'vs/workbench/contrib/localCodeOnboarding/browser/media/theme-preview-localcode-dark.svg' },
+		{ id: 'localcode-light', label: localize('lco.theme.localcodeLight', "Kernivro Light"), themeId: 'LocalCode Light', preview: 'vs/workbench/contrib/localCodeOnboarding/browser/media/theme-preview-localcode-light.svg' },
 		{ id: 'dark-2026', label: localize('lco.theme.dark2026', "Dark 2026"), themeId: 'Dark 2026', preview: 'vs/workbench/contrib/welcomeOnboarding/browser/media/theme-preview-dark-2026.svg' },
 		{ id: 'light-2026', label: localize('lco.theme.light2026', "Light 2026"), themeId: 'Light 2026', preview: 'vs/workbench/contrib/welcomeOnboarding/browser/media/theme-preview-light-2026.svg' },
 		{ id: 'hc-dark', label: localize('lco.theme.hcDark', "Dark High Contrast"), themeId: 'Default High Contrast', preview: 'vs/workbench/contrib/welcomeOnboarding/browser/media/theme-preview-hc-dark.svg' },

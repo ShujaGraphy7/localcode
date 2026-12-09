@@ -13,7 +13,7 @@ const low = (reason: string, pauseTab = false): PowerPolicy => ({ lowPower: true
 const local: LocalEndpoint = { id: 'ollama@x', kind: 'ollama', label: 'Ollama', baseUrl: 'http://x' };
 const model = (name: string, parameterSize: string): LocalModel => ({ id: `${local.id}/${name}`, name, endpoint: local, parameterSize });
 
-suite('LocalCode - power saving', () => {
+suite('Kernivro - power saving', () => {
 
 	test('setting: off never saves power, on always does, auto follows the signals', () => {
 		assert.deepStrictEqual([

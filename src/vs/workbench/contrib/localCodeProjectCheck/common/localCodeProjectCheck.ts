@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * Project Check: the data exchanged between LocalCode's core UI and the LocalCode AI extension.
+ * Project Check: the data exchanged between Kernivro's core UI and the Kernivro AI extension.
  * Keep the types in sync with extensions/localcode-ai/src/models/project/projectReport.ts
  * (that file's `PROJECT_CHECK_COMMANDS` is {@link LocalCodeProjectCheckCommands} here).
  */
@@ -192,7 +192,7 @@ export const SEVERITY_ORDER: readonly ProjectSeverity[] = ['critical', 'high', '
 
 // ---- Core only below: not part of the extension contract. -------------------------------------
 
-/** LocalCode's own Project Check commands (Command Palette, status bar). */
+/** Kernivro's own Project Check commands (Command Palette, status bar). */
 export const enum LocalCodeProjectCheckActionIds {
 	Check = 'localcode.projectCheck.check',
 	ShowReport = 'localcode.projectCheck.showReport',
@@ -531,7 +531,7 @@ export function explainQuery(finding: IProjectFinding): string {
 	return localize('lcpc.query.explain', "Explain this Project Check finding: \"{0}\" in {1}. What does this code do, could it harm my computer or data, and when would it run? Only explain it: don't run or change anything.", finding.title, findingLocation(finding));
 }
 
-/** The chat request of "Fix with LocalCode" (Edit mode). */
+/** The chat request of "Fix with Kernivro" (Edit mode). */
 export function fixQuery(finding: IProjectFinding): string {
 	return finding.fix
 		? localize('lcpc.query.fixWithHint', "Fix this Project Check finding: \"{0}\" in {1}. Suggested fix: {2} Make the smallest safe change, and don't run anything from the project.", finding.title, findingLocation(finding), finding.fix)

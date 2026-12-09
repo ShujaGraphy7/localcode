@@ -12,7 +12,7 @@ const tools: ToolDefinition[] = [
 	{ name: 'edit_file', description: 'Edit a file', parameters: { type: 'object' } },
 ];
 
-suite('LocalCode - text tool call parsing', () => {
+suite('Kernivro - text tool call parsing', () => {
 
 	test('bare JSON exactly as qwen2.5-coder emits it via Ollama', () => {
 		const r = parseToolCallsFromText('{"name": "list_dir", "arguments": {"path": "."}}', tools);

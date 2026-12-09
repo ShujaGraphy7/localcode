@@ -36,6 +36,9 @@ import { renderButton, renderCard, renderInput, renderRow, renderSelect, renderS
 
 const INFO_TIMEOUT = 10_000;
 /** How often the live state (models, nearby computers, usage) is refreshed while the editor is visible. */
+/** Below this editor width the page list moves above the content. */
+const NARROW_WIDTH = 720;
+
 const POLL_INTERVAL = 15_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,9 +46,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * LocalCode Settings: a sidebar of pages (General, Models, Agents, Classroom, …) with every
- * LocalCode option as cards of rows. Rows bound to a setting read and write it directly; live
- * state comes from the LocalCode AI extension through `localcode.settings.getInfo`.
+ * Kernivro Settings: a sidebar of pages (General, Models, Agents, Classroom, …) with every
+ * Kernivro option as cards of rows. Rows bound to a setting read and write it directly; live
+ * state comes from the Kernivro AI extension through `localcode.settings.getInfo`.
  */
 export class LocalCodeSettingsEditor extends EditorPane {
 
@@ -60,6 +63,8 @@ export class LocalCodeSettingsEditor extends EditorPane {
 	private readonly poll = this._register(new IntervalTimer());
 
 	private root: HTMLElement | undefined;
+	/** The page (or search) the content showed last, so refreshes of the same page don't animate. */
+	private lastShown: string | undefined;
 	private nav: HTMLElement | undefined;
 	private content: HTMLElement | undefined;
 	private searchInput: HTMLInputElement | undefined;
@@ -193,6 +198,8 @@ export class LocalCodeSettingsEditor extends EditorPane {
 		if (this.root) {
 			this.root.style.height = `${dimension.height}px`;
 			this.root.style.width = `${dimension.width}px`;
+			// Narrow editors put the pages in a strip above the content instead of a column beside it.
+			this.root.classList.toggle('lcs-narrow', dimension.width < NARROW_WIDTH);
 		}
 	}
 
@@ -214,7 +221,7 @@ export class LocalCodeSettingsEditor extends EditorPane {
 				this.scheduleRender();
 			}
 		} catch (error) {
-			this.logService.warn(`[LocalCode settings] ${LocalCodeSettingsCommands.GetInfo} failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro settings] ${LocalCodeSettingsCommands.GetInfo} failed: ${toErrorMessage(error)}`);
 		}
 	}
 
@@ -278,6 +285,10 @@ export class LocalCodeSettingsEditor extends EditorPane {
 		this.contentStore.clear();
 		content.textContent = '';
 		const inner = append(content, $('.lcs-content-inner'));
+		// Animate only when another page (or search) is shown, not when the same page refreshes.
+		const shown = this.query ? 'search' : this.pageId;
+		inner.classList.toggle('lcs-page-enter', shown !== this.lastShown);
+		this.lastShown = shown;
 		const context = this.createContext(this.contentStore);
 
 		if (this.query) {
@@ -373,7 +384,7 @@ export class LocalCodeSettingsEditor extends EditorPane {
 				try {
 					await this.commandService.executeCommand(id, ...args);
 				} catch (error) {
-					this.logService.warn(`[LocalCode settings] ${id} failed: ${toErrorMessage(error)}`);
+					this.logService.warn(`[Kernivro settings] ${id} failed: ${toErrorMessage(error)}`);
 				}
 				this.scheduleRender();
 				this.infoScheduler.schedule();

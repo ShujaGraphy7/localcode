@@ -164,7 +164,7 @@ export function renderFindingCard(container: HTMLElement, store: DisposableStore
 	}
 	keyed(renderButton(buttons, store, localize('lcpc.explain', "Explain"), { icon: Codicon.commentDiscussion, ariaLabel: localize('lcpc.explain.aria', "Explain: {0}", finding.title) }, () => actions.explain(finding)), 'explain');
 	if (finding.file) {
-		keyed(renderButton(buttons, store, localize('lcpc.fixWithLocalCode', "Fix with LocalCode"), { icon: Codicon.sparkle, ariaLabel: localize('lcpc.fix.aria', "Fix with LocalCode: {0}", finding.title) }, () => actions.fix(finding)), 'fix');
+		keyed(renderButton(buttons, store, localize('lcpc.fixWithLocalCode', "Fix with Kernivro"), { icon: Codicon.sparkle, ariaLabel: localize('lcpc.fix.aria', "Fix with Kernivro: {0}", finding.title) }, () => actions.fix(finding)), 'fix');
 	}
 	keyed(renderButton(buttons, store, finding.ignored ? localize('lcpc.restore', "Restore") : localize('lcpc.ignore', "Ignore"), { icon: finding.ignored ? Codicon.eye : Codicon.eyeClosed, ariaLabel: finding.ignored ? localize('lcpc.restore.aria', "Restore: {0}", finding.title) : localize('lcpc.ignore.aria', "Ignore: {0}", finding.title) }, () => actions.ignore(finding, !finding.ignored)), 'ignore');
 	return card;

@@ -63,7 +63,7 @@ function toolResponse(tools: { id: string; name: string; json: string }[]): Beta
 	return events as unknown as BetaRawMessageStreamEvent[];
 }
 
-suite('LocalCode - Anthropic provider', () => {
+suite('Kernivro - Anthropic provider', () => {
 
 	test('messages map to system, user, assistant tool_use and one grouped tool_result message', () => {
 		const messages: ChatMessage[] = [

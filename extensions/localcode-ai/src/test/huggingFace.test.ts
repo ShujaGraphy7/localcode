@@ -17,7 +17,7 @@ function jsonFetch(routes: Record<string, unknown>, requested: string[] = []): F
 
 const file = (path: string, gb: number) => ({ type: 'file', path, size: 135, lfs: { size: gb * 1e9 } });
 
-suite('LocalCode - Hugging Face models', () => {
+suite('Kernivro - Hugging Face models', () => {
 
 	test('reads pasted links, hf.co names and user/repo, but not search words', () => {
 		assert.deepStrictEqual([

@@ -8,7 +8,7 @@ import { redactSecrets, secretKinds } from '../models/secrets';
 
 const redact = (text: string) => redactSecrets(text).text;
 
-suite('LocalCode - secret guard', () => {
+suite('Kernivro - secret guard', () => {
 
 	test('known token formats are replaced with their kind', () => {
 		const samples = [

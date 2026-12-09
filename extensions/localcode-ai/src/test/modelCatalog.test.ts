@@ -14,7 +14,7 @@ function ndjsonFetch(events: object[], status = 200): FetchLike {
 	return async () => new Response(events.map(e => JSON.stringify(e)).join('\n'), { status });
 }
 
-suite('LocalCode - local model suggestions and installs', () => {
+suite('Kernivro - local model suggestions and installs', () => {
 
 	test('recommendations follow memory and disk', () => {
 		const mac18 = suggestModels({ totalRamGB: 18, freeDiskGB: 34, appleSilicon: true }, ['qwen2.5-coder:14b']);

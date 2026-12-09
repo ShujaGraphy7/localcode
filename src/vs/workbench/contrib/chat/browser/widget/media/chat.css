@@ -5792,8 +5792,3 @@ have to be updated for changes to the rules above, or to support more deeply nes
 		transform: translate(-50%, -50%) rotate(270deg);
 	}
 }
-
-/* LocalCode: always show the response details line (model, location, time, tokens). */
-.interactive-item-container.interactive-response:not(.chat-response-loading) .chat-footer-toolbar .chat-footer-details {
-	opacity: 1;
-}

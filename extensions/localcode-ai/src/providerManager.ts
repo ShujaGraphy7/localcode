@@ -56,14 +56,14 @@ export async function pasteProviderKey(online: OnlineModelService, spec: OnlineP
 	const count = online.models.filter(m => m.endpoint.online?.providerId === spec.id).length;
 	if (spec.paid) {
 		vscode.window.showInformationMessage(result === 'unknown'
-			? vscode.l10n.t('{0} key saved (could not verify it right now). {1} {0} models are available in the chat model picker. Auto uses them only if you choose them in Choose Auto Models.', spec.label, count)
-			: vscode.l10n.t('{0} key saved. {1} {0} models are available in the chat model picker. Auto uses them only if you choose them in Choose Auto Models.', spec.label, count));
+			? vscode.l10n.t('{0} key saved (could not verify it right now). {1} {0} models are available in the chat model picker. Auto uses them only when no local or free model can answer, and asks you first each time.', spec.label, count)
+			: vscode.l10n.t('{0} key saved. {1} {0} models are available in the chat model picker. Auto uses them only when no local or free model can answer, and asks you first each time.', spec.label, count));
 		return;
 	}
 	vscode.window.showInformationMessage(`${spec.label} key saved${result === 'unknown' ? ' (could not verify it right now)' : ''}. ${count} ${spec.label} models are available in the chat model picker.`);
 }
 
-/** Runs a key action for a provider from the LocalCode Settings editor. */
+/** Runs a key action for a provider from the Kernivro Settings editor. */
 export async function runProviderAction(online: OnlineModelService, providerId: string, action: SettingsProviderAction): Promise<void> {
 	const spec = ONLINE_PROVIDERS.find(p => p.id === providerId);
 	if (!spec) {

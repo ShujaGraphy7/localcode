@@ -70,7 +70,7 @@ export const ILocalCodeProjectCheckService = createDecorator<ILocalCodeProjectCh
 
 /**
  * Project Check's session state: the current scan and its report, every trust decision, and the
- * popup and report page. All analysis happens in the LocalCode AI extension.
+ * popup and report page. All analysis happens in the Kernivro AI extension.
  */
 export interface ILocalCodeProjectCheckService {
 	readonly _serviceBrand: undefined;
@@ -266,7 +266,7 @@ export class LocalCodeProjectCheckService extends Disposable implements ILocalCo
 					}
 					break;
 				case 'lost':
-					this.logService.info('[LocalCode project check] the extension lost the scan (restarted?)');
+					this.logService.info('[Kernivro project check] the extension lost the scan (restarted?)');
 					this.setStatus('lost');
 					return;
 				case 'timeout':
@@ -346,7 +346,7 @@ export class LocalCodeProjectCheckService extends Disposable implements ILocalCo
 			const result = await raceTimeout(this.searchService.fileSearch(query, source.token), COUNT_TIMEOUT, () => source.cancel());
 			return result?.results.length;
 		} catch (error) {
-			this.logService.warn(`[LocalCode project check] counting code files failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro project check] counting code files failed: ${toErrorMessage(error)}`);
 			return undefined;
 		} finally {
 			source.dispose();
@@ -439,13 +439,13 @@ export class LocalCodeProjectCheckService extends Disposable implements ILocalCo
 
 	async setOsvConsent(allow: boolean, remember: boolean): Promise<void> {
 		if (!await this.backend.setOsvConsent(allow, remember)) {
-			this.notificationService.warn(localize('lcpc.osvFailed', "Couldn't save your choice. LocalCode AI isn't responding."));
+			this.notificationService.warn(localize('lcpc.osvFailed', "Couldn't save your choice. Kernivro AI isn't responding."));
 		}
 	}
 
 	async ignoreFinding(id: string, ignored: boolean): Promise<void> {
 		if (!await this.backend.ignoreFinding(id, ignored)) {
-			this.notificationService.warn(localize('lcpc.ignoreFailed', "Couldn't update this finding. LocalCode AI isn't responding."));
+			this.notificationService.warn(localize('lcpc.ignoreFailed', "Couldn't update this finding. Kernivro AI isn't responding."));
 			return;
 		}
 		const report = this._report;
@@ -533,7 +533,7 @@ export class LocalCodeProjectCheckService extends Disposable implements ILocalCo
 		try {
 			await this.commandService.executeCommand(CHAT_OPEN_COMMAND, { query, attachFiles, mode });
 		} catch (error) {
-			this.logService.warn(`[LocalCode project check] opening chat failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro project check] opening chat failed: ${toErrorMessage(error)}`);
 		}
 	}
 }

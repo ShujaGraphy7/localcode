@@ -1,13 +1,13 @@
 # Building from source
 
-LocalCode is a fork of [Code - OSS](https://github.com/microsoft/vscode), the open-source core of VS Code. Building it is the same as building Code - OSS, with one extra step.
+Kernivro is a fork of [Code - OSS](https://github.com/microsoft/vscode), the open-source core of VS Code. Building it is the same as building Code - OSS, with one extra step.
 
 ## Requirements
 
 - **Git**
 - **Node.js 24.22.3** (see `.nvmrc`; [nvm](https://github.com/nvm-sh/nvm) or [fnm](https://github.com/Schniz/fnm) make this easy)
 - **pnpm** (the version pinned in `package.json`; `corepack enable` installs it)
-- **Python 3** (for the LocalCode patch script and native module builds)
+- **Python 3** (for the Kernivro patch script and native module builds)
 - Platform build tools: Xcode Command Line Tools on macOS; Visual Studio Build Tools with "Desktop development with C++" on Windows; `build-essential`, `libx11-dev`, `libxkbfile-dev`, `libsecret-1-dev` on Debian/Ubuntu. See [How to Contribute](https://github.com/microsoft/vscode/wiki/How-to-Contribute) for details.
 
 ## Build and run
@@ -16,7 +16,7 @@ LocalCode is a fork of [Code - OSS](https://github.com/microsoft/vscode), the op
 git clone https://github.com/ShujaGraphy7/localcode.git
 cd localcode
 
-# Applies LocalCode's changes to the VS Code sources (already applied in this repo; safe to repeat)
+# Applies Kernivro's changes to the VS Code sources (already applied in this repo; safe to repeat)
 python3 scripts/localcode/apply-localcode.py
 
 # The in-tree Copilot Chat extension is not used, so skip its dependencies
@@ -31,7 +31,7 @@ The first build downloads Electron and takes 10–20 minutes. Later starts are q
 
 ## Platforms
 
-LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for every platform are generated from the LocalCode artwork with `python3 scripts/localcode/make-icon.py --all` and copied into place by `apply-localcode.py`. Installers must be built on each platform (VS Code includes native modules), which the release workflow does on GitHub's runners (see [Releases](#releases-installers)). So far LocalCode has been developed and tested on macOS.
+Kernivro runs wherever VS Code runs: macOS, Windows and Linux. App icons for every platform are generated from the Kernivro artwork with `python3 scripts/localcode/make-icon.py --all` and copied into place by `apply-localcode.py`. Installers must be built on each platform (VS Code includes native modules), which the release workflow does on GitHub's runners (see [Releases](#releases-installers)). So far Kernivro has been developed and tested on macOS.
 
 ## Releases (installers)
 
@@ -42,11 +42,11 @@ LocalCode runs wherever VS Code runs: macOS, Windows and Linux. App icons for ev
 3. Commit, then tag and push the tag:
 
 ```sh
-git tag -a v0.2.0 -m "LocalCode v0.2.0"
+git tag -a v0.2.0 -m "Kernivro v0.2.0"
 git push github v0.2.0
 ```
 
-Each build also attaches `update-<platform>.json` (the build's commit, the version, the download URL and its SHA-256). Installed LocalCode reads it from `releases/latest/download/`, so a release must be a full release, not a pre-release, to reach users. `apply-localcode.py` points VS Code's update service at this feed (`updateUrl`, `quality: release`); macOS uses the download-only update service because installing updates needs an Apple Developer ID.
+Each build also attaches `update-<platform>.json` (the build's commit, the version, the download URL and its SHA-256). Installed Kernivro reads it from `releases/latest/download/`, so a release must be a full release, not a pre-release, to reach users. `apply-localcode.py` points VS Code's update service at this feed (`updateUrl`, `quality: release`); macOS uses the download-only update service because installing updates needs an Apple Developer ID.
 
 The workflow also writes the version (the tag without `v`) into `product.json` as `localCodeVersion`, which the About box shows; builds from source show "Development Build". The root `package.json` version stays at VS Code's version (extensions check compatibility against it).
 
@@ -58,10 +58,12 @@ or from the **Actions** tab (**Release → Run workflow**, with the tag). Packag
 |---|---|
 | `extensions/localcode-ai/` | All AI features: model discovery, the language model provider and Auto routing, chat participants (ask, edit, agent, inline, terminal), workspace tools, Tab autocomplete, online providers, prompt refinement, image generation, the model installer |
 | `extensions/localcode-ai/src/models/` | Model layer without VS Code dependencies (Ollama and OpenAI-compatible clients, tool-call parsing, model catalog, online providers, sharing protocol, power policy, secret detection, bandwidth trimming, savings, Learn mode); unit tested |
-| `extensions/theme-localcode/` | The LocalCode Dark theme |
+| `extensions/theme-localcode/` | The Kernivro Dark and Kernivro Light themes, generated from one palette by `scripts/localcode/make-themes.py` |
 | `scripts/localcode/apply-localcode.py` | Every change to upstream VS Code files: branding, removing Copilot sign-in, Open VSX, disabling the agent host, the walkthrough, icons. Idempotent; run again after merging a newer VS Code |
 | `scripts/localcode/make-icon.py` | Renders the app icon and all platform icon assets |
-| `src/vs/workbench/contrib/chat/browser/widget/localCodeWorkingLogo.ts` | The animated LocalCode mark in chat |
+| `src/vs/workbench/contrib/chat/browser/widget/localCodeWorkingLogo.ts` | The animated Kernivro mark in chat |
+| `src/vs/workbench/contrib/localCodeShell/` | The window shell: animation level (`lc-motion-*`), window-width classes, responsive side bars, and the styles of the calm design on top of VS Code's Modern UI |
+| `src/vs/workbench/contrib/localCodeOnboarding/`, `localCodeSettings/`, `localCodeProjectCheck/` | The setup guide, Kernivro Settings and Project Check |
 | `resources/localcode/` | Generated icons |
 | `docs/` | This documentation |
 

@@ -9,7 +9,7 @@ import { estimateSavings, formatMoney, shareText } from '../models/savings';
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.UTC(2026, 11, 6, 12);
 
-suite('LocalCode - savings meter', () => {
+suite('Kernivro - savings meter', () => {
 
 	test('API-equivalent cost, subscription months and shares of requests', () => {
 		const estimate = estimateSavings({
@@ -58,6 +58,6 @@ suite('LocalCode - savings meter', () => {
 
 	test('shareable text', () => {
 		const estimate = estimateSavings({ firstUse: now - 45 * DAY, requests: { local: 1200, shared: 0, online: 300 }, offlineRequests: 0, promptTokens: 1000, completionTokens: 1000 }, now);
-		assert.strictEqual(shareText(estimate), 'I\'ve used LocalCode for 45 days: 1,500 AI requests, 80% on my own computer, about $40 saved compared with paid AI coding tools. Free and open source: https://github.com/ShujaGraphy7/localcode');
+		assert.strictEqual(shareText(estimate), 'I\'ve used Kernivro for 45 days: 1,500 AI requests, 80% on my own computer, about $40 saved compared with paid AI coding tools. Free and open source: https://github.com/ShujaGraphy7/localcode');
 	});
 });

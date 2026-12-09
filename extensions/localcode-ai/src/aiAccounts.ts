@@ -8,7 +8,7 @@ import { IApiKeyProvider, IOnboardingAccounts, normalizeApiKey } from './models/
 import { ONLINE_PROVIDERS } from './models/online';
 import { OnlineModelService } from './onlineModels';
 
-/** An official extension LocalCode can connect: Anthropic's Claude Code or OpenAI's Codex. */
+/** An official extension Kernivro can connect: Anthropic's Claude Code or OpenAI's Codex. */
 export type OfficialExtensionKind = 'claude-code' | 'codex';
 
 interface OfficialExtension {

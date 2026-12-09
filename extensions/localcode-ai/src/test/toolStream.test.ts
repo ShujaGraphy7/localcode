@@ -16,7 +16,7 @@ function run(chunks: string[], t = tools) {
 	return { shown, rest: end.text, calls: end.calls.map(c => c.name) };
 }
 
-suite('LocalCode - tool-aware text stream', () => {
+suite('Kernivro - tool-aware text stream', () => {
 
 	test('plain prose streams immediately', () => {
 		const r = run(['Hello', ' there, ', 'here is the answer.']);

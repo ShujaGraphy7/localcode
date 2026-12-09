@@ -51,7 +51,7 @@ function errorMessageOf(value: unknown): string {
 }
 
 /**
- * Calls the LocalCode AI extension's `localcode.onboarding.*` commands. Executing a command the
+ * Calls the Kernivro AI extension's `localcode.onboarding.*` commands. Executing a command the
  * extension has not registered yet activates it through its `onCommand:` activation event.
  * Failures and timeouts become safe results, so the onboarding works without the extension.
  */
@@ -71,9 +71,9 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			if (timeoutMs === undefined) {
 				return await call;
 			}
-			return await raceTimeout(call, timeoutMs, () => this.logService.warn(`[LocalCode onboarding] ${id} timed out after ${timeoutMs} ms`));
+			return await raceTimeout(call, timeoutMs, () => this.logService.warn(`[Kernivro onboarding] ${id} timed out after ${timeoutMs} ms`));
 		} catch (error) {
-			this.logService.warn(`[LocalCode onboarding] ${id} failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro onboarding] ${id} failed: ${toErrorMessage(error)}`);
 			throw error;
 		}
 	}
@@ -84,7 +84,7 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			if (isObject(state) && state.version === 1) {
 				return state;
 			}
-			this.logService.warn(`[LocalCode onboarding] ${LocalCodeOnboardingCommands.GetState} returned no usable state`);
+			this.logService.warn(`[Kernivro onboarding] ${LocalCodeOnboardingCommands.GetState} returned no usable state`);
 			return undefined;
 		} catch {
 			return undefined;
@@ -171,7 +171,7 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 				CONNECT_EXTENSION_TIMEOUT,
 				() => {
 					timedOut = true;
-					this.logService.warn(`[LocalCode onboarding] ${id} timed out after ${CONNECT_EXTENSION_TIMEOUT} ms`);
+					this.logService.warn(`[Kernivro onboarding] ${id} timed out after ${CONNECT_EXTENSION_TIMEOUT} ms`);
 				},
 			);
 			if (timedOut) {
@@ -181,10 +181,10 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			if (isObject(result) && typeof result.ok === 'boolean') {
 				return { ok: result.ok, message: typeof result.message === 'string' && result.message ? result.message : undefined };
 			}
-			this.logService.warn(`[LocalCode onboarding] ${id} returned no usable result`);
+			this.logService.warn(`[Kernivro onboarding] ${id} returned no usable result`);
 			return { ok: false };
 		} catch (error) {
-			this.logService.warn(`[LocalCode onboarding] ${id} failed: ${toErrorMessage(error)}`);
+			this.logService.warn(`[Kernivro onboarding] ${id} failed: ${toErrorMessage(error)}`);
 			return { ok: false };
 		}
 	}
@@ -204,7 +204,7 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 				SET_API_KEY_TIMEOUT,
 				() => {
 					timedOut = true;
-					this.logService.warn(`[LocalCode onboarding] ${id} timed out after ${SET_API_KEY_TIMEOUT} ms`);
+					this.logService.warn(`[Kernivro onboarding] ${id} timed out after ${SET_API_KEY_TIMEOUT} ms`);
 				},
 			);
 			if (timedOut) {
@@ -214,11 +214,11 @@ export class LocalCodeOnboardingBackend implements ILocalCodeOnboardingBackend {
 			if (kind === 'ok' || kind === 'rejected' || kind === 'unverified') {
 				return { kind };
 			}
-			this.logService.warn(`[LocalCode onboarding] ${id} returned no usable result`);
+			this.logService.warn(`[Kernivro onboarding] ${id} returned no usable result`);
 			return { kind: 'failed' };
 		} catch (error) {
 			const message = key ? toErrorMessage(error).split(key).join('***') : toErrorMessage(error);
-			this.logService.warn(`[LocalCode onboarding] ${id} failed: ${message}`);
+			this.logService.warn(`[Kernivro onboarding] ${id} failed: ${message}`);
 			return { kind: 'failed' };
 		}
 	}

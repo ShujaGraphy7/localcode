@@ -18,7 +18,7 @@ export const OUTPUT_PRICE_PER_MILLION = 15;
 /** Estimated monthly price of a typical paid AI code editor plan, in US dollars. An estimate. */
 export const SUBSCRIPTION_PER_MONTH = 20;
 
-/** Where LocalCode's project lives; part of the shareable text. */
+/** Where Kernivro's project lives; part of the shareable text. */
 export const PROJECT_URL = 'https://github.com/ShujaGraphy7/localcode';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -108,9 +108,9 @@ export function formatMoney(dollars: number): string {
 	return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
-/** Text the user can paste anywhere to tell others about LocalCode. */
+/** Text the user can paste anywhere to tell others about Kernivro. */
 export function shareText(estimate: SavingsEstimate): string {
 	const days = estimate.days === 1 ? '1 day' : `${estimate.days.toLocaleString('en-US')} days`;
 	const requests = estimate.requests === 1 ? '1 AI request' : `${estimate.requests.toLocaleString('en-US')} AI requests`;
-	return `I've used LocalCode for ${days}: ${requests}, ${estimate.percent.local}% on my own computer, about ${formatMoney(estimate.saved)} saved compared with paid AI coding tools. Free and open source: ${PROJECT_URL}`;
+	return `I've used Kernivro for ${days}: ${requests}, ${estimate.percent.local}% on my own computer, about ${formatMoney(estimate.saved)} saved compared with paid AI coding tools. Free and open source: ${PROJECT_URL}`;
 }

@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// LocalCode's own first-run onboarding (not upstream VS Code). Imported from
+// Kernivro's own first-run onboarding (not upstream VS Code). Imported from
 // workbench.common.main.ts by scripts/localcode/apply-localcode.py.
 import './media/localCodeOnboarding.css';
 
@@ -20,7 +20,7 @@ import { ILocalCodeOnboardingService, LocalCodeOnboardingService } from './local
 
 registerSingleton(ILocalCodeOnboardingService, LocalCodeOnboardingService, InstantiationType.Delayed);
 
-// Not in the Command Palette: the extension's "Set Up LocalCode" command opens it.
+// Not in the Command Palette: the extension's "Set Up Kernivro" command opens it.
 CommandsRegistry.registerCommand(LocalCodeOnboardingCommands.Show, (accessor: ServicesAccessor, args?: Partial<IShowOnboardingArgs>) => {
 	const reason = args?.reason === 'firstRun' ? 'firstRun' : 'command';
 	accessor.get(ILocalCodeOnboardingService).show(reason);

@@ -45,7 +45,7 @@ function toSettingsModel(model: LocalModel, server: string): ISettingsModel {
 }
 
 /**
- * Registers the internal `localcode.settings.*` commands the LocalCode Settings editor (core)
+ * Registers the internal `localcode.settings.*` commands the Kernivro Settings editor (core)
  * calls: the state it shows, key actions for online providers, and resetting hidden offers.
  */
 export function registerSettingsCommands(deps: SettingsDeps): vscode.Disposable {

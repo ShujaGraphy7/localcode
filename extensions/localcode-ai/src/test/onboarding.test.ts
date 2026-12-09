@@ -35,19 +35,19 @@ const summary = (state: IOnboardingState) => ({
 	total: state.models.length,
 });
 
-suite('LocalCode - onboarding', () => {
+suite('Kernivro - onboarding', () => {
 
 	test('settings patches keep only known keys with valid values', () => {
 		assert.deepStrictEqual([
-			validateSettingsPatch({ explanationLanguage: 'Urdu', onlineEnabled: true, powerSaving: 'on', lowBandwidthEnabled: false, dailyLimitMB: 20, learnMode: true }),
-			validateSettingsPatch({ explanationLanguage: 'Klingon', onlineEnabled: 'yes', powerSaving: 'max', lowBandwidthEnabled: 1, dailyLimitMB: -5, learnMode: null, secretGuard: 'off', 'online.enabled': true }),
+			validateSettingsPatch({ explanationLanguage: 'Urdu', onlineEnabled: true, powerSaving: 'on', lowBandwidthEnabled: false, dailyLimitMB: 20, learnMode: true, askBeforePaid: false }),
+			validateSettingsPatch({ explanationLanguage: 'Klingon', onlineEnabled: 'yes', powerSaving: 'max', lowBandwidthEnabled: 1, dailyLimitMB: -5, learnMode: null, askBeforePaid: 'no', secretGuard: 'off', 'online.enabled': true }),
 			validateSettingsPatch({ explanationLanguage: 'auto', dailyLimitMB: 0 }),
 			validateSettingsPatch({ dailyLimitMB: Number.NaN }),
 			validateSettingsPatch({ dailyLimitMB: '10' }),
 			validateSettingsPatch(undefined),
 			validateSettingsPatch(['English']),
 		], [
-			{ explanationLanguage: 'Urdu', onlineEnabled: true, powerSaving: 'on', lowBandwidthEnabled: false, dailyLimitMB: 20, learnMode: true },
+			{ explanationLanguage: 'Urdu', onlineEnabled: true, powerSaving: 'on', lowBandwidthEnabled: false, dailyLimitMB: 20, learnMode: true, askBeforePaid: false },
 			{},
 			{ explanationLanguage: 'auto', dailyLimitMB: 0 },
 			{},
@@ -101,7 +101,7 @@ suite('LocalCode - onboarding', () => {
 		assert.deepStrictEqual({ version: state.version, system: state.system, settings: state.settings, sharing: state.sharing, nearbyHosts: state.nearbyHosts, install: state.install, accounts: state.accounts, consent: state.onlineConsent.startsWith('Your prompts') }, {
 			version: 1,
 			system: { totalRamGB: 16, appleSilicon: true, platform: 'linux' },
-			settings: { explanationLanguage: 'French', onlineEnabled: true, powerSaving: 'auto', lowBandwidthEnabled: true, dailyLimitMB: 50, learnMode: false },
+			settings: { explanationLanguage: 'French', onlineEnabled: true, powerSaving: 'auto', lowBandwidthEnabled: true, dailyLimitMB: 50, learnMode: false, askBeforePaid: true },
 			sharing: { sharing: true, joinCode: 'K7P-4QD', joinedHosts: [{ id: 'a', name: 'Lab PC' }] },
 			nearbyHosts: [{ id: 'b', name: 'Teacher', address: '192.168.1.20', port: 47610, models: 3, busy: 0, max: 2 }],
 			install: { state: 'downloading', name: 'qwen3:8b', fraction: 0.5, detail: '2.6 of 5.2 GB' },
@@ -142,8 +142,8 @@ suite('LocalCode - onboarding', () => {
 		}, {
 			targets: [{ hostId: 'abc', address: '192.168.1.20', port: 47610 }, { address: '10.0.0.5' }, undefined, undefined, undefined, undefined, undefined, undefined, undefined],
 			wrongCode: { kind: 'wrongCode' },
-			unreachable: { kind: 'unreachable', message: 'Can\'t reach 192.168.1.20:47610. Check that Teacher is sharing its models, that both computers are on the same network, and that its firewall allows LocalCode.' },
-			error: { kind: 'error', message: 'Teacher answered with an error (500). Make sure it runs LocalCode and is sharing its models.' },
+			unreachable: { kind: 'unreachable', message: 'Can\'t reach 192.168.1.20:47610. Check that Teacher is sharing its models, that both computers are on the same network, and that its firewall allows Kernivro.' },
+			error: { kind: 'error', message: 'Teacher answered with an error (500). Make sure it runs Kernivro and is sharing its models.' },
 		});
 	});
 

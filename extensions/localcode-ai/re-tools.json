@@ -358,7 +358,7 @@
 				"chmod"
 			],
 			"unavailable": {
-				"darwin-x64": "FLOSS 3.2.0 has no Intel Mac build. Install it with pip (pip install flare-floss); LocalCode finds it on the PATH."
+				"darwin-x64": "FLOSS 3.2.0 has no Intel Mac build. Install it with pip (pip install flare-floss); Kernivro finds it on the PATH."
 			}
 		},
 		"yara-x": {

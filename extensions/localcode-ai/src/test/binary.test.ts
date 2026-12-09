@@ -18,7 +18,7 @@ import { buildElf, buildMachO, buildPe, buildWasm, buildZip } from './binaryBuil
 
 const reader = (bytes: Uint8Array) => new Reader(ByteSource.fromBytes(bytes));
 
-suite('LocalCode - binary inspector', () => {
+suite('Kernivro - binary inspector', () => {
 
 	test('PE: headers, sections, imports, exports, .NET runtime and mitigations', () => {
 		const pe = parsePe(reader(buildPe()));

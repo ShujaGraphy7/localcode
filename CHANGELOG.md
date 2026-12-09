@@ -1,6 +1,18 @@
 # Changelog
 
-LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
+Kernivro's versions (called LocalCode before v0.5.0) follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. Kernivro is based on VS Code 1.149.
+
+## v0.5.0 — Kernivro: a new name, a calm design and local-first models
+
+- **LocalCode is now Kernivro.** Updating keeps your settings, API keys (no need to enter them again), models and chat history; the `localcode` command, settings and extension stay as they were. On a Mac the update installs as **Kernivro.app**, and you can delete the old **LocalCode.app**. On Windows the update replaces the old shortcuts.
+- **Calm design.** A slightly darker window with the side bar, editor, chat and panel as rounded cards, one indigo accent, a quieter status bar, a smaller empty-editor mark, and chat suggestions as chips. Built on VS Code's Modern UI layout.
+- **Kernivro Light**, a new light theme, and **Match the System** to switch between Kernivro Dark and Light with your computer's dark/light mode. Both themes come from one palette, so they stay consistent.
+- **Appearance page** in Kernivro Settings: theme, window layout, floating panels, comfortable or compact spacing, tab style, animations and frosted glass.
+- **Small windows:** the chat hides when the window gets narrow, and the side bar when it gets very narrow; both come back when it is wider, and one you open yourself stays open. Kernivro Settings, the setup guide and Project Check adapt to small windows.
+- **Light on older computers:** animations only fade or move things for 0.1–0.2 seconds and turn down to fades by themselves in battery mode or with reduced motion (**Animations: Automatic**, or set Full, Reduced or Off). Frosted glass (blurred menus) is now off by default, and the setup guide no longer blurs the window behind it.
+- **Model downloads:** hovering the download in the status bar no longer blinks; click it for the size and speed.
+- **Local first, free next, paid last.** For every task (chat, agent, edits, inline chat, reviews, commit messages), **Auto** now uses your local and shared models first, free online models only when no local model can answer, and paid models on your own API key (OpenAI, Anthropic) last. Before, a large free online model could be picked ahead of a local one.
+- **Asks before paid use.** Before a chat message uses a paid model, from Auto or picked by you, Kernivro asks and suggests free models that can do the same task (with their wait) and ways to get more. An agent run asks once per message. Answer details mark paid answers. Turn it off with **Ask Before Using Paid Models** in Kernivro Settings or the setup guide.
 
 ## v0.4.0 — Project Check: scan new projects before you trust them
 

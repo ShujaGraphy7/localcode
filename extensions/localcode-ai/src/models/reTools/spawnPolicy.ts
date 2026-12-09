@@ -13,7 +13,7 @@ const UNSAFE_ENV = /^(DYLD_|LD_|NODE_OPTIONS$|NODE_PATH$|ELECTRON_|PYTHON|JAVA_T
 
 /**
  * The environment for a tool: the current one without variables that inject code, plus the tool's
- * own variables (which are set by LocalCode, not the user's shell).
+ * own variables (which are set by Kernivro, not the user's shell).
  */
 export function sanitizeEnv(env: Readonly<Record<string, string | undefined>>, extra: Readonly<Record<string, string>> = {}): Record<string, string> {
 	const out: Record<string, string> = {};
@@ -50,25 +50,25 @@ export function assertSafeProgram(program: string, analyzedPath: string | undefi
 		throw new Error('Refusing to run a script as a tool.');
 	}
 	if (ownRuntime && prog === normalize(ownRuntime, caseInsensitive)) {
-		// LocalCode's own runtime runs any JavaScript it is given; only runNodeScript may start it.
-		throw new Error('Refusing to run LocalCode itself as a tool.');
+		// Kernivro's own runtime runs any JavaScript it is given; only runNodeScript may start it.
+		throw new Error('Refusing to run Kernivro itself as a tool.');
 	}
 }
 
-/** Scripts LocalCode runs with its own Node runtime (`ELECTRON_RUN_AS_NODE`). */
+/** Scripts Kernivro runs with its own Node runtime (`ELECTRON_RUN_AS_NODE`). */
 const NODE_SCRIPT = /\.(cjs|mjs|js)$/i;
 
 /**
- * Throws unless `script` is a JavaScript file inside LocalCode's own tools folder: never the
+ * Throws unless `script` is a JavaScript file inside Kernivro's own tools folder: never the
  * analyzed file, never anything in the workspace, and no `..` (callers pass real paths, so a link
- * can't point elsewhere). Running a script with LocalCode's runtime is as powerful as running any
- * program, so it is only allowed for scripts LocalCode downloaded and verified itself.
+ * can't point elsewhere). Running a script with Kernivro's runtime is as powerful as running any
+ * program, so it is only allowed for scripts Kernivro downloaded and verified itself.
  */
 export function assertSafeNodeScript(script: string, toolsFolder: string, analyzedPath: string | undefined, workspaceFolders: readonly string[], caseInsensitive: boolean): void {
 	const file = normalize(script, caseInsensitive);
 	const root = normalize(toolsFolder, caseInsensitive);
 	if (!root || file.split('/').some(part => part === '..' || part === '.')) {
-		throw new Error('Refusing to run a script outside LocalCode\'s tools folder.');
+		throw new Error('Refusing to run a script outside Kernivro\'s tools folder.');
 	}
 	if (analyzedPath && file === normalize(analyzedPath, caseInsensitive)) {
 		throw new Error('Refusing to run the file being analyzed.');
@@ -80,14 +80,14 @@ export function assertSafeNodeScript(script: string, toolsFolder: string, analyz
 		}
 	}
 	if (!file.startsWith(`${root}/`)) {
-		throw new Error('Refusing to run a script outside LocalCode\'s tools folder.');
+		throw new Error('Refusing to run a script outside Kernivro\'s tools folder.');
 	}
 	if (!NODE_SCRIPT.test(file)) {
-		throw new Error('Only JavaScript files can be run with LocalCode\'s Node runtime.');
+		throw new Error('Only JavaScript files can be run with Kernivro\'s Node runtime.');
 	}
 }
 
-/** Whether a manifest program path names a script for LocalCode's Node runtime. */
+/** Whether a manifest program path names a script for Kernivro's Node runtime. */
 export function isNodeScriptPath(binPath: string): boolean {
 	return NODE_SCRIPT.test(binPath);
 }
