@@ -119,6 +119,7 @@ Full walkthrough: **[Getting started](docs/getting-started.md)**.
 - [Classroom sharing](docs/classroom.md) — share one strong computer's models over your network
 - [AI accounts](docs/ai-accounts.md) — Claude Code, Codex, and your own Anthropic and OpenAI API keys
 - [Privacy](docs/privacy.md) — what stays on your computer and what does not
+- [Code signing policy](docs/code-signing.md) — how Windows downloads are signed
 - [Building from source](docs/building.md) — macOS, Windows, Linux; project layout
 - [Troubleshooting & FAQ](docs/troubleshooting.md)
 

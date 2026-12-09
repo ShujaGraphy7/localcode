@@ -8,10 +8,10 @@
 AppId={#AppId}
 AppName={#NameLong}
 AppVerName={#NameVersion}
-AppPublisher=Microsoft Corporation
-AppPublisherURL=https://code.visualstudio.com/
-AppSupportURL=https://code.visualstudio.com/
-AppUpdatesURL=https://code.visualstudio.com/
+AppPublisher=LocalCode
+AppPublisherURL=https://github.com/ShujaGraphy7/localcode
+AppSupportURL=https://github.com/ShujaGraphy7/localcode
+AppUpdatesURL=https://github.com/ShujaGraphy7/localcode
 DefaultGroupName={#NameLong}
 AllowNoIcons=yes
 OutputDir={#OutputDir}

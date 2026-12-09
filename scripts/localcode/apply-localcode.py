@@ -602,6 +602,29 @@ def setup_remove_old_shortcuts(text):
 edit('build/win32/code.iss', setup_remove_old_shortcuts)
 
 
+# ---- Publisher: LocalCode's installer and executables name LocalCode as their publisher, not
+# Microsoft (VS Code's code stays under Microsoft's MIT copyright, kept in the copyright line).
+# Code signing (SignPath Foundation) checks these details.
+REPO_URL = 'https://github.com/ShujaGraphy7/localcode'
+
+
+def setup_publisher(text):
+	text = text.replace('AppPublisher=Microsoft Corporation\n', 'AppPublisher=LocalCode\n', 1)
+	for key in ('AppPublisherURL', 'AppSupportURL', 'AppUpdatesURL'):
+		text = text.replace(f'{key}=https://code.visualstudio.com/\n', f'{key}={REPO_URL}\n', 1)
+	return text
+
+
+def exe_publisher(text):
+	text = text.replace("\tcompanyName: 'Microsoft Corporation',\n", "\tcompanyName: 'LocalCode',\n", 1)
+	return text.replace("\tcopyright: 'Copyright (C) 2026 Microsoft. All rights reserved',\n",
+		"\tcopyright: 'Copyright (C) 2026 LocalCode contributors. Based on Visual Studio Code - Open Source, Copyright (C) Microsoft Corporation',\n", 1)
+
+
+edit('build/win32/code.iss', setup_publisher)
+edit('build/lib/electron.ts', exe_publisher)
+
+
 # ---- Product name in messages: nameShort stays "LocalCode" (see product.json above), so messages
 # that show it use nameLong ("LocalCode") instead. Only lines that build a localized message change.
 

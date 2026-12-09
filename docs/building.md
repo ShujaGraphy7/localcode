@@ -48,6 +48,29 @@ git push github v0.2.0
 
 Each build also attaches `update-<platform>.json` (the build's commit, the version, the download URL and its SHA-256). Installed LocalCode reads it from `releases/latest/download/`, so a release must be a full release, not a pre-release, to reach users. `apply-localcode.py` points VS Code's update service at this feed (`updateUrl`, `quality: release`); macOS uses the download-only update service because installing updates needs an Apple Developer ID.
 
+### Windows code signing (SignPath Foundation)
+
+The workflow can sign the Windows installer with SignPath Foundation's free certificate for open-source projects (see the [code signing policy](code-signing.md)). The signing steps are skipped until SignPath is set up:
+
+1. Apply at [signpath.org/apply](https://signpath.org/apply). Turn on two-factor authentication on GitHub first; SignPath requires it for everyone on the team.
+2. Once accepted, in SignPath: add the predefined **GitHub.com** trusted build system to the organization and link it to the project; create the project (slug `localcode`) with a signing policy (slug `release-signing`); and use this artifact configuration, since the workflow uploads the installer as a zipped GitHub artifact:
+
+   ```xml
+   <?xml version="1.0" encoding="utf-8"?>
+   <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+     <zip-file>
+       <pe-file path="LocalCode-*-windows-x64-setup.exe">
+         <authenticode-sign/>
+       </pe-file>
+     </zip-file>
+   </artifact-configuration>
+   ```
+
+3. In the GitHub repository settings: add the secret `SIGNPATH_API_TOKEN` (a SignPath user token with submitter rights) and the variable `SIGNPATH_ORGANIZATION_ID`. Set `SIGNPATH_PROJECT_SLUG` or `SIGNPATH_SIGNING_POLICY_SLUG` only if you used other slugs.
+4. Replace the status line in [code-signing.md](code-signing.md) with the SignPath wording it shows.
+
+From then on, each release's Windows job uploads the installer, waits up to two hours for you to approve the signing request in SignPath, and publishes the signed installer (the update feed's hash is computed after signing). The portable zip stays unsigned.
+
 The workflow also writes the version (the tag without `v`) into `product.json` as `localCodeVersion`, which the About box shows; builds from source show "Development Build". The root `package.json` version stays at VS Code's version (extensions check compatibility against it).
 
 or from the **Actions** tab (**Release → Run workflow**, with the tag). Packaging runs `gulp vscode-<platform>-<arch>-min`; `apply-localcode.py` removes the Copilot Chat extension from it. The apps are signed ad hoc only (no Apple Developer ID or Windows certificate), so users see a first-start warning; `.github/release-notes.md` explains how to open the app.

@@ -158,8 +158,8 @@ export const config = {
 	version: electronVersion,
 	productAppName: product.nameLong,
 	productDisplayName: product.nameLong, // LocalCode: Dock and Finder name
-	companyName: 'Microsoft Corporation',
-	copyright: 'Copyright (C) 2026 Microsoft. All rights reserved',
+	companyName: 'LocalCode',
+	copyright: 'Copyright (C) 2026 LocalCode contributors. Based on Visual Studio Code - Open Source, Copyright (C) Microsoft Corporation',
 	darwinExecutable: product.nameShort,
 	darwinIcon: 'resources/darwin/code.icns',
 	darwinBundleIdentifier: product.darwinBundleIdentifier,
