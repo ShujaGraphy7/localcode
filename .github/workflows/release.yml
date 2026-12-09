@@ -145,7 +145,7 @@ jobs:
       - name: Upload the Windows installer for signing
         id: unsigned-setup
         if: matrix.platform == 'win32' && vars.SIGNPATH_ORGANIZATION_ID != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unsigned-setup-${{ matrix.arch }}
           path: dist/LocalCode-${{ env.TAG }}-windows-${{ matrix.arch }}-setup.exe
@@ -198,7 +198,7 @@ jobs:
               print(platform, feed)
           PY
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: localcode-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist/*
