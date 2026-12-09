@@ -2,6 +2,20 @@
 
 LocalCode's versions follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## v0.4.0 — Project Check: scan new projects before you trust them
+
+- **Project Check.** When you open a folder with 20 or more code files for the first time, LocalCode keeps it in Restricted Mode and asks **Check This Project?** before anything in it can run. **Scan First** checks, on your computer and without running anything from the project:
+  - **code that runs without asking**: install scripts, tasks that start when the folder opens, git settings and hooks, dev container and build commands, each with when it would run;
+  - **harmful code**: downloading and running programs, hidden or encoded code, reading SSH keys, browser passwords, wallets or cloud credentials, sending data out, reverse shells, miners, persistence, turning off security tools, Trojan Source characters;
+  - **dependencies**: typosquatted look-alikes of popular packages, and known vulnerable versions from OSV if you allow it (only names and versions are sent);
+  - **bundled programs** and **bugs and vulnerabilities** (OpenGrep when installed, secrets, and a review by a local AI model, marked unverified).
+- Results stream in live. Each finding shows the exact code, what it does and how it could harm you, with **Show Code**, **Explain** and **Fix with LocalCode**. A verdict (Looks Safe, Review, Dangerous) and score help you decide; LocalCode never trusts a folder by itself, and a dangerous one needs an extra confirmation.
+- **Suggested tasks** for the detected project type (frameworks, package manager, tests, entry points): install (with an **Install Without Scripts** option), test, dev server, build, the AI tour, codebase search, tests and review.
+- **Project report** page with filters, search, Ignore and **Export Markdown**; a status bar shield while the folder is untrusted; **LocalCode: Check This Project** and **LocalCode: Show Project Report**.
+- **Re-check on changes:** when install scripts, tasks, hooks or dependency files change (for example after `git pull`), only new risky items raise a warning.
+- **`/tour`** in chat explains how a project is organized, its entry points and where to start.
+- New **Project Check** settings in LocalCode Settings → Tools & MCP. They can't be changed by a project's own settings.
+
 ## v0.3.1 — Ghidra decompiler, Python, JavaScript and Frida downloads
 
 - **Decompile native code to C:** the rizin download now includes the Ghidra decompiler (rz-ghidra), on Apple silicon, Intel Macs (new) and Windows. If you installed rizin in v0.3.0, LocalCode Settings → Reverse Engineering offers the update.

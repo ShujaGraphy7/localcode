@@ -250,6 +250,35 @@ function renderSecurityScan(card: HTMLElement, context: ISettingsPageContext): v
 	renderButton(controls, context.store, localize('lcs.security.scanNow', "Scan Now"), { kind: 'primary', icon: Codicon.shield }, () => context.runCommand('localcode.security.scan'));
 }
 
+function renderProjectCheck(card: HTMLElement, context: ISettingsPageContext): void {
+	const last = context.info?.projectCheck?.last;
+	let description: string;
+	if (!last) {
+		description = localize('lcs.projectCheck.never', "Scan this folder for code that could harm your computer, risky dependencies and bugs before you trust it.");
+	} else if (last.verdict === 'dangerous') {
+		description = localize('lcs.projectCheck.dangerous', "Last check: dangerous, {0} findings. Read the report before you trust this folder.", last.findings);
+	} else if (last.verdict === 'review') {
+		description = localize('lcs.projectCheck.review', "Last check: worth a review, {0} findings.", last.findings);
+	} else if (last.verdict === 'looksSafe') {
+		description = localize('lcs.projectCheck.safe', "Last check: looks safe, {0} findings.", last.findings);
+	} else {
+		description = localize('lcs.projectCheck.detectOnly', "The last check only detected the project type.");
+	}
+	const { controls } = renderRow(card, localize('lcs.projectCheck', "Project Check"), description);
+	renderButton(controls, context.store, localize('lcs.projectCheck.now', "Check This Project Now"), { kind: 'primary', icon: Codicon.shield }, () => context.runCommand('localcode.projectCheck.check'));
+	renderButton(controls, context.store, localize('lcs.projectCheck.report', "Show Last Report"), {}, () => context.runCommand('localcode.projectCheck.showReport'));
+}
+
+function renderOsvPermission(card: HTMLElement, context: ISettingsPageContext): void {
+	const consent = context.info?.projectCheck?.osvConsent;
+	const description = consent === 'granted'
+		? localize('lcs.osv.granted', "Allowed: package names and versions are sent to osv.dev, never code.")
+		: consent === 'denied'
+			? localize('lcs.osv.denied', "Not allowed: dependencies are only checked offline.")
+			: localize('lcs.osv.ask', "Project Check asks before it sends package names and versions to osv.dev.");
+	const { controls } = renderRow(card, localize('lcs.osv.permission', "osv.dev Permission"), description);
+	renderButton(controls, context.store, localize('lcs.osv.reset', "Reset OSV Permission"), {}, () => context.runCommand('localcode.project.setOsvConsent', { allow: false, remember: false, reset: true }));
+}
 
 function renderStat(container: HTMLElement, value: string, label: string): void {
 	const stat = append(container, $('.lcs-stat'));
@@ -685,6 +714,34 @@ export function settingsPages(): readonly ISettingsPage[] {
 							],
 						},
 						{ kind: 'switch', key: 'localcode.security.scanOnSave', label: localize('lcs.security.onSave', "Check for Secrets on Save") },
+					],
+				},
+				{
+					title: localize('lcs.group.projectCheck', "Project Check"),
+					description: localize('lcs.group.projectCheck.description', "Before you trust a new folder, LocalCode can look for code that runs on its own, harmful code, risky dependencies and bundled programs. Nothing from the project is run."),
+					rows: [
+						{ kind: 'custom', label: localize('lcs.projectCheck', "Project Check"), keywords: 'scan trust malware harm new folder report', render: renderProjectCheck },
+						{ kind: 'switch', key: 'localcode.projectCheck.enabled', label: localize('lcs.projectCheck.enabled', "Check New Projects"), description: localize('lcs.projectCheck.enabled.description', "Offer a scan the first time you open a folder with code that you haven't trusted yet") },
+						{ kind: 'number', key: 'localcode.projectCheck.minCodeFiles', label: localize('lcs.projectCheck.minCodeFiles', "Minimum Code Files"), description: localize('lcs.projectCheck.minCodeFiles.description', "Only offer the check for folders with at least this many code files"), min: 1, max: 100000 },
+						{ kind: 'switch', key: 'localcode.projectCheck.watchForChanges', label: localize('lcs.projectCheck.watch', "Re-Check on Changes"), description: localize('lcs.projectCheck.watch.description', "Check edited tasks, install scripts, Git hooks and dependency files again and warn about new risky items") },
+						{
+							kind: 'select', key: 'localcode.projectCheck.osv', label: localize('lcs.projectCheck.osv', "Look Up Known Vulnerabilities"), description: localize('lcs.projectCheck.osv.description', "Send package names and versions, never code, to osv.dev to find vulnerable dependencies"), keywords: 'osv dependencies cve',
+							options: () => [
+								{ value: 'ask', label: localize('lcs.projectCheck.osv.ask', "Ask First") },
+								{ value: 'on', label: localize('lcs.projectCheck.osv.on', "Always") },
+								{ value: 'off', label: localize('lcs.projectCheck.osv.off', "Off") },
+							],
+						},
+						{ kind: 'custom', label: localize('lcs.osv.permission', "osv.dev Permission"), keywords: 'osv consent reset allow', render: renderOsvPermission },
+						{ kind: 'switch', key: 'localcode.projectCheck.aiReview.enabled', label: localize('lcs.projectCheck.ai', "AI Review"), description: localize('lcs.projectCheck.ai.description', "Let a model on this computer review the riskiest files. Code never leaves this computer.") },
+						{
+							kind: 'select', key: 'localcode.projectCheck.deepScan', label: localize('lcs.projectCheck.deepScan', "Deep Scan with OpenGrep"), description: localize('lcs.projectCheck.deepScan.description', "Look for security bugs with OpenGrep during the check"), keywords: 'opengrep semgrep bugs',
+							options: () => [
+								{ value: 'auto', label: localize('lcs.projectCheck.deepScan.auto', "When Installed") },
+								{ value: 'always', label: localize('lcs.projectCheck.deepScan.always', "Always, with More Time") },
+								{ value: 'never', label: localize('lcs.projectCheck.deepScan.never', "Never") },
+							],
+						},
 					],
 				},
 			],

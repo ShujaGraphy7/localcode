@@ -32,6 +32,13 @@ To keep everything local: choose **Local Only** when asked, or run **LocalCode: 
 - **Web search** is off until you turn it on and agree. Then the agent's search words go to DuckDuckGo (or Wikipedia, MDN, Stack Exchange, or your SearXNG server) and pages it reads are downloaded from their sites. Your code is not sent; queries that look like secrets are refused.
 - **MCP servers** you add run as programs on your computer, or connect to the service they belong to, and get what the agent sends them. Add servers you trust; the editor asks you to trust each one when it first starts.
 
+## Project Check
+
+- The scan runs on your computer and never runs anything from the project. Its settings can't be changed by a project's own settings.
+- **AI review** uses only models on your computer, never online or shared models.
+- **Known-vulnerability lookup (OSV)** is the only part that goes online, and only after you allow it (**Allow Once** or **Always Allow**; `localcode.projectCheck.osv`). It sends package names, versions and their ecosystem (npm, PyPI…) to Google's open-source vulnerability database at `api.osv.dev`, never code or file names. Private packages (from a file, a git URL, a workspace or a private registry) are never sent. It counts toward the daily data limit and is skipped when you are offline. Reset the permission with **Reset OSV Permission** in LocalCode Settings → Tools & MCP.
+- The report is stored in LocalCode's storage for this folder on your computer.
+
 ## Shared computers (Classroom sharing)
 
 - When you **use** a shared computer's model, your prompt and the code included with it go to that computer over your local network, not to the internet.

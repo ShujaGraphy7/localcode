@@ -5,12 +5,13 @@
 
 // Pure helpers for the chat slash commands, follow-ups and the answer info line (no vscode import).
 
+import { TOUR_SECTIONS } from './project/tour';
 import { reTaskInstruction } from './reMode';
 
 /** Chat slash commands with a task-specific prompt (`/learn` is a mode, not listed here). */
-export type SlashCommand = 'explain' | 'fix' | 'tests' | 'doc' | 'review' | 'simplify' | 'commit' | 're' | 'scan';
+export type SlashCommand = 'explain' | 'fix' | 'tests' | 'doc' | 'review' | 'simplify' | 'commit' | 're' | 'scan' | 'tour';
 
-const SLASH_COMMANDS: readonly SlashCommand[] = ['explain', 'fix', 'tests', 'doc', 'review', 'simplify', 'commit', 're', 'scan'];
+const SLASH_COMMANDS: readonly SlashCommand[] = ['explain', 'fix', 'tests', 'doc', 'review', 'simplify', 'commit', 're', 'scan', 'tour'];
 
 /** True for the commands built by {@link slashCommandPrompt}. */
 export function isSlashCommand(command: string | undefined): command is SlashCommand {
@@ -19,7 +20,7 @@ export function isSlashCommand(command: string | undefined): command is SlashCom
 
 /** Commands that only answer: they never edit files, even in edit or agent mode. */
 export function isAnswerOnlyCommand(command: SlashCommand): boolean {
-	return command === 'explain' || command === 'review' || command === 'commit' || command === 're';
+	return command === 'explain' || command === 'review' || command === 'commit' || command === 're' || command === 'tour';
 }
 
 /** What a slash command prompt is built from. */
@@ -40,6 +41,8 @@ export interface SlashCommandContext {
 	readonly testFramework?: string;
 	/** A few existing test files, for `/tests` (names and location to follow). */
 	readonly testFiles?: readonly string[];
+	/** The project's facts, tree, README and key files, already marked as untrusted, for `/tour`. */
+	readonly tour?: string;
 }
 
 /**
@@ -113,6 +116,13 @@ function taskInstruction(command: SlashCommand, target: string, ctx: SlashComman
 				'Explain the most important findings first, in plain language: what the problem is, why it matters, and how to fix it. Group repeated findings. Say which ones may be false positives.',
 				ctx.canEdit ? 'Then fix the high-severity findings with the edit tool, one at a time, changing only what each fix needs, and summarize what you changed.' : 'Show the fix for each high-severity finding as a short code block.',
 			];
+		case 'tour':
+			return [
+				'Give me a tour of this project, for someone who has just opened it for the first time.',
+				`Use exactly these sections as Markdown headings, in this order: ${TOUR_SECTIONS.join(', ')}.`,
+				'Keep it short and concrete. Name real files and folders from the project context below, and say so when you are guessing. Do not invent files. Answer in Markdown, not JSON.',
+				ctx.tour ?? NO_TOUR_CONTEXT,
+			];
 		case 'commit':
 			return [
 				'Write a git commit message for the changes below.',
@@ -145,10 +155,20 @@ function learnInstruction(command: SlashCommand, target: string, ctx: SlashComma
 			return reTaskInstruction(true);
 		case 'scan':
 			return [`Here are the results of a security scan of my project:\n${ctx.findings ?? '(no results)'}\nTeach me about the most important ones: what kind of vulnerability each is and how attackers use it, then give me hints so I can fix them myself. ${noCode}`];
+		case 'tour':
+			return [
+				'Give me a guided tour of this project like a teacher, so I learn how it works by exploring it myself.',
+				`Use these sections as Markdown headings, in this order: ${TOUR_SECTIONS.join(', ')}.`,
+				'In each section, point me to the files to open and what to look for in them instead of explaining every detail. Name only real files from the project context below. End with one short question that checks my understanding.',
+				ctx.tour ?? NO_TOUR_CONTEXT,
+			];
 		case 'commit':
 			return ['Help me write a good commit message for the changes below. Explain what a good subject line and body look like and what these changes are about, then let me write it.'];
 	}
 }
+
+/** Shown to the model when `/tour` could not read the project. */
+const NO_TOUR_CONTEXT = 'No project files could be read (no folder is open). Say so, and explain what you can from the open file.';
 
 /** Longest commit subject line. */
 export const COMMIT_SUBJECT_MAX = 72;

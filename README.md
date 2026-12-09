@@ -59,6 +59,8 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | **Low-bandwidth mode** | `localcode.lowBandwidth.enabled` | Sends less data to online models and enforces an optional daily data limit. |
 | **Savings meter** | `LocalCode: Show Savings` | Shows how much LocalCode saved you compared with paid AI tools. |
 | **LocalCode Settings** | gear at the top right → **LocalCode Settings**, or `Cmd/Ctrl+Shift+J` | Every LocalCode option on one page with a sidebar, like Cursor's settings: models, Auto, online providers and keys, agents, tools and MCP, reverse engineering, codebase search, Tab, Learn mode, privacy, power, classroom sharing and usage. Also imports settings, keyboard shortcuts and extensions from VS Code, shows hidden "Don't ask again" warnings again, and switches between the Agent and Editor window layouts. |
+| **Project Check** | automatic for new projects, or `LocalCode: Check This Project` | Before you trust a new folder, checks it for code that runs without asking, harmful code (stealing keys or passwords, downloading and running programs, miners), risky dependencies, bundled programs and bugs, and shows the exact code and how it could harm you. Then suggests tasks for the project type. |
+| **AI project tour** | `/tour` in chat | Explains how the open project is organized, its entry points and where to start. |
 | **Codebase search** | `#codebase` or `@codebase` in chat | Finds the code that answers a question across the whole project, with a small local embedding model. Nothing leaves your computer. |
 | **Images in chat** | paste or drag into chat | Ask about screenshots, errors and designs with local vision models or online models that see images. |
 | **Reverse engineering** | right-click a binary → **Inspect Binary**, `/re` | Inspect executables, libraries, apps and wasm files; the AI disassembles, decompiles and checks them with rizin, jadx, ILSpy, WABT, capa, FLOSS, YARA-X and Detect It Easy (one-click downloads), or Ghidra, radare2 and IDA Pro through MCP. |
@@ -103,7 +105,7 @@ Full walkthrough: **[Getting started](docs/getting-started.md)**.
 ## Documentation
 
 - [Getting started](docs/getting-started.md) — install, first run, first chat
-- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, codebase search, images in chat, MCP tools, web search, security scan, image generation, Learn mode, battery mode, Secret guard, low bandwidth, savings
+- [Features](docs/features.md) — chat, agent, inline edit, Tab, Auto, prompt refinement, Project Check, `/tour`, codebase search, images in chat, MCP tools, web search, security scan, image generation, Learn mode, battery mode, Secret guard, low bandwidth, savings
 - [Models](docs/models.md) — local models, free online providers, keys, Auto and offline switching
 - [Settings](docs/settings.md) — every LocalCode setting and command
 - [Reverse engineering](docs/reverse-engineering.md) — inspect and decompile binaries, `/re`, engines, Ghidra/radare2/IDA through MCP

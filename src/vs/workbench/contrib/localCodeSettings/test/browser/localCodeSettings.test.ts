@@ -66,7 +66,7 @@ suite('LocalCode Settings', () => {
 			tabModel: ['tab: Tab Model'],
 			byKey: ['classroom: Sharing Port'],
 			ghidra: ['tools: MCP Servers', 'reverseEngineering: Engines'],
-			scan: ['tools: Security Scan, Scanner, Show Findings From, Check for Secrets on Save'],
+			scan: ['tools: Security Scan, Scanner, Show Findings From, Check for Secrets on Save', 'tools: Project Check, Check New Projects, Deep Scan with OpenGrep'],
 			none: [],
 			empty: [],
 		});

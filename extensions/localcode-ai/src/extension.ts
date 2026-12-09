@@ -37,6 +37,11 @@ import { retryWithModel } from './chatActions';
 import { AiAccounts } from './aiAccounts';
 import { registerOnboardingCommands } from './onboardingCommands';
 import { registerSettingsCommands } from './settingsCommands';
+import { AiReviewer } from './project/aiReviewer';
+import { OsvClient } from './project/osvClient';
+import { registerProjectCommands } from './project/projectCommands';
+import { ProjectScanner } from './project/projectScanner';
+import { ProjectStore } from './project/projectStore';
 
 export function activate(context: vscode.ExtensionContext): void {
 	const log = vscode.window.createOutputChannel('LocalCode', { log: true });
@@ -56,6 +61,15 @@ export function activate(context: vscode.ExtensionContext): void {
 	const codebase = new CodebaseIndexer(context, power, log);
 	const scanner = new SecurityScanner(reTools, log);
 	const engines = new EngineTools(reTools, context.globalStorageUri.fsPath);
+	const osv = new OsvClient(context, connectivity, pipeline, log);
+	const projectScanner = new ProjectScanner({
+		extensionPath: context.extensionPath,
+		store: new ProjectStore(context.storageUri, log),
+		osv,
+		ai: new AiReviewer(service, power, log),
+		security: scanner,
+		log,
+	});
 	const autocomplete = new LocalInlineCompletionProvider(service, power, log);
 	const providerDeps = { service, online, shared, connectivity, power, pipeline, routes };
 	const setupDeps = { context, service, online, installer };
@@ -81,7 +95,9 @@ export function activate(context: vscode.ExtensionContext): void {
 		connectivity.onDidChange(isOnline => isOnline && online.refresh(false)),
 		installer,
 		registerOnboardingCommands({ context, service, online, installer, shared, shareHost, accounts, log }),
-		registerSettingsCommands({ context, service, online, shared, shareHost, accounts, stats, reTools, codebase, scanner }),
+		registerSettingsCommands({ context, service, online, shared, shareHost, accounts, stats, reTools, codebase, scanner, projectScanner, osv }),
+		projectScanner,
+		registerProjectCommands({ scanner: projectScanner, osv }),
 		vscode.commands.registerCommand('localcode.installModel', () => installer.pickAndInstall()),
 		vscode.commands.registerCommand('localcode.deleteModel', (modelId?: unknown) => installer.deleteModel(modelId)),
 		vscode.commands.registerCommand('localcode.installFromHuggingFace', (query?: unknown) => installer.pickFromHuggingFace(typeof query === 'string' ? query : '')),

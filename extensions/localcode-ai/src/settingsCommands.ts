@@ -17,6 +17,8 @@ import { OnlineModelService } from './onlineModels';
 import { runProviderAction } from './providerManager';
 import { ReToolManager } from './re/toolManager';
 import { SecurityScanner } from './securityScan';
+import { OsvClient } from './project/osvClient';
+import { ProjectScanner } from './project/projectScanner';
 import { SharedModelService } from './sharedModels';
 import { ShareHost } from './shareHost';
 import { StatsStore } from './stats';
@@ -33,6 +35,8 @@ export interface SettingsDeps {
 	readonly reTools?: ReToolManager;
 	readonly codebase?: CodebaseIndexer;
 	readonly scanner?: SecurityScanner;
+	readonly projectScanner?: ProjectScanner;
+	readonly osv?: OsvClient;
 }
 
 function toSettingsModel(model: LocalModel, server: string): ISettingsModel {
@@ -45,7 +49,7 @@ function toSettingsModel(model: LocalModel, server: string): ISettingsModel {
  * calls: the state it shows, key actions for online providers, and resetting hidden offers.
  */
 export function registerSettingsCommands(deps: SettingsDeps): vscode.Disposable {
-	const { context, service, online, shared, shareHost, accounts, stats, reTools, codebase, scanner } = deps;
+	const { context, service, online, shared, shareHost, accounts, stats, reTools, codebase, scanner, projectScanner, osv } = deps;
 
 	const getInfo = async (): Promise<ISettingsInfo> => {
 		const running = await ollamaRunning();
@@ -61,6 +65,7 @@ export function registerSettingsCommands(deps: SettingsDeps): vscode.Disposable 
 			models: online.models.filter(m => m.endpoint.online?.providerId === spec.id).length,
 		})));
 		const estimate = estimateSavings(stats.totals(), Date.now());
+		const lastProjectCheck = await projectScanner?.lastSummary();
 		const today = stats.today();
 		return {
 			version: 1,
@@ -91,6 +96,7 @@ export function registerSettingsCommands(deps: SettingsDeps): vscode.Disposable 
 			...(reTools ? { reTools: (await reTools.allStatuses()).filter(s => s.group !== 'runtime' && s.group !== 'rules').map(s => ({ id: s.id, label: s.label, description: s.description, group: s.group, state: s.state, ...(s.version ? { version: s.version } : {}), latest: s.latest, ...(s.downloadBytes ? { size: formatDownloadSize(s.downloadBytes) } : {}), ...(s.reason ? { reason: s.reason } : {}) })) } : {}),
 			...(codebase ? { codebase: codebase.stats() } : {}),
 			...(scanner?.lastScan() ? { securityScan: scanner.lastScan()! } : {}),
+			...(osv ? { projectCheck: { ...(lastProjectCheck ? { last: lastProjectCheck } : {}), osvConsent: osv.consent() } } : {}),
 		};
 	};
 

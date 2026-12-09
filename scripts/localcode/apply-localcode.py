@@ -239,6 +239,18 @@ def localcode_settings_import(text):
 edit('src/vs/workbench/workbench.common.main.ts', localcode_settings_import)
 
 
+# ---- LocalCode Project Check: contrib/localCodeProjectCheck/ is LocalCode's own folder (the scan
+# offered before trusting a new project, its report page and change watcher); register it. ----
+def localcode_project_check_import(text):
+	line = "import './contrib/localCodeProjectCheck/browser/localCodeProjectCheck.contribution.js';\n"
+	if line in text:
+		return text
+	anchor = "import './contrib/localCodeSettings/browser/localCodeSettings.contribution.js';\n"
+	return text.replace(anchor, anchor + line, 1)
+
+edit('src/vs/workbench/workbench.common.main.ts', localcode_project_check_import)
+
+
 # ---- Agents window: it runs on the agent host, which LocalCode turns off, so hide its title-bar
 # button and welcome-page banner. Welcome page tagline. -----------------------------------------
 def agents_window_title_bar(text):

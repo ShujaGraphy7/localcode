@@ -72,6 +72,15 @@ export interface ISettingsInfo {
 	readonly codebase?: ISettingsCodebase;
 	/** The last security scan in this window. */
 	readonly securityScan?: { readonly findings: number; readonly engine: string; readonly when: number };
+	/** Project Check: the last report of this workspace and the osv.dev permission. */
+	readonly projectCheck?: ISettingsProjectCheck;
+}
+
+/** Project Check state the settings editor shows. */
+export interface ISettingsProjectCheck {
+	/** The last finished scan: when, its verdict (`looksSafe`, `review`, `dangerous`, or `none` for detect-only) and finding count. */
+	readonly last?: { readonly when: number; readonly verdict: string; readonly findings: number };
+	readonly osvConsent: 'granted' | 'denied' | 'ask';
 }
 
 /** A reverse-engineering tool and whether it is installed. */

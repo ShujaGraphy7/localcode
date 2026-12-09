@@ -66,6 +66,19 @@ You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localco
 | `localcode.security.minSeverity` | `warning` | Findings shown: `error`, `warning` or `info` |
 | `localcode.security.scanOnSave` | `false` | Check a file for secrets each time it is saved |
 | `localcode.security.exclude` | `[]` | Glob patterns the security scan skips |
+| `localcode.projectCheck.enabled` | `true` | Offer Project Check when a folder with enough code is opened for the first time |
+| `localcode.projectCheck.minCodeFiles` | `20` | Code files a folder needs before Project Check is offered |
+| `localcode.projectCheck.watchForChanges` | `true` | Check install scripts, tasks, hooks and dependency files again when they change |
+| `localcode.projectCheck.notifyMinSeverity` | `high` | Lowest severity of new findings that shows a warning |
+| `localcode.projectCheck.osv` | `ask` | Look up known vulnerable package versions in the OSV database: `ask`, `on` or `off` (only package names and versions are sent) |
+| `localcode.projectCheck.aiReview.enabled` | `true` | Let a local model review the riskiest files |
+| `localcode.projectCheck.aiReview.maxFiles` | `5` | Most files the AI reviews (2 in battery and heat mode) |
+| `localcode.projectCheck.aiReview.model` | `""` | Local model for the AI review (empty: picked automatically) |
+| `localcode.projectCheck.deepScan` | `auto` | OpenGrep in Project Check: `auto` (when installed), `always` or `never` |
+| `localcode.projectCheck.maxFiles` | `5000` | Most files Project Check reads |
+| `localcode.projectCheck.maxFileSizeKB` | `512` | Largest file Project Check reads |
+| `localcode.projectCheck.timeBudgetSeconds` | `60` | Time limit for the harm check (OpenGrep gets twice as long) |
+| `localcode.projectCheck.exclude` | `[]` | Glob patterns Project Check skips (config folders like `.vscode` and `.github` are always checked) |
 
 ## Commands
 
@@ -102,6 +115,8 @@ Run from the Command Palette (`Cmd/Ctrl+Shift+P`):
 | **LocalCode: Add Reverse Engineering Tools (MCP)** | Connect radare2, Ghidra or IDA Pro to the agent |
 | **LocalCode: Set Up Codebase Search** | Install an embedding model and index the folder |
 | **LocalCode: Codebase Index** / **Rebuild Codebase Index** | Pause, resume or rebuild the index |
+| **LocalCode: Check This Project** | Scan the open folder for code that runs without asking, harmful code, risky dependencies, bundled programs and bugs |
+| **LocalCode: Show Project Report** | Open the last Project Check report |
 | **LocalCode: Scan for Security Problems** / **Clear Security Scan Results** | Scan the folder for security bugs and secrets; clear the findings |
 
 ## Keyboard shortcuts

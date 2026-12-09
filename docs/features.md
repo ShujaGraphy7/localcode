@@ -118,6 +118,27 @@ Set a daily limit with `localcode.lowBandwidth.dailyLimitMB`. When it's reached,
 
 **LocalCode: Show Savings** shows how many AI requests you've made, how many ran on your own computer, on shared computers or offline, and an estimate of the money saved compared with paid AI tools. There are two comparisons: the same tokens at typical paid API prices ($3 per million input and $15 per million output tokens), and a typical $20 a month AI editor plan; the headline figure is the larger of the two. **Copy to Share** copies a short summary. The numbers are estimates, stay on your computer, and can be turned off with `localcode.savings.enabled`.
 
+## Project Check — scan new projects before you trust them
+
+When you open a folder for the first time and it has 20 or more code files, LocalCode opens it in Restricted Mode (nothing in the project can run: no tasks, debugging, git hooks or workspace settings) and asks **Check This Project?**
+
+- **Scan First** checks the folder on your computer and shows the results live:
+  - **Code that runs without asking:** install scripts (npm/yarn/pnpm `postinstall`, Python build hooks), tasks that start when the folder opens, git settings and hooks, dev container commands, build scripts. Each one says when it would run ("when you install dependencies", "when you trust this folder").
+  - **Harmful code:** downloading and running programs (`curl … | sh`), hidden or encoded code, reading SSH keys, browser passwords and cookies, crypto wallets or cloud credentials, sending data to webhooks, reverse shells, crypto miners, staying on the computer after restart, turning off security tools, and hidden characters that make code look different from what runs (Trojan Source).
+  - **Dependencies:** misspelled look-alikes of popular packages (typosquatting), and, if you allow it, package versions with known vulnerabilities from the OSV database.
+  - **Bundled programs:** executables, libraries and packed files inside the repository.
+  - **Bugs and vulnerabilities:** OpenGrep rules (when installed) and secrets written in code, plus a local AI model that reviews the riskiest files (marked "AI review, unverified").
+- Every finding shows the exact code with its file and line, **what it does** and **how it could harm** your computer or data, with **Show Code**, **Explain** and **Fix with LocalCode**.
+- The result is a verdict (**Looks Safe**, **Review** or **Dangerous**) with a score. You decide: **Trust Folder** or **Stay Restricted**. LocalCode never trusts a folder by itself; for a dangerous project it lists everything that would run and asks you to confirm.
+- **Next steps** suggest tasks for the detected project type (for example a Next.js app with pnpm, a Django app, a Rust crate): install dependencies (with an **Install Without Scripts** option when install scripts were flagged), run tests, start the dev server, take the AI tour, set up codebase search, write tests, review the code.
+- **Project report:** **LocalCode: Show Project Report** opens the full report: everything that runs without asking, all findings with filters and search, dependencies, bundled programs, the project overview and scan details. **Export Markdown** saves it.
+- **Re-check on changes:** when install scripts, tasks, git hooks, dev container files, workflows or dependency files change (for example after `git pull`), LocalCode checks them again and warns only about new risky items. It watches the project root and its config folders (`.vscode`, `.git`, `.husky`, `.devcontainer`, `.github/workflows`).
+- Run it any time with **LocalCode: Check This Project**. A scan can't prove that code is safe; it shows what to look at.
+
+## AI project tour — `/tour`
+
+Type `/tour` in chat to get a guided explanation of the open project: what it is, how it's organized, the entry points, how data flows, where to start reading and good first tasks. It uses the detected project type, the README, the file tree and key files, and codebase search when it is set up.
+
 ## Codebase search — `#codebase`, `@codebase`
 
 Ask about the whole project: *"@codebase where do we check the login token?"*. A small local embedding model indexes the folder on your computer, and LocalCode finds the matching code by meaning and by exact words, then adds it to the question. In Ask mode, questions about "this project" or "our code" get matching code automatically (`localcode.codebase.autoContext`); the agent can also search with `#codebase`.
@@ -166,7 +187,7 @@ Click the gear at the top right of the window and choose **LocalCode Settings** 
 | **Auto** | Which models Auto may choose from, and switching the Auto mode |
 | **Online Models** | The free online models switch, every free provider with its status, Get Free Key, Paste Key, Remove and an on/off switch, refreshing the lists, the image model |
 | **Agents** | Maximum agent steps, prompt refinement on/off, its model and time limit |
-| **Tools & MCP** | Which MCP tools the agent gets and how many, **Add RE Tools** (Ghidra, radare2, IDA Pro) and **Manage Servers**, web search, and the security scan with **Scan Now** |
+| **Tools & MCP** | Which MCP tools the agent gets and how many, **Add RE Tools** (Ghidra, radare2, IDA Pro) and **Manage Servers**, web search, the security scan with **Scan Now**, and **Project Check** (checking new projects, the dependency lookup, AI review, **Check This Project Now**, **Show Last Report**) |
 | **Reverse Engineering** | **Inspect a Binary**, the engines with Install, Update and Remove, when RE tools are offered, `/re` explanations, analysis depth, using tools already installed, dynamic analysis |
 | **Codebase Search** | The index status with **Set Up** and **Rebuild**, codebase search on/off, automatic code in questions, the embedding model and limits |
 | **Tab** | Tab autocomplete on/off, the Tab model, the delay after typing and the longest suggestion |

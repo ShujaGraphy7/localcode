@@ -14,6 +14,34 @@ import { SharedModelService } from './sharedModels';
 import { StatsStore } from './stats';
 import { savingsSummary } from './savingsView';
 import { AiAccounts } from './aiAccounts';
+import { parseParamBillions } from './models/fim';
+
+/** Size limits for {@link pickLocalModel}, in billions of parameters. */
+export interface IPickLocalModelOptions {
+	/** Smallest model to pick automatically (default 7). */
+	readonly minB?: number;
+	/** Largest model to pick automatically (default 40). */
+	readonly maxB?: number;
+}
+
+/**
+ * A model on this computer (or a server the user configured), never a shared or online one: the
+ * configured model when it is set and available, else the smallest chat model between `minB` and
+ * `maxB` billion parameters (7–40 by default). Smaller models tested poorly at rewriting prompts and
+ * reviewing code; base and embedding models are never picked.
+ */
+export function pickLocalModel(service: Pick<LocalModelService, 'models'>, configured: string, opts: IPickLocalModelOptions = {}): LocalModel | undefined {
+	const models = service.models.filter(m => !m.endpoint.online && !m.endpoint.shared);
+	if (configured) {
+		return models.find(m => m.name === configured || m.id === configured);
+	}
+	const minB = opts.minB ?? 7;
+	const maxB = opts.maxB ?? 40;
+	return models
+		.map(m => ({ m, b: parseParamBillions(m.parameterSize, m.name) }))
+		.filter(x => x.b !== undefined && x.b >= minB && x.b <= maxB && !/base|embed/i.test(x.m.name))
+		.sort((a, b) => a.b! - b.b!)[0]?.m;
+}
 
 /**
  * Owns the list of locally available models. Polls the configured/default endpoints so that

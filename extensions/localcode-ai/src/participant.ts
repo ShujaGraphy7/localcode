@@ -27,6 +27,7 @@ import { DYNAMIC_TOOL_NAMES, dynamicAnalysisEnabled } from './re/dynamicTools';
 import { codebaseIndexer } from './codebaseIndex';
 import { WEB_TOOL_NAMES, webSearchEnabled, webTools } from './webTools';
 import { securityScanner } from './securityScan';
+import { projectScanner } from './project/projectScanner';
 import { mentionsProject } from './models/codeIndex';
 import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_BYTES, visionFromName } from './models/modelCapabilities';
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
@@ -223,8 +224,8 @@ export class LocalChatParticipants implements vscode.Disposable {
 				return { metadata: { mode, command, learn } satisfies ChatResultInfo };
 			}
 			prompt = slashCommandPrompt(command, slash.context);
-			// The commit message is about the diff, not the open file.
-			includeActiveFile = includeActiveFile && command !== 'commit';
+			// The commit message is about the diff and the tour about the project, not the open file.
+			includeActiveFile = includeActiveFile && command !== 'commit' && command !== 'tour';
 		} else if (mode !== 'terminal') {
 			const active = implicitActiveEditor(request);
 			if (this.refiner.wouldRefine(prompt)) {
@@ -311,6 +312,11 @@ export class LocalChatParticipants implements vscode.Disposable {
 			}
 			const result = await scanner.scan(token);
 			return { context: { ...base, findings: result.summary } };
+		}
+		if (command === 'tour') {
+			// Reads files only (never runs anything), so it works in untrusted folders too.
+			const tour = await projectScanner()?.tourContext(token);
+			return { context: tour ? { ...base, tour } : base };
 		}
 		return { context: base };
 	}

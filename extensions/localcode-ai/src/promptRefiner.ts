@@ -4,9 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import * as vscode from 'vscode';
-import { LocalModel } from './models/localModels';
-import { parseParamBillions } from './models/fim';
-import { LocalModelService } from './modelService';
+import { LocalModelService, pickLocalModel } from './modelService';
 import { redactSecrets } from './models/secrets';
 
 const REFINER_SYSTEM = [
@@ -32,13 +30,13 @@ export class PromptRefiner {
 		const trimmed = prompt.trim();
 		return cfg.get<boolean>('enabled', true)
 			&& trimmed.length >= 15 && trimmed.length <= 600 && trimmed.split(/\s+/).length >= 3
-			&& !!this.pickModel(cfg.get<string>('model', '').trim());
+			&& !!pickLocalModel(this.service, cfg.get<string>('model', '').trim());
 	}
 
 	async refine(prompt: string, activeFile: string | undefined, token: vscode.CancellationToken): Promise<string> {
 		const cfg = vscode.workspace.getConfiguration('localcode.promptRefinement');
 		const trimmed = prompt.trim();
-		const model = this.wouldRefine(prompt) ? this.pickModel(cfg.get<string>('model', '').trim()) : undefined;
+		const model = this.wouldRefine(prompt) ? pickLocalModel(this.service, cfg.get<string>('model', '').trim()) : undefined;
 		if (!model) {
 			return prompt;
 		}
@@ -80,21 +78,6 @@ export class PromptRefiner {
 			clearTimeout(timer);
 			sub.dispose();
 		}
-	}
-
-	/**
-	 * The configured model, else the smallest local model of 7B or more. Smaller models tested
-	 * poorly: they answer the request or ask questions instead of rewriting it.
-	 */
-	private pickModel(configured: string): LocalModel | undefined {
-		const models = this.service.models;
-		if (configured) {
-			return models.find(m => m.name === configured || m.id === configured);
-		}
-		return models
-			.map(m => ({ m, b: parseParamBillions(m.parameterSize, m.name) }))
-			.filter(x => x.b !== undefined && x.b >= 7 && x.b <= 40 && !/base|embed/i.test(x.m.name))
-			.sort((a, b) => a.b! - b.b!)[0]?.m;
 	}
 }
 

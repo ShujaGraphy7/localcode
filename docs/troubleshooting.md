@@ -40,6 +40,14 @@
 
 **The model ignored my image.** The chosen model can't see images. Choose a vision model (see [Models](models.md#vision-models-images-in-chat)).
 
+**Project Check didn't appear when I opened a folder.** It only appears the first time a folder with at least 20 code files is opened, while the folder is not trusted yet, and not if you turned on VS Code's own trust prompt (`security.workspace.trust.startupPrompt`) or turned off workspace trust. Run **LocalCode: Check This Project** any time, or lower `localcode.projectCheck.minCodeFiles`.
+
+**Project Check says the vulnerability lookup was skipped.** It needs your permission (choose **Allow Once** or **Always Allow** in the scan window or report), an internet connection, and data left under the daily limit.
+
+**Project Check flags something that is fine.** Choose **Ignore** on the finding; it stays ignored for this folder. Single signals (a script that only runs a build tool, a file that only makes web requests) are shown as information, not warnings. A package name close to a popular one may be a real, different package: check the name on its registry.
+
+**Project Check is slow on a very large repository.** It reads at most `localcode.projectCheck.maxFiles` files and stops the harm check after `timeBudgetSeconds`; the report says when it stopped early. Choose **See Results Now** while OpenGrep and the AI review keep running.
+
 **Something else.** Open the Output panel (`Cmd/Ctrl+Shift+U`) and choose **LocalCode** from the drop-down: it logs model discovery, which model answered, downloads and errors.
 
 ## FAQ

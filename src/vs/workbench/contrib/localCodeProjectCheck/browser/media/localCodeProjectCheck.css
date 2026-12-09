@@ -1,0 +1,755 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*
+ * LocalCode Project Check. The popup reuses the onboarding modal's shell (.lco-*) and the report
+ * page reuses the LocalCode Settings cards and controls (.lcs-*); only what differs is here.
+ */
+
+/* ---- Popup ---- */
+
+.lco-card.lcpc-card {
+	width: min(720px, 92vw);
+	height: auto;
+	max-height: min(680px, 90vh);
+}
+
+.lcpc-content {
+	gap: var(--vscode-spacing-size120);
+}
+
+.lcpc-content ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.lcpc-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lcpc-checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+	font-size: var(--vscode-fontSize-body2);
+	cursor: pointer;
+}
+
+.lcpc-checkbox input {
+	margin: 0;
+	accent-color: var(--vscode-button-background);
+}
+
+.lcpc-checkbox input:focus-visible {
+	outline: 2px solid var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+	outline-offset: 2px;
+}
+
+/* Scan phases */
+.lcpc-phases {
+	display: flex;
+	flex-direction: column;
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: var(--vscode-editorWidget-background);
+}
+
+.lcpc-phase {
+	display: grid;
+	grid-template-columns: 20px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+	padding: var(--vscode-spacing-size80) var(--vscode-spacing-size120);
+	font-size: var(--vscode-fontSize-body1);
+}
+
+.lcpc-phase + .lcpc-phase {
+	border-top: var(--vscode-strokeThickness) solid var(--vscode-widget-border, transparent);
+}
+
+.lcpc-phase-icon {
+	display: flex;
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcpc-phase[data-state="running"] .lcpc-phase-icon {
+	color: var(--vscode-textLink-foreground);
+}
+
+.lcpc-phase[data-state="done"] .lcpc-phase-icon {
+	color: var(--vscode-testing-iconPassed);
+}
+
+.lcpc-phase[data-state="failed"] .lcpc-phase-icon {
+	color: var(--vscode-editorError-foreground);
+}
+
+.lcpc-phase[data-state="pending"] .lcpc-phase-label {
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcpc-phase-detail {
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+	text-align: end;
+	overflow-wrap: anywhere;
+}
+
+/* Findings in the popup */
+.lcpc-found {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size40);
+}
+
+.lcpc-found-row {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+	min-width: 0;
+	font-size: var(--vscode-fontSize-body2);
+}
+
+.lcpc-found-title {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.lcpc-found-path,
+.lcpc-finding-path {
+	font-family: var(--monaco-monospace-font);
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+	overflow-wrap: anywhere;
+}
+
+.lcpc-found-path {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.lcpc-findings,
+.lcpc-tasks {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lcpc-finding,
+.lcpc-task,
+.lcpc-confirm {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size60);
+	padding: var(--vscode-spacing-size120) var(--vscode-spacing-size160);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: var(--vscode-editorWidget-background);
+}
+
+.lcpc-finding-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lcpc-finding-title {
+	margin: 0;
+	font-size: var(--vscode-fontSize-body1);
+	font-weight: var(--vscode-fontWeight-semiBold);
+	overflow-wrap: anywhere;
+}
+
+.lcpc-finding-what {
+	margin: 0;
+	font-size: var(--vscode-fontSize-body2);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.lcpc-tag {
+	padding: 0 var(--vscode-spacing-size60);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-circle);
+	font-size: var(--vscode-fontSize-label2);
+	color: var(--vscode-editorWarning-foreground);
+}
+
+.lcpc-runs-when {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size40);
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-editorWarning-foreground);
+}
+
+/* Severity pills: tinted, with the text in the severity color. */
+.lcpc-severity {
+	flex-shrink: 0;
+	padding: 0 var(--vscode-spacing-size80);
+	border-radius: var(--vscode-cornerRadius-circle);
+	font-size: var(--vscode-fontSize-label2);
+	font-weight: var(--vscode-fontWeight-semiBold);
+	line-height: 18px;
+	white-space: nowrap;
+	outline: var(--vscode-strokeThickness) solid var(--vscode-contrastBorder, transparent);
+}
+
+.lcpc-severity.lcpc-severity-critical {
+	color: var(--vscode-button-foreground);
+	background: var(--vscode-editorError-foreground);
+}
+
+.lcpc-severity.lcpc-severity-high {
+	color: var(--vscode-editorError-foreground);
+	background: color-mix(in srgb, var(--vscode-editorError-foreground) 14%, transparent);
+}
+
+.lcpc-severity.lcpc-severity-medium {
+	color: var(--vscode-editorWarning-foreground);
+	background: color-mix(in srgb, var(--vscode-editorWarning-foreground) 14%, transparent);
+}
+
+.lcpc-severity.lcpc-severity-low {
+	color: var(--vscode-editorInfo-foreground);
+	background: color-mix(in srgb, var(--vscode-editorInfo-foreground) 14%, transparent);
+}
+
+.lcpc-severity.lcpc-severity-info {
+	color: var(--vscode-descriptionForeground);
+	background: color-mix(in srgb, var(--vscode-descriptionForeground) 14%, transparent);
+}
+
+.lcpc-count.lcpc-severity-critical,
+.lcpc-count.lcpc-severity-high {
+	color: var(--vscode-editorError-foreground);
+}
+
+.lcpc-count.lcpc-severity-medium {
+	color: var(--vscode-editorWarning-foreground);
+}
+
+.lcpc-count.lcpc-severity-low {
+	color: var(--vscode-editorInfo-foreground);
+}
+
+.lcpc-count.lcpc-severity-info {
+	color: var(--vscode-descriptionForeground);
+}
+
+/* Verdict */
+.lcpc-verdict {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size120);
+}
+
+.lcpc-verdict-icon .codicon {
+	font-size: 28px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcpc-verdict[data-verdict="looksSafe"] .lcpc-verdict-icon .codicon {
+	color: var(--vscode-testing-iconPassed);
+}
+
+.lcpc-verdict[data-verdict="review"] .lcpc-verdict-icon .codicon {
+	color: var(--vscode-editorWarning-foreground);
+}
+
+.lcpc-verdict[data-verdict="dangerous"] .lcpc-verdict-icon .codicon {
+	color: var(--vscode-editorError-foreground);
+}
+
+.lcpc-verdict-text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size20);
+	min-width: 0;
+}
+
+.lcpc-verdict-label {
+	font-size: var(--vscode-fontSize-heading3);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+/* Dangerous: "Trust Anyway…" confirmation */
+.lcpc-confirm {
+	border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-editorError-foreground));
+}
+
+.lcpc-confirm-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size60);
+	max-height: min(320px, 40vh);
+	overflow-y: auto;
+}
+
+.lcpc-confirm-list li {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size20);
+}
+
+.lcpc-confirm-item {
+	font-size: var(--vscode-fontSize-body2);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+/* Suggested tasks */
+.lcpc-task {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--vscode-spacing-size160);
+}
+
+.lcpc-task-text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size40);
+	min-width: 0;
+}
+
+.lcpc-task-label {
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+.lcpc-task .lcpc-buttons {
+	flex-shrink: 0;
+	justify-content: flex-end;
+}
+
+.lcpc-task-note {
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-editorWarning-foreground);
+}
+
+/* Code marked with backticks in scan text */
+.lcpc-inline-code {
+	padding: 0 var(--vscode-spacing-size20);
+	border-radius: var(--vscode-cornerRadius-small);
+	background: var(--vscode-textCodeBlock-background);
+	color: var(--vscode-textPreformat-foreground);
+	font-family: var(--monaco-monospace-font);
+	font-size: 0.95em;
+	overflow-wrap: anywhere;
+}
+
+.lcpc-command {
+	align-self: flex-start;
+	max-width: 100%;
+	padding: var(--vscode-spacing-size20) var(--vscode-spacing-size60);
+	border-radius: var(--vscode-cornerRadius-small);
+	background: var(--vscode-textCodeBlock-background);
+	color: var(--vscode-textPreformat-foreground);
+	font-family: var(--monaco-monospace-font);
+	font-size: var(--vscode-fontSize-body2);
+	overflow-wrap: anywhere;
+}
+
+/* ---- Report page ---- */
+
+.lcpc-report {
+	display: block;
+	overflow-y: auto;
+	outline: none;
+}
+
+.lcpc-report-inner {
+	max-width: 960px;
+}
+
+.lcpc-report-header {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size160);
+	margin-bottom: var(--vscode-spacing-size280);
+}
+
+.lcpc-report-title-row {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size120);
+}
+
+.lcpc-report-icon .codicon {
+	font-size: 24px;
+	color: var(--vscode-textLink-foreground);
+}
+
+.lcpc-report-titles {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+}
+
+.lcpc-report-title.lcs-page-title {
+	margin: 0;
+}
+
+.lcpc-report-actions,
+.lcpc-trust-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lcpc-report-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--vscode-spacing-size160);
+	padding: var(--vscode-spacing-size160) var(--vscode-spacing-size200);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-large);
+	background: var(--vscode-editorWidget-background);
+}
+
+.lcpc-reasons {
+	margin: var(--vscode-spacing-size40) 0 0;
+	padding-inline-start: var(--vscode-spacing-size200);
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcpc-counts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size80);
+}
+
+.lcpc-count {
+	font-size: var(--vscode-fontSize-body2);
+}
+
+.lcpc-trust-row .lcs-row-description {
+	flex: 1;
+	min-width: 200px;
+}
+
+.lcpc-progress-line {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size60);
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+}
+
+/* Findings toolbar */
+.lcpc-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--vscode-spacing-size120);
+	margin-bottom: var(--vscode-spacing-size80);
+}
+
+.lcpc-search {
+	position: relative;
+	flex: 1;
+	min-width: 200px;
+	max-width: 420px;
+}
+
+.lcpc-search-icon {
+	position: absolute;
+	top: 50%;
+	left: var(--vscode-spacing-size80);
+	display: flex;
+	transform: translateY(-50%);
+	color: var(--vscode-descriptionForeground);
+	pointer-events: none;
+}
+
+.lcpc-search .lcpc-search-input {
+	width: 100%;
+	padding-left: var(--vscode-spacing-size280);
+}
+
+.lcpc-toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80);
+	font-size: var(--vscode-fontSize-body2);
+}
+
+.lcpc-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size60);
+	margin-bottom: var(--vscode-spacing-size120);
+}
+
+.lcpc-chips:empty {
+	display: none;
+}
+
+.lcpc-chip {
+	padding: var(--vscode-spacing-size20) var(--vscode-spacing-size100);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-circle);
+	background: transparent;
+	color: var(--vscode-foreground);
+	font: inherit;
+	font-size: var(--vscode-fontSize-body2);
+	cursor: pointer;
+}
+
+.lcpc-chip:hover {
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+.lcpc-chip[aria-pressed="true"] {
+	border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+	background: var(--vscode-inputOption-activeBackground);
+	color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+
+.lcpc-chip:focus-visible,
+.lcpc-location:focus-visible {
+	outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder);
+	outline-offset: 1px;
+}
+
+.lcpc-findings-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size120);
+}
+
+.lcpc-severity-heading {
+	margin: var(--vscode-spacing-size80) 0 0 var(--vscode-spacing-size40);
+	font-size: var(--vscode-fontSize-body1);
+	font-weight: var(--vscode-fontWeight-regular);
+	color: var(--vscode-descriptionForeground);
+}
+
+/* Finding card */
+.lcpc-report-finding {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size80);
+	padding: var(--vscode-spacing-size160) var(--vscode-spacing-size200);
+	border: var(--vscode-strokeThickness) solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+	border-radius: var(--vscode-cornerRadius-large);
+	background: var(--vscode-editorWidget-background);
+}
+
+.lcpc-report-finding.ignored {
+	opacity: 0.7;
+}
+
+.lcpc-finding-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--vscode-spacing-size120);
+}
+
+.lcpc-location {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--vscode-textLink-foreground);
+	font-family: var(--monaco-monospace-font);
+	font-size: var(--vscode-fontSize-body2);
+	text-align: start;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.lcpc-location:hover {
+	color: var(--vscode-textLink-activeForeground);
+	text-decoration: underline;
+}
+
+.lcpc-snippet {
+	margin: 0;
+	padding: var(--vscode-spacing-size80) 0;
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: var(--vscode-textCodeBlock-background);
+	font-family: var(--monaco-monospace-font);
+	font-size: var(--vscode-fontSize-body2);
+	line-height: 1.6;
+	overflow-x: auto;
+	white-space: pre;
+}
+
+.lcpc-snippet-line {
+	display: inline-block;
+	min-width: 100%;
+	box-sizing: border-box;
+	padding-right: var(--vscode-spacing-size120);
+}
+
+.lcpc-snippet-line.highlighted {
+	background: var(--vscode-editor-rangeHighlightBackground);
+}
+
+.lcpc-snippet-number {
+	display: inline-block;
+	min-width: 3.5em;
+	padding-right: var(--vscode-spacing-size120);
+	text-align: right;
+	color: var(--vscode-editorLineNumber-foreground);
+	user-select: none;
+}
+
+.lcpc-snippet-match {
+	border-radius: var(--vscode-cornerRadius-xSmall);
+	background: var(--vscode-editor-findMatchHighlightBackground);
+	color: inherit;
+	outline: var(--vscode-strokeThickness) dashed var(--vscode-contrastActiveBorder, transparent);
+}
+
+.lcpc-details {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size60);
+}
+
+.lcpc-detail {
+	display: grid;
+	grid-template-columns: 140px minmax(0, 1fr);
+	gap: var(--vscode-spacing-size120);
+	font-size: var(--vscode-fontSize-body2);
+	line-height: 1.5;
+}
+
+.lcpc-detail-label {
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcpc-detail-text {
+	overflow-wrap: anywhere;
+}
+
+.lcpc-references {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size120);
+}
+
+.lcpc-report .lcpc-buttons .lcs-btn[aria-disabled="true"],
+.lcs-btn.lcpc-blocked {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.lcpc-runs-row .lcs-row-controls {
+	align-items: center;
+}
+
+.lcpc-stacked-row {
+	flex-direction: column;
+	align-items: stretch;
+}
+
+.lcpc-row-wide {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size80);
+}
+
+/* Language bar */
+.lcpc-language-bar {
+	display: flex;
+	height: 8px;
+	overflow: hidden;
+	border-radius: var(--vscode-cornerRadius-circle);
+	outline: var(--vscode-strokeThickness) solid var(--vscode-contrastBorder, transparent);
+}
+
+.lcpc-language-segment {
+	flex-basis: 0;
+	min-width: 2px;
+}
+
+.lcpc-language-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--vscode-spacing-size120);
+	font-size: var(--vscode-fontSize-body2);
+	color: var(--vscode-descriptionForeground);
+}
+
+.lcpc-language-item {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size40);
+}
+
+.lcpc-language-swatch {
+	width: 8px;
+	height: 8px;
+	border-radius: var(--vscode-cornerRadius-circle);
+}
+
+.lcpc-language-0 { background: var(--vscode-charts-blue); }
+.lcpc-language-1 { background: var(--vscode-charts-green); }
+.lcpc-language-2 { background: var(--vscode-charts-yellow); }
+.lcpc-language-3 { background: var(--vscode-charts-purple); }
+.lcpc-language-4 { background: var(--vscode-charts-orange); }
+.lcpc-language-5 { background: var(--vscode-charts-red); }
+
+.lcpc-entry-points {
+	margin: 0;
+	padding-inline-start: var(--vscode-spacing-size200);
+	font-family: var(--monaco-monospace-font);
+	font-size: var(--vscode-fontSize-body2);
+}
+
+/* ---- Narrow windows ---- */
+
+@media (max-width: 600px) {
+	.lcpc-task {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.lcpc-task .lcpc-buttons {
+		justify-content: flex-start;
+	}
+
+	.lcpc-phase {
+		grid-template-columns: 20px minmax(0, 1fr);
+	}
+
+	.lcpc-phase-detail {
+		grid-column: 2;
+		text-align: start;
+	}
+
+	.lcpc-detail {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--vscode-spacing-size20);
+	}
+
+	.lco-card.lcpc-card .lco-footer {
+		flex-wrap: wrap;
+		gap: var(--vscode-spacing-size80);
+	}
+
+	.lco-card.lcpc-card .lco-footer-right {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+}

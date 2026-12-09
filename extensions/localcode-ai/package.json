@@ -42,7 +42,15 @@
 		"onCommand:localcode.onboarding.huggingFaceModels",
 		"onCommand:localcode.settings.getInfo",
 		"onCommand:localcode.settings.providerAction",
-		"onCommand:localcode.settings.showInstallOffer"
+		"onCommand:localcode.settings.showInstallOffer",
+		"onCommand:localcode.project.startScan",
+		"onCommand:localcode.project.getReport",
+		"onCommand:localcode.project.cancelScan",
+		"onCommand:localcode.project.recheck",
+		"onCommand:localcode.project.setOsvConsent",
+		"onCommand:localcode.project.runTask",
+		"onCommand:localcode.project.ignoreFinding",
+		"onCommand:localcode.project.exportMarkdown"
 	],
 	"capabilities": {
 		"virtualWorkspaces": true,
@@ -54,7 +62,16 @@
 				"localcode.re.downloadMirror",
 				"localcode.re.yaraRulesFolder",
 				"localcode.codebase.allowRemoteEndpoint",
-				"localcode.webSearch.searxngUrl"
+				"localcode.webSearch.searxngUrl",
+				"localcode.projectCheck.osv",
+				"localcode.projectCheck.aiReview.enabled",
+				"localcode.projectCheck.aiReview.maxFiles",
+				"localcode.projectCheck.aiReview.model",
+				"localcode.projectCheck.deepScan",
+				"localcode.projectCheck.maxFiles",
+				"localcode.projectCheck.maxFileSizeKB",
+				"localcode.projectCheck.timeBudgetSeconds",
+				"localcode.projectCheck.exclude"
 			]
 		}
 	},
@@ -98,6 +115,10 @@
 					{
 						"name": "scan",
 						"description": "%command.slash.scan%"
+					},
+					{
+						"name": "tour",
+						"description": "%command.slash.tour%"
 					},
 					{
 						"name": "fix",
@@ -155,6 +176,10 @@
 						"description": "%command.slash.scan%"
 					},
 					{
+						"name": "tour",
+						"description": "%command.slash.tour%"
+					},
+					{
 						"name": "fix",
 						"description": "%command.slash.fix%"
 					},
@@ -208,6 +233,10 @@
 					{
 						"name": "scan",
 						"description": "%command.slash.scan%"
+					},
+					{
+						"name": "tour",
+						"description": "%command.slash.tour%"
 					},
 					{
 						"name": "fix",
@@ -1279,6 +1308,91 @@
 					},
 					"default": [],
 					"description": "%config.security.exclude%"
+				},
+				"localcode.projectCheck.osv": {
+					"type": "string",
+					"enum": [
+						"ask",
+						"on",
+						"off"
+					],
+					"enumDescriptions": [
+						"%config.projectCheck.osv.ask%",
+						"%config.projectCheck.osv.on%",
+						"%config.projectCheck.osv.off%"
+					],
+					"default": "ask",
+					"scope": "application",
+					"description": "%config.projectCheck.osv%"
+				},
+				"localcode.projectCheck.aiReview.enabled": {
+					"type": "boolean",
+					"default": true,
+					"scope": "application",
+					"description": "%config.projectCheck.aiReview.enabled%"
+				},
+				"localcode.projectCheck.aiReview.maxFiles": {
+					"type": "number",
+					"default": 5,
+					"minimum": 0,
+					"maximum": 50,
+					"scope": "application",
+					"description": "%config.projectCheck.aiReview.maxFiles%"
+				},
+				"localcode.projectCheck.aiReview.model": {
+					"type": "string",
+					"default": "",
+					"scope": "application",
+					"description": "%config.projectCheck.aiReview.model%"
+				},
+				"localcode.projectCheck.deepScan": {
+					"type": "string",
+					"enum": [
+						"auto",
+						"always",
+						"never"
+					],
+					"enumDescriptions": [
+						"%config.projectCheck.deepScan.auto%",
+						"%config.projectCheck.deepScan.always%",
+						"%config.projectCheck.deepScan.never%"
+					],
+					"default": "auto",
+					"scope": "application",
+					"description": "%config.projectCheck.deepScan%"
+				},
+				"localcode.projectCheck.maxFiles": {
+					"type": "number",
+					"default": 5000,
+					"minimum": 100,
+					"maximum": 200000,
+					"scope": "application",
+					"description": "%config.projectCheck.maxFiles%"
+				},
+				"localcode.projectCheck.maxFileSizeKB": {
+					"type": "number",
+					"default": 512,
+					"minimum": 16,
+					"maximum": 16384,
+					"scope": "application",
+					"description": "%config.projectCheck.maxFileSizeKB%"
+				},
+				"localcode.projectCheck.timeBudgetSeconds": {
+					"type": "number",
+					"default": 60,
+					"minimum": 10,
+					"maximum": 3600,
+					"scope": "application",
+					"description": "%config.projectCheck.timeBudgetSeconds%"
+				},
+				"localcode.projectCheck.exclude": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"default": [],
+					"scope": "application",
+					"description": "%config.projectCheck.exclude%"
 				}
 			}
 		},
