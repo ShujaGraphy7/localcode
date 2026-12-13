@@ -688,7 +688,7 @@ jobs:
           - { key: darwin-x64, os: macos-15-intel }
           - { key: win32-x64, os: windows-latest }
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: extensions/localcode-ai/re-tools.json
           sparse-checkout-cone-mode: false
