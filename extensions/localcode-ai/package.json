@@ -317,6 +317,29 @@
 				}
 			},
 			{
+				"name": "localcode_readFiles",
+				"toolReferenceName": "readFiles",
+				"displayName": "%tool.readFiles%",
+				"modelDescription": "Read several workspace files in one call (faster than calling readFile for each). Each file is capped; use readFile with startLine/endLine for the rest of a large file.",
+				"canBeReferencedInPrompt": true,
+				"icon": "$(files)",
+				"inputSchema": {
+					"type": "object",
+					"properties": {
+						"paths": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							},
+							"description": "Workspace-relative file paths (up to 8)"
+						}
+					},
+					"required": [
+						"paths"
+					]
+				}
+			},
+			{
 				"name": "localcode_listDir",
 				"toolReferenceName": "listDir",
 				"displayName": "%tool.listDir%",
@@ -904,6 +927,28 @@
 					"default": 25,
 					"minimum": 1,
 					"description": "%config.agent.maxSteps%"
+				},
+				"localcode.agent.smartStart": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.agent.smartStart%"
+				},
+				"localcode.agent.helpers": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.agent.helpers%"
+				},
+				"localcode.agent.maxHelpers": {
+					"type": "number",
+					"default": 3,
+					"minimum": 1,
+					"maximum": 6,
+					"description": "%config.agent.maxHelpers%"
+				},
+				"localcode.agent.applyCodeBlocks": {
+					"type": "boolean",
+					"default": true,
+					"description": "%config.agent.applyCodeBlocks%"
 				},
 				"localcode.agent.mcpTools": {
 					"type": "string",

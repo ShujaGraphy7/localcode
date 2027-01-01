@@ -17,6 +17,10 @@ You can also open the VS Code settings with `Cmd/Ctrl+,` and search for `localco
 | `localcode.refreshIntervalSeconds` | `30` | How often to look for new servers and models |
 | `localcode.contextLength` | `16384` | Context window requested from local models (more context uses more memory) |
 | `localcode.agent.maxSteps` | `25` | Maximum tool calls per agent request |
+| `localcode.agent.smartStart` | `true` | Give the agent a project map and the files related to the request before its first step |
+| `localcode.agent.helpers` | `true` | Let the agent send search and reading jobs to helper agents that run at the same time (read-only, never paid models) |
+| `localcode.agent.maxHelpers` | `3` | Most helper agents running at the same time (1–6) |
+| `localcode.agent.applyCodeBlocks` | `true` | Turn a file's code written in a reply into a reviewable edit |
 | `localcode.autocomplete.enabled` | `true` | Tab autocomplete on or off |
 | `localcode.autocomplete.model` | `""` | Tab model (empty: best small code model) |
 | `localcode.autocomplete.debounceMs` | `100` | Pause after typing before a suggestion is requested |

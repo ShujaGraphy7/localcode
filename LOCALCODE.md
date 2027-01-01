@@ -67,6 +67,10 @@ LocalCode picks sensible defaults on its own: the most capable model for chat an
 | `localcode.autocomplete.enabled` | `true` | Tab autocomplete on or off |
 | `localcode.autocomplete.model` | `""` | Force a specific Tab model (empty means pick automatically) |
 | `localcode.agent.maxSteps` | `25` | Maximum tool calls per agent request |
+| `localcode.agent.smartStart` | `true` | Give the agent a project map and the files related to the request before its first step |
+| `localcode.agent.helpers` | `true` | Let the agent send search and reading jobs to helper agents that run at the same time (read-only, never paid models) |
+| `localcode.agent.maxHelpers` | `3` | Most helper agents running at the same time (1–6) |
+| `localcode.agent.applyCodeBlocks` | `true` | Turn a file's code written in a reply into a reviewable edit |
 | `localcode.online.enabled` | `false` | Use free online models in addition to local ones |
 | `localcode.online.disabledProviders` | `[]` | Online providers to leave out |
 | `localcode.online.imageModel` | `black-forest-labs/flux.1-schnell` | Image model used when a Pollinations key is saved |

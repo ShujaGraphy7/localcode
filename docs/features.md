@@ -19,7 +19,13 @@ The agent completes tasks on its own:
 - **It finishes multi-part requests.** After each edit the model sees the updated file; if it stops early it is asked to continue, and after changing files it checks its work against your request and fixes anything missing.
 - **It doesn't guess file contents:** an edit to a file it hasn't read is refused once and the real content is returned, so edits match the file.
 
-Settings: `localcode.agent.maxSteps` (default 25 tool calls per request).
+- **Smart start.** Before the first step, the agent gets a compact map of the project and the files most related to your request (found with codebase search when the index is ready, or by matching words from your request against file names and contents). It can start editing right away instead of browsing folder by folder. Turn it off with **Smart Start** (`localcode.agent.smartStart`).
+- **Parallel reads.** When the model asks for several files or searches in one step, they run at the same time. The **Read Files** tool (`#readFiles`) opens several files in one call. Edits and commands still run one after another, in order.
+- **Helper agents.** The agent can send search and reading jobs ("find where the login token is checked") to helper agents. One request can start several helpers at the same time, each with a fresh context, and the agent gets back only what they found: files, lines and what should change. This keeps the agent's own context small, which matters on local models. Helpers only read, never edit, and never use paid models. They use Auto: your local and shared models first, and free online models only for extra helpers when online models are on. On a single local Ollama the helpers share the same model, so they mostly take turns; a model shared by another computer, or free online models, let them truly run in parallel. Turn helpers off with **Helper Agents** (`localcode.agent.helpers`) and limit them with **Most Helper Agents at Once** (`localcode.agent.maxHelpers`, default 3).
+- **Code in replies becomes edits.** Small models sometimes write a file's code in their reply instead of editing the file. LocalCode turns a code block labeled with a file path into a reviewable change: a new file, or a whole-file change you can **Keep** or **Undo**. Turn it off with **Turn Code in Replies into Edits** (`localcode.agent.applyCodeBlocks`).
+- **It tells you when it can't edit.** In an untrusted folder the agent can only read, and LocalCode says so with a **Manage Workspace Trust** button; with no folder open it offers **Open Folder**. In Ask mode, a request to change code gets a hint to switch to Agent mode. In Learn mode the agent gives hints instead of editing, by design.
+
+Settings: `localcode.agent.maxSteps` (default 25 tool calls per request), `localcode.agent.smartStart`, `localcode.agent.helpers`, `localcode.agent.maxHelpers`, `localcode.agent.applyCodeBlocks`.
 
 ## Inline edit — `Cmd/Ctrl+K`
 
@@ -194,7 +200,7 @@ Click the gear at the top right of the window and choose **LocalCode Settings** 
 | **Models** | Local models found on this computer (and which one Tab uses), Install Model, Refresh, models from shared computers, server detection, other servers, context length, and your own paid API keys |
 | **Auto** | Which models Auto may choose from, and switching the Auto mode |
 | **Online Models** | The free online models switch, every free provider with its status, Get Free Key, Paste Key, Remove and an on/off switch, refreshing the lists, the image model |
-| **Agents** | Maximum agent steps, prompt refinement on/off, its model and time limit |
+| **Agents** | Maximum agent steps, **Smart Start**, **Helper Agents** and how many run at once, **Turn Code in Replies into Edits**, prompt refinement on/off, its model and time limit |
 | **Tools & MCP** | Which MCP tools the agent gets and how many, **Add RE Tools** (Ghidra, radare2, IDA Pro) and **Manage Servers**, web search, the security scan with **Scan Now**, and **Project Check** (checking new projects, the dependency lookup, AI review, **Check This Project Now**, **Show Last Report**) |
 | **Reverse Engineering** | **Inspect a Binary**, the engines with Install, Update and Remove, when RE tools are offered, `/re` explanations, analysis depth, using tools already installed, dynamic analysis |
 | **Codebase Search** | The index status with **Set Up** and **Rebuild**, codebase search on/off, automatic code in questions, the embedding model and limits |

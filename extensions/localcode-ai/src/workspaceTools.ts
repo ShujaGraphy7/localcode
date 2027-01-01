@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 const MAX_FILE_CHARS = 60_000;
 const MAX_SEARCH_FILES = 3000;
 const MAX_MATCHES = 80;
-const EXCLUDE = '{**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.next/**,**/target/**,**/*.min.js,**/*.map,**/*.lock,**/package-lock.json}';
+export const EXCLUDE = '{**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.next/**,**/target/**,**/*.min.js,**/*.map,**/*.lock,**/package-lock.json}';
 
 /** Resolves a model-supplied path to a URI inside the workspace, or throws a readable error. */
 export function resolveWorkspacePath(p: string): vscode.Uri {
@@ -80,6 +80,40 @@ class ReadFileTool implements vscode.LanguageModelTool<{ path: string; startLine
 			note = `\n[truncated — file has ${lines.length} lines; request a smaller startLine/endLine range]`;
 		}
 		return text(`File: ${displayPath(uri)} (lines ${start}-${end} of ${lines.length})\n${body}${note}`);
+	}
+}
+
+const MAX_BATCH_FILES = 8;
+const MAX_BATCH_CHARS = 16_000;
+
+/** Reads several files in one call; each is capped so one big file can't crowd out the others. */
+class ReadFilesTool implements vscode.LanguageModelTool<{ paths: string[] }> {
+	prepareInvocation(options: vscode.LanguageModelToolInvocationPrepareOptions<{ paths: string[] }>) {
+		const paths = Array.isArray(options.input.paths) ? options.input.paths : [];
+		return { invocationMessage: `Reading ${paths.slice(0, MAX_BATCH_FILES).join(', ')}` };
+	}
+	async invoke(options: vscode.LanguageModelToolInvocationOptions<{ paths: string[] }>) {
+		const paths = (Array.isArray(options.input.paths) ? options.input.paths : [String(options.input.paths ?? '')]).filter(p => typeof p === 'string' && p.trim());
+		if (!paths.length) {
+			return text('Error: give at least one path in "paths".');
+		}
+		const each = Math.floor(MAX_BATCH_CHARS / Math.min(paths.length, MAX_BATCH_FILES));
+		const parts = await Promise.all(paths.slice(0, MAX_BATCH_FILES).map(async p => {
+			try {
+				const uri = resolveWorkspacePath(p);
+				const lines = (await readText(uri)).split('\n');
+				let body = lines.map((l, i) => `${i + 1}: ${l}`).join('\n');
+				const cut = body.length > each;
+				if (cut) {
+					body = body.slice(0, each);
+				}
+				return `File: ${displayPath(uri)} (${lines.length} lines)\n${body}${cut ? `\n[truncated — use localcode_readFile with startLine/endLine for the rest]` : ''}`;
+			} catch (e) {
+				return `File: ${p}\nError: ${e instanceof Error ? e.message : String(e)}`;
+			}
+		}));
+		const skipped = paths.length > MAX_BATCH_FILES ? `\n[only the first ${MAX_BATCH_FILES} files were read; ask again for ${paths.slice(MAX_BATCH_FILES).join(', ')}]` : '';
+		return text(parts.join('\n\n') + skipped);
 	}
 }
 
@@ -155,10 +189,11 @@ class SearchTextTool implements vscode.LanguageModelTool<{ query: string; isRege
 export function registerWorkspaceTools(): vscode.Disposable {
 	return vscode.Disposable.from(
 		vscode.lm.registerTool('localcode_readFile', new ReadFileTool()),
+		vscode.lm.registerTool('localcode_readFiles', new ReadFilesTool()),
 		vscode.lm.registerTool('localcode_listDir', new ListDirTool()),
 		vscode.lm.registerTool('localcode_findFiles', new FindFilesTool()),
 		vscode.lm.registerTool('localcode_searchText', new SearchTextTool()),
 	);
 }
 
-export const READ_ONLY_TOOL_NAMES = ['localcode_readFile', 'localcode_listDir', 'localcode_findFiles', 'localcode_searchText'];
+export const READ_ONLY_TOOL_NAMES = ['localcode_readFile', 'localcode_readFiles', 'localcode_listDir', 'localcode_findFiles', 'localcode_searchText'];

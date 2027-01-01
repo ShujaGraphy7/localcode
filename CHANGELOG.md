@@ -2,6 +2,15 @@
 
 LocalCode's versions (v0.5.0 was released as Kernivro) follow [semantic versioning](https://semver.org): while in 0.x, new features raise the middle number (0.1.0 → 0.2.0) and fixes the last (0.2.0 → 0.2.1). The release workflow uses each heading as the release title and the text below it as the release notes. LocalCode is based on VS Code 1.149.
 
+## v0.6.0 — Faster agent: smart start, helper agents and parallel reads
+
+- **Smart start.** Before its first step, the agent gets a compact map of your project and the files most related to your request (from codebase search when it is set up, otherwise by matching your words against file names and contents). It starts editing right away instead of listing folders one at a time.
+- **Parallel reads and Read Files.** File reads and searches the model asks for in one step now run at the same time, and the new **Read Files** tool opens several files in one call. Edits and commands still run one after another.
+- **Helper agents.** The agent can send search and reading jobs to helper agents. One call can start several at the same time, each with a fresh context, and the agent gets back only what they found (files, lines, what to change), so its own context stays small. Helpers use Auto: local and shared models first, free online models only for extra helpers when online models are on, and never paid models. They only read and never edit files.
+- **Code in replies becomes edits.** When a model writes a file's code in its reply instead of editing the file, LocalCode turns the code block into a reviewable new file or whole-file change with **Keep** and **Undo**.
+- **Clear notices when edits are off.** In an untrusted folder the agent says it can only read and offers **Manage Workspace Trust**; with no folder open it offers **Open Folder**; in Ask mode a request to change code suggests switching to Agent mode.
+- **New settings** in LocalCode Settings → Agents: **Smart Start**, **Helper Agents**, **Most Helper Agents at Once** and **Turn Code in Replies into Edits** (`localcode.agent.smartStart`, `localcode.agent.helpers`, `localcode.agent.maxHelpers`, `localcode.agent.applyCodeBlocks`).
+
 ## v0.5.1 — Back to the LocalCode name
 
 - **The name stays LocalCode.** v0.5.0 was released as Kernivro; this update brings back the LocalCode name everywhere (app, menus, settings, themes, setup guide and installers). Everything else from v0.5.0 stays: the calm design, the light theme, and local-first models with a question before paid use.

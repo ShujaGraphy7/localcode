@@ -681,6 +681,10 @@ export function settingsPages(): readonly ISettingsPage[] {
 					title: localize('lcs.group.agent', "Agent"),
 					rows: [
 						{ kind: 'number', key: 'localcode.agent.maxSteps', label: localize('lcs.maxSteps', "Maximum Steps"), description: localize('lcs.maxSteps.description', "Most tool calls (reading files, editing, running commands) in one agent request"), min: 1, max: 200 },
+						{ kind: 'switch', key: 'localcode.agent.smartStart', label: localize('lcs.smartStart', "Smart Start"), description: localize('lcs.smartStart.description', "Give the agent a project map and the files related to the request before it starts") },
+						{ kind: 'switch', key: 'localcode.agent.helpers', label: localize('lcs.helpers', "Helper Agents"), description: localize('lcs.helpers.description', "Send search and reading jobs to helper agents that run at the same time (never paid models, never edit files)") },
+						{ kind: 'number', key: 'localcode.agent.maxHelpers', label: localize('lcs.maxHelpers', "Most Helper Agents at Once"), description: localize('lcs.maxHelpers.description', "How many helper agents can run at the same time"), min: 1, max: 6 },
+						{ kind: 'switch', key: 'localcode.agent.applyCodeBlocks', label: localize('lcs.applyCodeBlocks', "Turn Code in Replies into Edits"), description: localize('lcs.applyCodeBlocks.description', "When the model writes a file's code in its reply, offer it as an edit you can Keep or Undo") },
 					],
 				},
 				{

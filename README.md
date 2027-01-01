@@ -44,7 +44,7 @@ AI code editors like Cursor and GitHub Copilot cost $10–$40 a month. That is o
 | Feature | How | What it does |
 |---|---|---|
 | **AI Chat** | `Cmd/Ctrl+L` | Ask about your code. The file you have open is included automatically; attach more with `#`. |
-| **Coding Agent** | Agent mode in chat, or `Cmd/Ctrl+I` | Reads, searches and edits files and runs terminal commands (you approve each command). Every edit is shown as a diff you can **Keep** or **Undo**. Finishes multi-part tasks and checks its own work. |
+| **Coding Agent** | Agent mode in chat, or `Cmd/Ctrl+I` | Reads, searches and edits files and runs terminal commands (you approve each command). Every edit is shown as a diff you can **Keep** or **Undo**. Finishes multi-part tasks and checks its own work. Starts with a project map and the related files, reads several files at once, and sends search jobs to helper agents that run at the same time. |
 | **Inline Edit** | `Cmd/Ctrl+K` in the editor | Select code, describe the change, review the diff. |
 | **Tab Autocomplete** | type, then `Tab` | Multi-line ghost-text suggestions from a small, fast local model. |
 | **Auto models** | "Auto" in the model picker | Three modes: **Auto** (local first, then free online, then paid keys after asking), **Auto (Local)** and **Auto (Online)**. Pick which models each may use. |

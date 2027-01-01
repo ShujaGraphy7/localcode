@@ -2,6 +2,15 @@
 
 ## Troubleshooting
 
+**The agent only browses folders, or answers without editing files.** Check the following:
+- Use **Agent** mode. Ask mode only answers questions and never changes files.
+- Trust the folder (**Workspaces: Manage Workspace Trust**). In an untrusted folder the agent can only read.
+- Keep **Smart Start** on (`localcode.agent.smartStart`), so the agent gets a project map and the related files before its first step instead of listing folders one at a time.
+- Keep **Turn Code in Replies into Edits** on (`localcode.agent.applyCodeBlocks`) for small models that write code in the reply instead of editing.
+- Attach the file with `#` if you know where the change goes.
+
+**Helper agents aren't faster.** On one local Ollama, helpers share the same model, so their requests mostly take turns. Let Ollama answer several requests at once by setting `OLLAMA_NUM_PARALLEL` (for example `2`, if you have the memory) and restarting Ollama. For truly parallel helpers, use a model shared by another computer on your network or turn on free online models. Helpers never use paid models.
+
 **"No local models" in the status bar.** Start Ollama (or LM Studio), then run **LocalCode: Refresh Local Models**. Install a model with **LocalCode: Install Local Model**.
 
 **"LocalCode installs local models with Ollama, which is not running."** Install Ollama from [ollama.com/download](https://ollama.com/download), start it, and choose **Retry**.

@@ -16,6 +16,7 @@ import { ConnectivityMonitor, isNetworkError } from './connectivity';
 import { SharedModelService } from './sharedModels';
 import { PowerMonitor } from './powerMonitor';
 import { DataLimitError, RequestPipeline } from './requestPipeline';
+import { HelperRoute, helperModelOrder } from './models/agentAssist';
 import { AutoMode, filterPool, isStalePool, paidPool, poolKey, tiersFor } from './models/autoPools';
 import { PaidModelDeclinedError, PaidModelGuard, isPaidModel } from './paidGuard';
 
@@ -51,6 +52,19 @@ export function readAutoPools(): AutoPools {
 	const cfg = vscode.workspace.getConfiguration('localcode');
 	const names = (key: string) => (cfg.get<string[]>(key) ?? []).filter(n => typeof n === 'string' && n.length > 0);
 	return { localPool: names('auto.localModels'), onlinePool: names('auto.onlineModels') };
+}
+
+/** Reads the helper agent routing that the chat participant passes in the model options. */
+function readHelperRoute(value: unknown): HelperRoute | undefined {
+	if (!value || typeof value !== 'object') {
+		return undefined;
+	}
+	const v = value as { index?: unknown; preferModelId?: unknown; allowOnlineOverflow?: unknown };
+	return {
+		index: typeof v.index === 'number' && v.index >= 0 ? Math.floor(v.index) : 0,
+		preferModelId: typeof v.preferModelId === 'string' ? v.preferModelId : undefined,
+		allowOnlineOverflow: v.allowOnlineOverflow === true,
+	};
 }
 
 /** Longest wait for a free limit before Auto moves on to the next model. */
@@ -273,11 +287,12 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		const tools: ToolDefinition[] = (options.tools ?? []).map(t => ({ name: t.name, description: t.description, parameters: t.inputSchema ?? { type: 'object', properties: {} } }));
 		const converted = toChatMessages(messages);
 		const requestId = typeof options.modelOptions?.localcodeRequestId === 'string' ? options.modelOptions.localcodeRequestId : undefined;
+		const helper = readHelperRoute(options.modelOptions?.localcodeHelper);
 		const abort = new AbortController();
 		const sub = token.onCancellationRequested(() => abort.abort());
 		try {
 			if (isAutoModelId(info.localModelId)) {
-				await this.runAuto(autoModeOf(info.localModelId), converted, tools, progress, token, abort.signal, requestId);
+				await this.runAuto(autoModeOf(info.localModelId), converted, tools, progress, token, abort.signal, requestId, helper);
 				return;
 			}
 			const model = this.service.findById(info.localModelId) ?? this.online.findById(info.localModelId) ?? this.shared.findById(info.localModelId);
@@ -303,7 +318,7 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 	 * Auto (Local) uses only local and shared models; Auto (Online) only online models and never
 	 * falls back to local ones. Each mode chooses only from the user's Auto pools.
 	 */
-	private async runAuto(mode: AutoMode, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined): Promise<void> {
+	private async runAuto(mode: AutoMode, messages: ChatMessage[], tools: ToolDefinition[], progress: vscode.Progress<vscode.LanguageModelResponsePart>, token: vscode.CancellationToken, signal: AbortSignal, requestId: string | undefined, helper?: HelperRoute): Promise<void> {
 		const pools = readAutoPools();
 		if (mode === 'online') {
 			if (!filterPool(this.online.models, pools.onlinePool).length && !paidPool(this.online.models, pools.onlinePool).length) {
@@ -328,8 +343,9 @@ export class LocalLanguageModelProvider implements vscode.LanguageModelChatProvi
 		const offloadCompute = policy.lowPower && tiers.local.some(m => m.endpoint.shared);
 		// Ranked within each group, so a bigger online model never jumps ahead of a local one.
 		const rank = (models: readonly LocalModel[]) => rankModelsForTask(models, { needsTools: tools.length > 0, manySteps, maxLocalB: policy.maxLocalB, offloadCompute }, { cooldownUntil, load: this.shared.load() });
-		const free = [...rank(tiers.local), ...rank(tiers.free)];
-		const candidates = [...free, ...rank(tiers.paid)];
+		// Helper agents never use paid models, and several of them spread over servers (see helperModelOrder).
+		const free = helper ? helperModelOrder(rank(tiers.local), rank(tiers.free), helper) : [...rank(tiers.local), ...rank(tiers.free)];
+		const candidates = helper ? free : [...free, ...rank(tiers.paid)];
 		/** Models that failed in this request; never suggested instead of a paid one. */
 		const failed = new Set<string>();
 		let lastError: unknown;

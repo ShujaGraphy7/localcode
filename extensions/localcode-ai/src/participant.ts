@@ -11,6 +11,9 @@ import * as os from 'os';
 import * as cp from 'child_process';
 import { extractCode, findEditRange } from './models/edits';
 import { READ_ONLY_TOOL_NAMES, displayPath, readText, resolveWorkspacePath } from './workspaceTools';
+import { extractFileBlocks, groupToolCalls, isWholeFileReplacement, looksLikeChangeRequest } from './models/agentAssist';
+import { smartStartContext } from './agentContext';
+import { HELPER_TOOL, helperTool, runHelpers } from './helperAgents';
 import { LocalModelService } from './modelService';
 import { OnlineModelService } from './onlineModels';
 import { PromptRefiner } from './promptRefiner';
@@ -33,6 +36,16 @@ import { IMAGE_TYPES, MAX_IMAGES, MAX_IMAGE_BYTES, visionFromName } from './mode
 import { AnswerSample, ChatResultInfo, MAX_DIFF_CHARS, SlashCommand, SlashCommandContext, capDiff, detectTestFramework, formatAnswerInfo, formatCommitMessage, isAnswerOnlyCommand, isSlashCommand, selectFollowups, slashCommandPrompt } from './models/slashCommands';
 
 type Mode = 'ask' | 'edit' | 'agent' | 'editor' | 'terminal';
+
+/** Per-request facts the tool runner needs beyond the chat request itself. */
+interface RunContext {
+	/** The project map from smart start, shared with helper agents. */
+	readonly projectMap?: string;
+	/** The model Auto chose most recently for this request, if any. */
+	readonly routedModelId: () => string | undefined;
+	/** Workspace-relative files whose full content was already given to the model. */
+	readonly seenFiles: readonly string[];
+}
 
 const EDIT_TOOL = 'localcode_editFile';
 const CREATE_TOOL = 'localcode_createFile';
@@ -87,6 +100,9 @@ const imageTool: vscode.LanguageModelChatTool = {
 
 const FIND_TOOLS_TOOL = 'localcode_findTools';
 const CODEBASE_TOOL = 'localcode_codebaseSearch';
+const READ_FILES_TOOL = 'localcode_readFiles';
+/** Tools that only read, so several calls in one step can run at the same time. */
+const PARALLEL_TOOLS = new Set([...READ_ONLY_TOOL_NAMES, CODEBASE_TOOL, HELPER_TOOL]);
 
 /** Offered when some installed MCP or extension tools were left out to keep the tool list short. */
 const findToolsTool: vscode.LanguageModelChatTool = {
@@ -233,11 +249,21 @@ export class LocalChatParticipants implements vscode.Disposable {
 				prompt = await this.refiner.refine(prompt, active ? displayPath(active.document.uri) : undefined, token);
 			}
 		}
+		this.explainMissingEditTools(mode, learn, answerOnly, command, tools, request.prompt, stream);
+		// Smart start: a project map and the related files up front, so small models edit instead of browsing.
+		let smart: { text: string; files: readonly string[] } = { text: '', files: [] };
+		if ((mode === 'agent' || mode === 'edit') && !command && !learn && vscode.workspace.getConfiguration('localcode.agent').get<boolean>('smartStart', true)) {
+			stream.progress('Finding the files related to your request…');
+			const budget = Math.floor((request.model.maxInputTokens || 16_384) * 0.3 * 3);
+			smart = await smartStartContext(prompt, new Set(attachedFiles(request, includeActiveFile)), budget, token);
+			this.log.info(`[${mode}] smart start: ${smart.files.length} related files${smart.files.length ? ` (${smart.files.join(', ')})` : ''}`);
+		}
+		const projectMap = /^Project files \(folder: files\):\n([\s\S]*?)(?:\n\n|$)/.exec(smart.text)?.[1];
 		const messages: vscode.LanguageModelChatMessage[] = [
 			new vscode.LanguageModelChatMessage(vscode.LanguageModelChatMessageRole.System, withLanguage(systemPrompt(answerOnly && !learn ? 'ask' : mode, tools.map(t => t.name), learn, [externalToolsPrompt(external.offered, external.hidden.length), offerRe ? reInstructions({ learn, allowSolutions: cfg.get<boolean>('learnMode.allowSolutions', true), detail: cfg.get<'stepByStep' | 'concise'>('reMode.detail', 'stepByStep') }) : ''].filter(Boolean).join('\n')))),
 			...historyToMessages(context),
 			vscode.LanguageModelChatMessage.User([
-				new vscode.LanguageModelTextPart(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, await this.codebaseContext(mode, request, prompt, stream, token)))),
+				new vscode.LanguageModelTextPart(withLanguageReminder(await buildUserPrompt(request, includeActiveFile, withSmartStart(smart.text, await this.codebaseContext(mode, request, prompt, stream, token))))),
 				...await attachedImages(request, stream),
 			]),
 		];
@@ -261,7 +287,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		try {
 			const result = command === 'commit' && !learn
 				? await this.writeCommitMessage(mode, request, messages, stream, token)
-				: await this.runSteps(mode, request, prompt, tools, external, messages, stream, token, learn, command);
+				: await this.runSteps(mode, request, prompt, tools, external, messages, stream, token, learn, command, { projectMap, routedModelId: () => lastRouted, seenFiles: smart.files });
 			const info = (result.metadata ?? {}) as ChatResultInfo;
 			if (token.isCancellationRequested) {
 				return result;
@@ -337,13 +363,15 @@ export class LocalChatParticipants implements vscode.Disposable {
 		return { metadata: { mode, command: 'commit', stopped: token.isCancellationRequested } satisfies ChatResultInfo };
 	}
 
-	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], external: ExternalToolSelection, messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean, command?: SlashCommand): Promise<vscode.ChatResult> {
+	private async runSteps(mode: Mode, request: vscode.ChatRequest, prompt: string, tools: vscode.LanguageModelChatTool[], external: ExternalToolSelection, messages: vscode.LanguageModelChatMessage[], stream: vscode.ChatResponseStream, token: vscode.CancellationToken, learn: boolean, command?: SlashCommand, run: RunContext = { routedModelId: () => undefined, seenFiles: [] }): Promise<vscode.ChatResult> {
 
 		const maxSteps = mode === 'agent' ? vscode.workspace.getConfiguration('localcode').get<number>('agent.maxSteps', 25) : 8;
 		const editedFiles = new Set<string>();
 		// Files whose current content the model has seen in this request. Edits to other files are
 		// refused once (with the content attached) because local models otherwise guess old_string.
-		const readFiles = new Set<string>(attachedFiles(request, mode !== 'terminal'));
+		const readFiles = new Set<string>([...attachedFiles(request, mode !== 'terminal'), ...run.seenFiles]);
+		// Everything the model said (not the hidden completeness check), for turning code blocks into edits.
+		let replyText = '';
 		let nudges = 0;
 		let verified = false;
 		let stopped = false;
@@ -368,6 +396,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 				if (part instanceof vscode.LanguageModelTextPart) {
 					if (!checking) {
 						showText(trailer ? trailer.push(part.value) : part.value);
+						replyText += part.value;
 					}
 					textParts.push(part);
 				} else if (part instanceof vscode.LanguageModelToolCallPart) {
@@ -417,23 +446,25 @@ export class LocalChatParticipants implements vscode.Disposable {
 			messages.push(vscode.LanguageModelChatMessage.Assistant([...textParts, ...calls]));
 			const results: vscode.LanguageModelToolResultPart[] = [];
 			const offered = new Set(tools.map(t => t.name));
-			for (const call of calls) {
-				let resultText: string;
+			const runCall = async (call: vscode.LanguageModelToolCallPart): Promise<string> => {
 				if (call.name === FIND_TOOLS_TOOL) {
-					resultText = this.findTools(String((call.input as { need?: unknown })?.need ?? ''), external, tools);
-				} else {
-					// A tool left out only to keep the list short (small models guess names): offer it now.
-					const hidden = !offered.has(call.name) ? external.hidden.find(t => t.name === call.name) : undefined;
-					if (hidden) {
-						adoptExternalTool(hidden, external, tools);
-						offered.add(hidden.name);
-					}
-					// Only run tools offered for this request (Learn mode offers no edit or terminal tools).
-					resultText = offered.has(call.name)
-						? await this.runTool(call, request, stream, token, editedFiles, readFiles, external)
-						: `Error: the tool ${call.name} is not available here. Use only the tools you were given.`;
+					return this.findTools(String((call.input as { need?: unknown })?.need ?? ''), external, tools);
 				}
-				results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(resultText)]));
+				// A tool left out only to keep the list short (small models guess names): offer it now.
+				const hidden = !offered.has(call.name) ? external.hidden.find(t => t.name === call.name) : undefined;
+				if (hidden) {
+					adoptExternalTool(hidden, external, tools);
+					offered.add(hidden.name);
+				}
+				// Only run tools offered for this request (Learn mode offers no edit or terminal tools).
+				return offered.has(call.name)
+					? await this.runTool(call, request, stream, token, editedFiles, readFiles, external, run)
+					: `Error: the tool ${call.name} is not available here. Use only the tools you were given.`;
+			};
+			// Reads and searches in the same step run at the same time; edits and commands run alone, in order.
+			for (const batch of groupToolCalls(calls, c => PARALLEL_TOOLS.has(c.name))) {
+				const texts = await Promise.all(batch.map(runCall));
+				batch.forEach((call, i) => results.push(new vscode.LanguageModelToolResultPart(call.callId, [new vscode.LanguageModelTextPart(texts[i])])));
 			}
 			messages.push(vscode.LanguageModelChatMessage.User(results));
 
@@ -444,6 +475,9 @@ export class LocalChatParticipants implements vscode.Disposable {
 		}
 		if (concepts.size) {
 			this.stats.recordConcepts([...concepts]);
+		}
+		if (!stopped && !token.isCancellationRequested && !editedFiles.size && tools.some(t => t.name === CREATE_TOOL) && vscode.workspace.getConfiguration('localcode.agent').get<boolean>('applyCodeBlocks', true)) {
+			await this.applyReplyCodeBlocks(replyText, stream, editedFiles, readFiles);
 		}
 		return { metadata: { mode, command, learn, stopped, editedFiles: [...editedFiles] } satisfies ChatResultInfo };
 	}
@@ -501,6 +535,11 @@ export class LocalChatParticipants implements vscode.Disposable {
 		// Dynamic analysis runs a program: agent mode, trusted folder, setting on (and a modal per run).
 		if (offerRe && mode === 'agent' && !restricted && vscode.workspace.isTrusted && vscode.workspace.workspaceFolders?.length && dynamicAnalysisEnabled()) {
 			out.push(...DYNAMIC_TOOL_NAMES.flatMap(pick));
+		}
+		// Helper agents only read, so they are offered in agent mode whenever the read tools are.
+		const agentCfg = vscode.workspace.getConfiguration('localcode.agent');
+		if (mode === 'agent' && !restricted && agentCfg.get<boolean>('helpers', true) && out.some(t => t.name === READ_TOOL || t.name === 'localcode_searchText')) {
+			out.push(helperTool(Math.max(1, Math.min(6, agentCfg.get<number>('maxHelpers', 3)))));
 		}
 		if (restricted || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
 			return out;
@@ -601,7 +640,7 @@ export class LocalChatParticipants implements vscode.Disposable {
 		return `Now available (call them like your other tools):\n${found.map(t => `- ${t.name} (${t.server}): ${t.description.slice(0, 200)}`).join('\n')}`;
 	}
 
-	private async runTool(call: vscode.LanguageModelToolCallPart, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>, readFiles: Set<string>, external?: ExternalToolSelection): Promise<string> {
+	private async runTool(call: vscode.LanguageModelToolCallPart, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, editedFiles: Set<string>, readFiles: Set<string>, external?: ExternalToolSelection, run?: RunContext): Promise<string> {
 		const input = (call.input ?? {}) as Record<string, unknown>;
 		this.log.info(`tool ${call.name} ${this.pipeline.redact(JSON.stringify(input)).slice(0, 300)}`);
 		try {
@@ -614,10 +653,21 @@ export class LocalChatParticipants implements vscode.Disposable {
 			if (call.name === IMAGE_TOOL) {
 				return await this.generateImage(input, stream, token, editedFiles);
 			}
+			if (call.name === HELPER_TOOL) {
+				return await this.runHelperAgents(input, request, stream, token, run);
+			}
 			const result = await vscode.lm.invokeTool(call.name, { input, toolInvocationToken: request.toolInvocationToken }, token);
 			const out = result.content.map(c => (c instanceof vscode.LanguageModelTextPart ? c.value : '')).join('\n');
 			if (call.name === READ_TOOL) {
 				readFiles.add(displayPath(resolveWorkspacePath(String(input.path ?? ''))));
+			} else if (call.name === READ_FILES_TOOL) {
+				// Only files read whole count as seen (a cut file's old_string could be a guess).
+				for (const section of out.split(/\n\n(?=File: )/)) {
+					const name = /^File: (?<name>.+?) \(\d+ lines\)\n/.exec(section)?.groups?.name;
+					if (name && !section.includes('\n[truncated')) {
+						readFiles.add(name);
+					}
+				}
 			}
 			if (out.includes(MISSING_PREFIX)) {
 				// An engine isn't installed: offer an Install button instead of letting the model guess.
@@ -636,6 +686,94 @@ export class LocalChatParticipants implements vscode.Disposable {
 		} catch (e) {
 			const msg = e instanceof Error ? e.message : String(e);
 			return `Error: ${msg}`;
+		}
+	}
+
+	/** `localcode_runHelpers`: read-only helper agents, at the same time, each with a fresh context. */
+	private async runHelperAgents(input: Record<string, unknown>, request: vscode.ChatRequest, stream: vscode.ChatResponseStream, token: vscode.CancellationToken, run?: RunContext): Promise<string> {
+		const raw = input.tasks;
+		const tasks = (Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : []).map(String);
+		const max = Math.max(1, Math.min(6, vscode.workspace.getConfiguration('localcode.agent').get<number>('maxHelpers', 3)));
+		const readOnly = new Set([...READ_ONLY_TOOL_NAMES, CODEBASE_TOOL]);
+		const helperTools = vscode.lm.tools.filter(t => readOnly.has(t.name) && (t.name !== CODEBASE_TOOL || codebaseIndexer()?.ready)).map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+		const findings = await runHelpers({
+			tasks,
+			requestId: this.requestIdFor(request),
+			mainModel: request.model,
+			mainRoutedModelId: run?.routedModelId(),
+			tools: helperTools,
+			projectMap: run?.projectMap,
+			toolInvocationToken: request.toolInvocationToken,
+			stream,
+			log: this.log,
+		}, max, token);
+		return `${findings}\n\nHelper findings can be incomplete: read a file (or use the content above) before editing it.`;
+	}
+
+	/**
+	 * Small models often write a file's code in their reply instead of calling the edit tools. Code
+	 * blocks that name their file become reviewable edits: a new file, or the whole file replaced when
+	 * the block is clearly the complete file (fragments are never applied).
+	 */
+	private async applyReplyCodeBlocks(reply: string, stream: vscode.ChatResponseStream, editedFiles: Set<string>, readFiles: Set<string>): Promise<void> {
+		const blocks = extractFileBlocks(reply);
+		if (!blocks.length) {
+			return;
+		}
+		let applied = 0;
+		let skipped = 0;
+		for (const block of blocks) {
+			let uri: vscode.Uri;
+			try {
+				uri = resolveWorkspacePath(block.path);
+			} catch {
+				skipped++;
+				continue;
+			}
+			let exists = true;
+			try {
+				await vscode.workspace.fs.stat(uri);
+			} catch {
+				exists = false;
+			}
+			if (!exists) {
+				await this.createFile(block.path, block.code, stream, editedFiles, readFiles);
+				applied++;
+				continue;
+			}
+			const doc = await vscode.workspace.openTextDocument(uri);
+			if (!isWholeFileReplacement(doc.getText(), block.code) || doc.getText() === block.code) {
+				skipped++;
+				continue;
+			}
+			this.emitEdit(uri, [vscode.TextEdit.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), block.code)], stream);
+			editedFiles.add(displayPath(uri));
+			applied++;
+		}
+		if (applied) {
+			this.log.info(`applied ${applied} code blocks from the reply as edits (${skipped} skipped)`);
+			stream.markdown(vscode.l10n.t('\n\n_The model wrote code in its reply instead of editing files, so LocalCode turned {0} code block(s) into edits you can Keep or Undo._', applied));
+		}
+	}
+
+	/** Says why LocalCode can't change files for this request, with a button to fix it. */
+	private explainMissingEditTools(mode: Mode, learn: boolean, answerOnly: boolean, command: SlashCommand | undefined, tools: vscode.LanguageModelChatTool[], prompt: string, stream: vscode.ChatResponseStream): void {
+		if (learn || answerOnly) {
+			return;
+		}
+		if (mode === 'ask' && !command && looksLikeChangeRequest(prompt)) {
+			stream.markdown(vscode.l10n.t('_Ask mode answers questions and doesn\'t change files. To let LocalCode create and edit files, switch to Agent._\n\n'));
+			stream.button({ command: 'workbench.action.chat.toggleAgentMode', arguments: [{ modeId: 'agent' }], title: vscode.l10n.t('Switch to Agent') });
+			return;
+		}
+		if ((mode === 'agent' || mode === 'edit') && !tools.some(t => t.name === EDIT_TOOL)) {
+			if (!vscode.workspace.workspaceFolders?.length) {
+				stream.markdown(vscode.l10n.t('_No folder is open, so LocalCode can answer but can\'t create or edit files. Open your project folder first._\n\n'));
+				stream.button({ command: 'workbench.action.files.openFolder', title: vscode.l10n.t('Open Folder') });
+			} else if (!vscode.workspace.isTrusted) {
+				stream.markdown(vscode.l10n.t('_This folder is in Restricted Mode, so LocalCode can read files but can\'t create or edit them. Trust the folder to let the agent make changes._\n\n'));
+				stream.button({ command: 'workbench.trust.manage', title: vscode.l10n.t('Manage Workspace Trust') });
+			}
 		}
 	}
 
@@ -796,6 +934,11 @@ function withLanguage(system: string): string {
 	return instruction ? `${system}\n${instruction}` : system;
 }
 
+/** Puts the smart start context (project map, related files) before the request. */
+function withSmartStart(context: string, prompt: string): string {
+	return context ? `${context}\n\nRequest: ${prompt}` : prompt;
+}
+
 /** Adds a one-line language reminder after the user's request (not for English). */
 function withLanguageReminder(userPrompt: string): string {
 	const setting = vscode.workspace.getConfiguration('localcode').get<string>('explanationLanguage', 'auto');
@@ -835,7 +978,12 @@ function systemPrompt(mode: Mode, toolNames: string[], learn: boolean, externalP
 			'You make changes to the user\'s code. Workflow: 1) find and read the relevant files, 2) make focused edits with localcode_editFile (copy old_string exactly from what you read) or localcode_createFile, 3) briefly summarize what you changed.',
 			'Edits are shown to the user as a reviewable diff; do not paste whole files into chat.',
 			'Requests often have several parts (for example "implement this function and export it"). Finish every part before you stop, then reply with a one or two sentence summary.',
+			'When the project files and related files are given with the request, use them: edit those files right away, and find others with localcode_searchText or localcode_findFiles instead of listing folders one by one. Read several files at once with localcode_readFiles.',
+			'Never paste a file\'s code into your reply instead of editing: call localcode_createFile for new files and localcode_editFile for changes.',
 		);
+		if (toolNames.includes(HELPER_TOOL)) {
+			base.push(`For bigger requests, call ${HELPER_TOOL} once with several jobs (one per part of the project to explore) so helper agents search at the same time; then edit using their findings.`);
+		}
 	}
 	if (mode === 'agent' && toolNames.includes('run_in_terminal')) {
 		base.push('You may run shell commands with run_in_terminal to build, test or run code; the user approves each command. Prefer non-interactive commands.');
